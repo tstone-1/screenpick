@@ -772,9 +772,13 @@ ARM64 setup installed over an existing x64 copy.
       clean, want them?" is the answer being looked for; a bare list is not.
 - [ ] `cargo audit -f Cargo.lock` (install: `cargo install cargo-audit`) — run from
       `src-tauri/` so it picks up `.cargo/audit.toml`. Expect a **clean exit** (only the
-      "allowed warnings": as of 26.11.0 six, for `glib`, `paste`, `proc-macro-error`
+      "allowed warnings": as of 26.11.3 seven: `glib`, `paste`, `proc-macro-error`
       and the `zbus`/`zvariant` family, all Linux or build-time crates of Tauri's
-      stack and none actionable). If `cargo audit` reports a
+      stack and none actionable, and `chrono` (RUSTSEC-2026-0543, unmaintained
+      since 2026-11-17), which is in the lockfile only as an optional dependency
+      of `serde_with` and is compiled for no target: `cargo tree --target all -i
+      chrono` prints nothing. Re-check that at each release; output there means
+      it is built and needs replacing). If `cargo audit` reports a
       new, non-allow-listed vulnerability, that is a real release blocker: do not add it to
       `.cargo/audit.toml` without recording, next to the entry, why it was reviewed and
       accepted and under which condition it is revisited (its ignore list is empty

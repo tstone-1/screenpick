@@ -93,6 +93,15 @@ ScreenPick is an open-source cross-platform screenshot, annotation, and screen u
   pixels on the stage and exported at 4. Only editor chrome that is never
   exported (the blur outline, selection and crop frames) keeps a constant
   screen size.
+- **Editor layout tracks are `minmax(0, 1fr)`, and a new toolbar button needs a
+  width check at 980 x 648.** An implicit `auto` track cannot get smaller than
+  its content: adding Read QR widened the canvas row under the properties panel
+  in every window below about 1250 px (fixed in 26.11.3), and Fit was computed
+  for the covered size. jsdom has no layout, so no unit test sees this; measure
+  in a real WebKit. The label breakpoints are container queries on `.topbar` and
+  count its content box, without its 36 px of padding.
+  On macOS `minHeight` 680 includes the title bar, so the smallest content is
+  980 x 648; a window on a locked Mac stays blank and proves nothing.
 - Support macOS and Windows as first-class targets.
 - Use ASCII-only console output in scripts and app diagnostics.
 - On Windows, `cargo test` excludes the GUI modules (they are gated
@@ -326,6 +335,13 @@ ScreenPick is an open-source cross-platform screenshot, annotation, and screen u
   appears, because no save fails. Any new gesture that changes `annotations`
   after its first history entry needs the same end-of-gesture save, and a test
   that spans the debounce inside one gesture.
+
+- **Open bug: an AppKit `terminate:` on macOS ends the app without the exit
+  handshake**, so an edit made in the last 500 ms is not flushed. Measured
+  2026-11-28 with `NSRunningApplication.terminate()` on 26.11.2 and 26.11.3:
+  neither logs `frontend flushed` nor the timeout line. The comment in `run()`
+  that says Cmd-Q is held by `ExitRequested` is not proven; Cmd-Q itself was
+  not pressed in that test.
 
 - Startup quarantines unindexed document folders under `documents/recovered/`.
   A valid index can be a replacement written after corruption recovery, so its

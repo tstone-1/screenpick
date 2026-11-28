@@ -6,6 +6,23 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project uses [CalVer](https://calver.org/) `YY.M.MICRO` versioning
 (see [BUILD.md](BUILD.md#version-management)).
 
+## [26.11.3] - 2026-11-28
+
+### Changed
+
+- Dependency updates (Rust crates and npm packages, patch and minor releases).
+
+### Fixed
+
+- In a window narrower than about 1250 px the canvas and the toolbar ran under
+  the properties panel: the grid showed through it, the fitted capture was
+  partly covered and Export was cut off. The toolbar now drops its labels as
+  the window narrows (Read QR and Fit first, then Copy and Export), and every
+  button stays visible down to the minimum size.
+- At the minimum window height the canvas ran below the status bar and the last
+  annotation tools were out of reach. The tool rail now fits, and scrolls if
+  the window is lower still. The properties panel scrolls too.
+
 ## [26.11.2] - 2026-11-17
 
 ### Added

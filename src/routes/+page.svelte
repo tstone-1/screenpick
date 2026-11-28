@@ -816,8 +816,8 @@
         >
           <ZoomOut size={17} />
         </button>
-        <button type="button" disabled={!editor.document} onclick={handleFitZoom}>
-          <Maximize size={17} /> Fit
+        <button type="button" disabled={!editor.document} onclick={handleFitZoom} title="Fit to window">
+          <Maximize size={17} /> <span class="action-label secondary">Fit</span>
         </button>
         <button
           type="button"
@@ -833,7 +833,7 @@
           onclick={() => editor.document && void qrReader.readCapture(editor.document.capture.path)}
           title="Read QR codes in this capture"
         >
-          <QrCode size={17} /> Read QR
+          <QrCode size={17} /> <span class="action-label secondary">Read QR</span>
         </button>
         <button
           type="button"
@@ -847,7 +847,7 @@
           {:else}
             <ClipboardCopy size={17} />
           {/if}
-          <span class="swap-label">
+          <span class="swap-label action-label">
             <span class="swap-sizer" aria-hidden="true">Copying...</span>
             <span>{editor.copyPending ? "Copying..." : copyConfirmed ? "Copied" : "Copy"}</span>
           </span>
@@ -857,9 +857,10 @@
           class="primary"
           disabled={!editor.document || editor.exportPending}
           onclick={handleExport}
+          title="Export as PNG"
         >
           <Download size={17} />
-          <span class="swap-label">
+          <span class="swap-label action-label">
             <span class="swap-sizer" aria-hidden="true">Exporting...</span>
             <span>{editor.exportPending ? "Exporting..." : "Export"}</span>
           </span>
@@ -1051,6 +1052,8 @@
   }
 
   .properties {
+    min-height: 0;
+    overflow-y: auto;
     border-left: 1px solid #d9dee5;
   }
 
@@ -1573,9 +1576,14 @@
     font-size: 12px;
   }
 
+  /* minmax(0, ...) on every track down to the canvas: an auto track cannot get
+     smaller than its content, so a toolbar or tool rail that does not fit would
+     widen the canvas under the properties panel (or push it below the status
+     bar), and Fit would be computed for the covered size. */
   .workspace {
     display: grid;
-    grid-template-rows: 62px 1fr;
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: 62px minmax(0, 1fr);
     min-width: 0;
   }
 
@@ -1587,6 +1595,8 @@
     padding: 12px 18px;
     background: #ffffff;
     border-bottom: 1px solid #d9dee5;
+    /* The labels below collapse by the width of this bar, not of the window. */
+    container-type: inline-size;
   }
 
   .document-title {
@@ -1615,6 +1625,8 @@
     height: 38px;
     padding: 0 12px;
     white-space: nowrap;
+    /* Anchor for a label that is hidden visually (see .action-label). */
+    position: relative;
   }
 
   /* A label that swaps between an idle and a busy string ("Copy" ->
@@ -1652,7 +1664,8 @@
 
   .editor-row {
     display: grid;
-    grid-template-columns: 58px 1fr;
+    grid-template-columns: 58px minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1fr);
     min-height: 0;
   }
 
@@ -1661,6 +1674,10 @@
     align-content: start;
     gap: 8px;
     padding: 12px 10px;
+    min-height: 0;
+    overflow-x: hidden;
+    overflow-y: auto;
+    scrollbar-width: thin;
     background: #ffffff;
     border-right: 1px solid #d9dee5;
   }
@@ -1683,6 +1700,43 @@
 
     .window-actions button {
       padding: 0 10px;
+    }
+  }
+
+  /* 14 tools at full size need 660px. At the minimum window height the rail has
+     560px on macOS, where the 680px include the title bar (content 648px). */
+  @media (max-height: 760px) {
+    .tool-rail {
+      gap: 5px;
+      padding: 8px 10px;
+    }
+
+    .tool-rail button {
+      height: 34px;
+    }
+  }
+
+  /* Labels give way before the buttons do, the secondary actions first. They
+     are hidden visually only, so they stay the buttons' accessible names. The
+     widths are the bar's content box (36px less than its outer width): 724px
+     in the default 1280px window, which keeps every label. */
+  @container (max-width: 723px) {
+    .action-label.secondary {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+    }
+  }
+
+  @container (max-width: 664px) {
+    .action-label {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
     }
   }
 
