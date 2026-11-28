@@ -58,6 +58,8 @@ mod documents;
 mod errors;
 #[cfg(not(all(test, target_os = "windows")))]
 mod events;
+#[cfg(target_os = "macos")]
+mod macos_terminate;
 #[cfg(not(all(test, target_os = "windows")))]
 mod main_window;
 #[cfg(not(all(test, target_os = "windows")))]
@@ -165,7 +167,18 @@ fn begin_shutdown(app: &tauri::AppHandle) {
 #[cfg(not(all(test, target_os = "windows")))]
 fn finish_shutdown(app: &tauri::AppHandle) {
     EXIT_CONFIRMED.store(true, std::sync::atomic::Ordering::SeqCst);
+    // A quit that came in as AppKit's `terminate:` is waiting for its reply, and
+    // the reply ends the process.
+    #[cfg(target_os = "macos")]
+    if macos_terminate::release() {
+        return;
+    }
     app.exit(0);
+}
+
+#[cfg(target_os = "macos")]
+fn exit_confirmed() -> bool {
+    EXIT_CONFIRMED.load(std::sync::atomic::Ordering::SeqCst)
 }
 
 // Called by the frontend once it has flushed. Releases the hold `begin_shutdown`
@@ -563,6 +576,8 @@ pub fn run() {
         .on_window_event(handle_window_event)
         .setup(move |app| {
             builder.mount_events(app);
+            #[cfg(target_os = "macos")]
+            macos_terminate::install(app.handle());
 
             let (settings_state, settings_recovery) =
                 SettingsState::load(app.handle()).map_err(|err| {
@@ -664,8 +679,9 @@ pub fn run() {
                 main_window::restore_main_window(app);
             }
 
-            // Covers the exit paths that never touch a window close: the tray's
-            // Quit (`app.exit(0)`) and macOS Cmd-Q. `prevent_exit` is honoured
+            // Covers the exit path that never touches a window close: the tray's
+            // Quit (`app.exit(0)`). macOS Cmd-Q does not come through here (see
+            // `macos_terminate`). `prevent_exit` is honoured
             // even when a code was supplied — Tauri only ignores it for a
             // restart (tauri/src/app.rs, `prevent_exit`) — so the tray path is
             // held here just like the close path.

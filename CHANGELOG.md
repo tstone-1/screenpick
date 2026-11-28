@@ -6,6 +6,14 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project uses [CalVer](https://calver.org/) `YY.M.MICRO` versioning
 (see [BUILD.md](BUILD.md#version-management)).
 
+## [26.11.4] - Unreleased
+
+### Fixed
+
+- macOS: quitting with Cmd-Q or from the Dock, and logging out, no longer lose
+  an edit made in the last half second. Those quits skipped the save that
+  closing the window already waited for.
+
 ## [26.11.3] - 2026-11-28
 
 ### Changed

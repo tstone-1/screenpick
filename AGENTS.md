@@ -336,12 +336,14 @@ ScreenPick is an open-source cross-platform screenshot, annotation, and screen u
   after its first history entry needs the same end-of-gesture save, and a test
   that spans the debounce inside one gesture.
 
-- **Open bug: an AppKit `terminate:` on macOS ends the app without the exit
-  handshake**, so an edit made in the last 500 ms is not flushed. Measured
-  2026-11-28 with `NSRunningApplication.terminate()` on 26.11.2 and 26.11.3:
-  neither logs `frontend flushed` nor the timeout line. The comment in `run()`
-  that says Cmd-Q is held by `ExitRequested` is not proven; Cmd-Q itself was
-  not pressed in that test.
+- **On macOS, Cmd-Q, the Dock's Quit and a logout never raise `ExitRequested`.**
+  They arrive as AppKit's `terminate:`, and tao 0.37 has no
+  `applicationShouldTerminate:`; until 26.11.4 the last 500 ms of edits were
+  lost. `macos_terminate.rs` adds that method to tao's delegate class at
+  runtime and refuses (with a log line) when a tao update brings its own, so
+  after a tao bump look for `quit hook not installed` in the log. To test it,
+  edit in a timer shorter than the save debounce, so only the quit flush can
+  write, then read `annotations.json`; a build without the hook is the control.
 
 - Startup quarantines unindexed document folders under `documents/recovered/`.
   A valid index can be a replacement written after corruption recovery, so its

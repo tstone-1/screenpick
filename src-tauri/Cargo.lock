@@ -4771,8 +4771,11 @@ name = "screenpick"
 version = "26.11.3"
 dependencies = [
  "arboard",
+ "dispatch2",
  "half",
  "log",
+ "objc2",
+ "objc2-app-kit",
  "objc2-core-graphics",
  "qrcode",
  "rqrr",
