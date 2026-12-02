@@ -198,13 +198,13 @@ fn write_manifest(app: &AppHandle, manifest: &[DocumentMeta]) -> Result<(), Stri
 }
 
 /// Build the frontend-facing record for an existing manifest entry by attaching
-/// its on-disk paths and loading its annotation JSON (defaulting to an empty
-/// array if the file is missing/unreadable).
+/// its on-disk paths and loading its annotation JSON. Unreadable layers must
+/// remain protected until they can be read or preserved.
 fn record_for(app: &AppHandle, meta: DocumentMeta) -> Result<DocumentRecord, String> {
     let dir = doc_dir(app, &meta.id)?;
     let base = dir.join(document_store::base_file_name(&meta));
     let current = dir.join("current.png");
-    let annotations = document_store::read_annotations_from(&dir.join("annotations.json"));
+    let annotations = document_store::read_annotations_from(&dir.join("annotations.json"))?;
     Ok(DocumentRecord {
         id: meta.id,
         mode: meta.mode,
@@ -242,10 +242,14 @@ pub(crate) fn list_documents(app: AppHandle) -> Result<Vec<DocumentRecord>, Stri
         }
     }
     manifest.sort_by_key(|meta| std::cmp::Reverse(meta.updated_at));
-    manifest
+    Ok(manifest
         .into_iter()
-        .map(|meta| record_for(&app, meta))
-        .collect()
+        .filter_map(|meta| {
+            record_for(&app, meta)
+                .inspect_err(|err| log::error!("could not restore document: {err}"))
+                .ok()
+        })
+        .collect())
 }
 
 // Create a document from a freshly captured (and trust-verified) source image.

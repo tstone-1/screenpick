@@ -797,13 +797,12 @@ entirely, and its clippy line lacked `--all-targets -- -D warnings`).
 - [ ] `cargo fmt --manifest-path src-tauri/Cargo.toml --check` — **formatting is a
       CI gate.** It is the cheapest one to fail and the easiest to forget after
       hand-editing Rust; `cargo fmt` (without `--check`) fixes it.
-- [ ] `cargo clippy --manifest-path src-tauri/Cargo.toml --all-targets -- -D warnings`
+- [ ] `cargo clippy --manifest-path src-tauri/Cargo.toml --locked --all-targets -- -D warnings`
       — note `--all-targets` (covers test code) and `-D warnings` (a warning is a
       failure). Plain `cargo clippy` is *not* equivalent and will let a CI
       failure through.
 - [ ] `npm run check` passes.
-- [ ] `npm run test` passes (frontend checks + unit + Rust tests run via `cargo test` on
-      Windows).
+- [ ] `npm run test:unit` passes (frontend unit tests and Git hook tests).
 - [ ] `cargo test --manifest-path src-tauri/Cargo.toml --locked` — `--locked` fails
       if `Cargo.lock` would have to change, catching a lockfile that was never
       committed after a `cargo update`.
@@ -998,8 +997,10 @@ The job *Check the updater manifest* in `release.yml` has already read
 `latest.json` from the draft once every leg was done: it fails unless the file
 exists, carries the tag's version, has a signed entry for `darwin-aarch64`,
 `darwin-x86_64`, `windows-x86_64` and `windows-aarch64`, points
-`windows-x86_64` at the `_x64-setup.exe` and `windows-aarch64` at the
-`_arm64-setup.exe`, and names no `.msi`. The first three checks below repeat
+each Windows key at its architecture's installer, and names no `-msi` key.
+Both Windows `-nsis` entries must match the URL and signature of their
+corresponding generic entries. Both macOS entries must describe the same
+universal archive, including any `-app` aliases present. The first three checks below repeat
 that on the published release, which is the address an installed copy asks.
 
 - [ ] The release lists eight assets: `latest.json`, the `.dmg`, the
@@ -1079,10 +1080,12 @@ release, or version file behind on an older value.
 
 Every pin in `src-tauri/Cargo.toml` carries its own why/when-to-revisit comment
 inline — that's the source of truth on the Rust side. `package.json` has no
-comment syntax, so anything pinned there is documented here instead. It has no
-pin today: the `overrides.cookie: "0.7.2"` entry was removed with the move to
-SvelteKit 3 (26.10.0), which depends on `cookie ^2` directly and fails to build
-against the forced 0.7.2 (`Named export 'parseCookie' not found`).
+comment syntax, so anything pinned there is documented here instead. Keep
+`@tauri-apps/api` on 2.12.x while the Rust crate resolves to 2.12.x.
+Tauri's bundler requires matching major and minor versions. With Rust Tauri
+2.13.0, WebKitGTK 3 requires gdk-sys 0.19 while the drag plugin requires
+0.18. Cargo refuses the two native links even for macOS and Windows builds.
+Recheck the Rust graph when the drag plugin updates, then move both sides together.
 
 One major is held back on purpose, and `npm outdated` lists it:
 
@@ -1144,9 +1147,9 @@ cargo update --manifest-path src-tauri/Cargo.toml
 git diff --stat -- src-tauri/Cargo.lock   # must list the lockfile if cargo printed updates
 npm update && npm outdated
 npm audit && (cd src-tauri && cargo audit -f Cargo.lock)   # run from src-tauri/ for .cargo/audit.toml
-npm run check && npm run test
+npm run check && npm run test:unit
 cargo fmt --manifest-path src-tauri/Cargo.toml --check
-cargo clippy --manifest-path src-tauri/Cargo.toml --all-targets -- -D warnings
+cargo clippy --manifest-path src-tauri/Cargo.toml --locked --all-targets -- -D warnings
 cargo test --manifest-path src-tauri/Cargo.toml --locked
 # Hard gate, macOS only — see Pre-release Checklist:
 cargo test --manifest-path src-tauri/Cargo.toml export_typescript_bindings

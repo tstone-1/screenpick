@@ -299,6 +299,13 @@ impl PickerSession {
         self.current() == Some(id)
     }
 
+    // A finish releases current_id before doing the capture I/O. Once a newer
+    // request has started, even if it already ended, a late result cannot
+    // restore a window or report completion on its behalf.
+    pub(crate) fn is_latest(&self, id: u64) -> bool {
+        self.next_id.load(Ordering::SeqCst) == id.wrapping_add(1)
+    }
+
     pub(crate) fn close_existing(&self, app: &AppHandle, label: &str) {
         *self
             .current_id
@@ -461,6 +468,22 @@ mod tests {
         assert!(should_end(Some(2), Some(2)));
         // A later session replaced the one the caller saw — stale, refuse.
         assert!(!should_end(Some(2), Some(1)));
+    }
+
+    #[test]
+    fn released_capture_cannot_restore_over_a_newer_request() {
+        let session = PickerSession::default();
+        let first = session.next_id();
+        session.record(first);
+        assert!(session.release(Some(first)));
+        assert!(session.is_latest(first));
+
+        let next = session.next_id();
+        session.record(next);
+        assert!(!session.is_latest(first));
+        assert!(session.release(Some(next)));
+        assert!(!session.is_latest(first));
+        assert!(session.is_latest(next));
     }
 
     /// Direct unit test for the session lifecycle without touching AppHandle.

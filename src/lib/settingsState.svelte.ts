@@ -75,6 +75,10 @@ export function sanitizeShortcutOverrides(
   return result;
 }
 
+function sameAccelerators(left: string[] | undefined, right: string[]): boolean {
+  return left?.length === right.length && left.every((value, i) => value === right[i]);
+}
+
 export class SettingsState {
   settings = $state<CaptureSettings>({ ...defaultSettings });
   appliedSettings = $state<CaptureSettings>({ ...defaultSettings });
@@ -87,6 +91,7 @@ export class SettingsState {
   settingsLoaded = $state(false);
   shortcutEditorDrafts = $state<Record<string, string[]>>({});
   autostartEnabled = $state(false);
+  shortcutStatusesLoaded = $state(false);
   registrations = $state<ShortcutStatus[]>([]);
   shortcutStatusByKey = $state<Record<string, ShortcutStatus>>({});
   effectiveAccelerators = $state<Record<string, string[]>>({});
@@ -96,7 +101,7 @@ export class SettingsState {
   // Read-only view of the capture-mode registry owned by CaptureOrchestration
   // — see the seam comment above.
   #modes: () => CaptureMode[];
-  #shortcutQueue: Promise<void> = Promise.resolve();
+  #settingsQueue: Promise<void> = Promise.resolve();
 
   constructor(modes: () => CaptureMode[] = () => []) {
     this.#modes = modes;
@@ -165,7 +170,7 @@ export class SettingsState {
   // ignores any chord ScreenPick already owns, which is exactly the chord a
   // user re-entering or moving a binding will press.
   async beginShortcutRecording() {
-    await this.#enqueueShortcutTask(async () => {
+    await this.#enqueueSettingsTask(async () => {
       const result = await commands.suspendShortcuts();
       if (result.status === "error") statusLine.set(result.error);
     });
@@ -176,7 +181,7 @@ export class SettingsState {
   // Saving re-registers everything from the stored settings, which subsumes the
   // resume — so resume only runs when there is nothing to save.
   async endShortcutRecording() {
-    await this.#enqueueShortcutTask(async () => {
+    await this.#enqueueSettingsTask(async () => {
       if (this.#shortcutOverridesDirty()) {
         const saved = await this.#saveAndApplySettings(this.settings, this.appliedSettings);
         if (!saved) {
@@ -214,12 +219,9 @@ export class SettingsState {
   // blurs the field, and that blur runs *before* this handler — so it sees the
   // pre-removal draft and would leave the deletion unsaved.
   async removeShortcutEntry(modeId: string, index: number) {
-    const current = this.getModeAccelerators(modeId);
-    this.#updateModeAccelerators(
-      modeId,
-      current.filter((_, i) => i !== index)
-    );
-    await this.#enqueueShortcutTask(async () => {
+    await this.#enqueueSettingsTask(async () => {
+      const current = this.getModeAccelerators(modeId);
+      this.#updateModeAccelerators(modeId, current.filter((_, i) => i !== index));
       if (this.#shortcutOverridesDirty()) {
         await this.#saveAndApplySettings(this.settings, this.appliedSettings);
       }
@@ -269,10 +271,10 @@ export class SettingsState {
   async pickSaveDirectory() {
     const dir = await pickDirectory("Choose save folder for captures");
     if (!dir) return;
-    const previous = this.appliedSettings;
-    const next = { ...this.settings, saveDirectory: dir };
-    this.settings = next;
-    await this.#saveAndApplySettings(next, previous);
+    await this.#enqueueSettingsTask(async () => {
+      this.settings = { ...this.settings, saveDirectory: dir };
+      await this.#saveAndApplySettings();
+    });
   }
 
   async toggleSetting(
@@ -284,10 +286,10 @@ export class SettingsState {
       | "closeToTray"
       | "checkForUpdatesOnStartup"
   ) {
-    const previous = this.appliedSettings;
-    const next = { ...this.settings, [key]: !this.settings[key] };
-    this.settings = next;
-    await this.#saveAndApplySettings(next, previous);
+    await this.#enqueueSettingsTask(async () => {
+      this.settings = { ...this.settings, [key]: !this.settings[key] };
+      await this.#saveAndApplySettings();
+    });
   }
 
   async toggleAutostart() {
@@ -306,19 +308,23 @@ export class SettingsState {
     }
   }
 
-  async resetShortcuts() {
+  resetShortcuts() {
+    return this.#enqueueSettingsTask(() => this.#resetStoredShortcuts());
+  }
+
+  async #resetStoredShortcuts() {
+    const submittedDrafts = { ...this.shortcutEditorDrafts };
     try {
       const result = await commands.resetShortcutSettings();
       if (result.status === "error") {
         statusLine.set(result.error || "Failed to reset shortcuts.");
         return;
       }
-      this.settings = result.data;
+      this.#adoptWriteResult(result.data, submittedDrafts, false);
       this.appliedSettings = result.data;
       // The backend answered with the stored struct, so we have a real baseline
       // even if the initial get_settings never did.
       this.settingsLoaded = true;
-      this.shortcutEditorDrafts = { ...(this.settings.shortcutOverrides ?? {}) };
       await this.refreshShortcutStatuses();
     } catch (error) {
       statusLine.set(error instanceof Error ? error.message : "Reset failed.");
@@ -326,10 +332,15 @@ export class SettingsState {
   }
 
   async refreshShortcutStatuses() {
-    const statuses = await commands.shortcutStatus();
-    this.effectiveAccelerators = await commands.effectiveShortcutAccelerators();
-    this.#setShortcutStatuses(statuses);
-    this.shortcutLog = statuses.slice(-4).map((entry) => this.#formatStatusEntry(entry));
+    try {
+      const statuses = await commands.shortcutStatus();
+      this.effectiveAccelerators = await commands.effectiveShortcutAccelerators();
+      this.#setShortcutStatuses(statuses);
+      this.shortcutStatusesLoaded = true;
+      this.shortcutLog = statuses.slice(-4).map((entry) => this.#formatStatusEntry(entry));
+    } catch (error) {
+      statusLine.set(`Could not refresh shortcut status: ${String(error)}`);
+    }
   }
 
   // Startup baseline from `get_settings`. Adopting it is what opens the save
@@ -348,6 +359,7 @@ export class SettingsState {
     this.shortcutLog = statuses.map((entry) => this.#formatStatusEntry(entry));
     this.effectiveAccelerators = effective;
     this.#setShortcutStatuses(statuses);
+    this.shortcutStatusesLoaded = true;
   }
 
   // One `shortcut_registration` event: replace that accelerator/mode's entry
@@ -374,9 +386,9 @@ export class SettingsState {
   // Run them strictly in call order so the blur's re-register can never land
   // *after* the next field's suspend — which would leave the global shortcuts
   // armed while recording, and the OS would eat the next chord typed.
-  #enqueueShortcutTask<T>(task: () => Promise<T>): Promise<T> {
-    const run = this.#shortcutQueue.then(task, task);
-    this.#shortcutQueue = run.then(
+  #enqueueSettingsTask<T>(task: () => Promise<T>): Promise<T> {
+    const run = this.#settingsQueue.then(task, task);
+    this.#settingsQueue = run.then(
       () => undefined,
       () => undefined
     );
@@ -387,11 +399,7 @@ export class SettingsState {
     const aKeys = Object.keys(a).sort();
     const bKeys = Object.keys(b).sort();
     if (aKeys.length !== bKeys.length || aKeys.some((key, i) => key !== bKeys[i])) return false;
-    return aKeys.every((key) => {
-      const left = a[key] ?? [];
-      const right = b[key] ?? [];
-      return left.length === right.length && left.every((value, i) => value === right[i]);
-    });
+    return aKeys.every((key) => sameAccelerators(a[key], b[key]));
   }
 
   // The overrides as they should be stored: sanitized, except that a mode
@@ -428,11 +436,29 @@ export class SettingsState {
     for (const [mode, draft] of Object.entries(this.shortcutEditorDrafts)) {
       const sanitized = this.#overridesToStore({ [mode]: draft }, saved)[mode];
       const savedEntry = saved[mode];
-      if (savedEntry && sanitized && this.#overridesEqual({ x: sanitized }, { x: savedEntry })) {
+      if (sanitized && sameAccelerators(savedEntry, sanitized)) {
         next[mode] = draft;
       }
     }
     return next;
+  }
+
+  // A native write can finish after the next keydown has edited a row. Adopt its
+  // saved baseline, retaining only drafts edited since this write began.
+  #adoptWriteResult(
+    snapshot: CaptureSettings,
+    submittedDrafts: Record<string, string[]>,
+    keepPlaceholders: boolean
+  ) {
+    const saved = snapshot.shortcutOverrides ?? {};
+    const drafts = keepPlaceholders ? this.#reconcileDrafts(saved) : { ...saved };
+    for (const [mode, current] of Object.entries(this.shortcutEditorDrafts)) {
+      if (!sameAccelerators(submittedDrafts[mode], current)) {
+        drafts[mode] = current;
+      }
+    }
+    this.settings = { ...snapshot, shortcutOverrides: drafts };
+    this.shortcutEditorDrafts = drafts;
   }
 
   #restoreSettings(snapshot: CaptureSettings) {
@@ -453,6 +479,7 @@ export class SettingsState {
       statusLine.set("Settings are still loading — try that again in a moment.");
       return null;
     }
+    const submittedDrafts = { ...this.shortcutEditorDrafts };
     try {
       const result = await commands.updateSettings({
         ...nextSettings,
@@ -462,17 +489,16 @@ export class SettingsState {
         )
       });
       if (result.status === "error") {
-        this.#restoreSettings(rollbackSettings);
+        this.#adoptWriteResult(rollbackSettings, submittedDrafts, false);
         statusLine.set(result.error || "Failed to save settings.");
         return null;
       }
-      this.settings = result.data;
+      this.#adoptWriteResult(result.data, submittedDrafts, true);
       this.appliedSettings = result.data;
-      this.shortcutEditorDrafts = this.#reconcileDrafts(result.data.shortcutOverrides ?? {});
       await this.refreshShortcutStatuses();
       return result.data;
     } catch (error) {
-      this.#restoreSettings(rollbackSettings);
+      this.#adoptWriteResult(rollbackSettings, submittedDrafts, false);
       statusLine.set(error instanceof Error ? error.message : "Settings save failed.");
       return null;
     }
@@ -509,6 +535,8 @@ export class SettingsState {
       this.shortcutStatus = `Some shortcuts unavailable: ${failing.join(", ")}`;
     } else if (successByMode.size > 0) {
       this.shortcutStatus = "Shortcuts ready";
+    } else {
+      this.shortcutStatus = "No shortcuts enabled";
     }
   }
 }

@@ -172,7 +172,13 @@ impl SettingsState {
     }
 
     pub(crate) fn remember_capture_file(&self, path: &Path) {
-        let file = path.canonicalize().unwrap_or_else(|_| path.to_path_buf());
+        let file = match path.canonicalize() {
+            Ok(file) => file,
+            Err(err) => {
+                log::warn!("could not register capture {}: {err}", path.display());
+                return;
+            }
+        };
         let mut trusted = self
             .trusted_capture_files
             .lock()
@@ -584,6 +590,23 @@ mod tests {
         let home = temp_path(label).with_extension("").join("home");
         std::fs::create_dir_all(&home).unwrap();
         home
+    }
+
+    #[test]
+    fn capture_registration_normalizes_existing_paths_and_skips_missing_ones() {
+        let home = temp_home("register-capture");
+        let nested = home.join("sub");
+        std::fs::create_dir(&nested).unwrap();
+        let image = home.join("shot.png");
+        std::fs::write(&image, b"fixture").unwrap();
+        let state = state_with("capture-trust", CaptureSettings::default());
+        state.remember_capture_file(&nested.join("..").join("shot.png"));
+        state.remember_capture_file(&home.join("missing.png"));
+        assert_eq!(
+            state.trusted_capture_files(),
+            [image.canonicalize().unwrap()]
+        );
+        std::fs::remove_dir_all(&home).unwrap();
     }
 
     #[test]

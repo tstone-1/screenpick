@@ -469,6 +469,57 @@ describe("asynchronous persistence invariants", () => {
     expectSaved("early");
   });
 
+  const selectionChanges = [
+    ["crop", "cancel"], ["crop", "redraw"],
+    ["cut", "cancel"], ["cut", "redraw"], ["cut", "axis"]
+  ] as const;
+  describe.each(["ipc", "identity"] as const)("changes while waiting for %s", (waitingFor) => {
+    it.each(selectionChanges)("discards the pending %s after %s", async (tool, change) => {
+      const editor = new EditorState();
+      const createRecord = deferredCreate();
+      editor.ingestCompleted(capture("original.png"));
+      if (waitingFor === "ipc") {
+        createRecord("original");
+        await turns();
+      }
+      editor.activeTool = tool;
+      editor.imageFrame = {
+        setPointerCapture: vi.fn(),
+        releasePointerCapture: vi.fn(),
+        getBoundingClientRect: () => ({ left: 0, top: 0 })
+      } as unknown as HTMLDivElement;
+      const pointer = (x: number) => ({
+        button: 0, clientX: x, clientY: x, pointerId: 1, preventDefault: vi.fn()
+      }) as unknown as PointerEvent;
+      const draw = () => {
+        editor.tools[tool].onPointerDown?.(pointer(10));
+        editor.tools[tool].onPointerUp?.(pointer(40));
+      };
+      draw();
+      let release!: (result: unknown) => void;
+      const command = tool === "crop" ? commandsMock.cropCapture : commandsMock.cutoutCapture;
+      command.mockImplementationOnce(() => new Promise(resolve => { release = resolve; }));
+      const result = { status: "ok", data: capture("transformed.png") };
+      const applying = tool === "crop" ? editor.applyCrop() : editor.applyCut();
+      if (waitingFor === "identity") {
+        release(result);
+        await turns();
+      }
+
+      if (change === "redraw") draw(); // Even redrawing the same coordinates replaces the request.
+      else if (change === "axis") editor.cutAxis = "vertical";
+      else if (tool === "crop") editor.cancelCrop();
+      else editor.cancelCut();
+
+      if (waitingFor === "identity") createRecord("original");
+      else release(result);
+      expect(await applying).toBeNull();
+      expect(editor.document?.capture.path).toBe("original.png");
+      expect(editor.historyPast).toHaveLength(0);
+      expect(commandsMock.replaceDocumentBase).not.toHaveBeenCalled();
+    });
+  });
+
   it.each(["crop", "cut"] as const)("undo while a %s is pending discards its stale result", async (tool) => {
     const editor = new EditorState();
     await create(editor, "first.png", "first");
@@ -504,6 +555,38 @@ describe("asynchronous persistence invariants", () => {
     expect(editor.document).toBeNull();
     expect(commandsMock.deleteDocument).toHaveBeenCalledWith("closing");
     expect(logWarnMock).not.toHaveBeenCalled();
+  });
+
+  it("requires consent for an annotated capture whose creation failed", async () => {
+    commandsMock.createDocument.mockResolvedValueOnce({ status: "error", error: "disk full" });
+    const editor = new EditorState();
+    const captureToClose = editor.ingestCompleted(capture("unsaved.png"));
+    await turns();
+    note(editor);
+
+    expect(editor.isDocumentDirty(captureToClose)).toBe(true);
+    expect(editor.isDocumentDirty(capture("unrelated.png"))).toBe(false);
+  });
+
+  it("keeps the dirty-close decision valid while creation completes", async () => {
+    const editor = new EditorState();
+    const release = deferredCreate();
+    const fresh = editor.ingestCompleted(capture("closing.png"));
+    note(editor);
+    const selected = editor.recentCaptures[0];
+    expect(editor.isDocumentDirty(selected)).toBe(true);
+    release("closing");
+    await turns();
+    expect(editor.isDocumentDirty(selected)).toBe(true);
+    expect(editor.document?.capture.documentId).toBe("closing");
+    expect(editor.recentCaptures).toHaveLength(1);
+    expect(commandsMock.deleteDocument).not.toHaveBeenCalled();
+
+    commandsMock.deleteDocument.mockResolvedValueOnce({ status: "ok", data: null });
+    editor.closeDocument(fresh);
+    expect(editor.recentCaptures).toHaveLength(0);
+    expect(editor.document).toBeNull();
+    expect(commandsMock.deleteDocument).toHaveBeenCalledWith("closing");
   });
 
   it("does not delete a created document whose capture is still open", async () => {

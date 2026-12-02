@@ -110,14 +110,16 @@ export class UpdateState {
   // check not yet fired, so a page teardown can't leave a timer running against
   // a torn-down state object.
   //
-  // `isEnabled` is a callback, not a boolean, and is evaluated when the timer
-  // fires rather than when it is scheduled: settings load asynchronously, so at
-  // schedule time the opt-out is still sitting at its default `true` and a
-  // snapshot would check for updates for users who had turned that off.
-  scheduleStartupCheck(isEnabled: () => boolean): () => void {
+  // The page calls this from a reactive effect. Only the loaded flag is read
+  // synchronously, so preferences are read at fire time and never from defaults.
+  scheduleStartupCheck(store: {
+    settingsLoaded: boolean;
+    settings: { checkForUpdatesOnStartup?: boolean };
+  }): (() => void) | undefined {
+    if (!store.settingsLoaded) return;
     this.#startupTimer = setTimeout(() => {
       this.#startupTimer = null;
-      if (!isEnabled()) return;
+      if (store.settings.checkForUpdatesOnStartup === false) return;
       void this.check("startup");
     }, STARTUP_CHECK_DELAY_MS);
     return () => {
@@ -128,12 +130,23 @@ export class UpdateState {
     };
   }
 
+  async #closeUpdate(update: PendingUpdate) {
+    try {
+      await update.close();
+    } catch (error) {
+      logWarn("Could not release the update package", error);
+    }
+  }
+
   async check(origin: CheckOrigin): Promise<void> {
     // A second check while one is running would race two downloads onto the
     // same install path for no benefit.
     if (this.busy) return;
 
     this.phase = { kind: "checking" };
+    const previous = this.#pending;
+    this.#pending = null;
+    if (previous) await this.#closeUpdate(previous);
     try {
       const update = await checkForUpdates();
       this.#pending = update;
@@ -144,7 +157,6 @@ export class UpdateState {
       this.dismissed = false;
       this.phase = { kind: "available", version: update.version, notes: update.notes };
     } catch (error) {
-      this.#pending = null;
       if (origin === "startup") {
         // Silent by design: an unreachable endpoint at launch is noise, not a
         // problem the user can act on. It still reaches the on-disk log.
@@ -172,6 +184,7 @@ export class UpdateState {
   async installAndRestart(): Promise<void> {
     const update = this.#pending;
     if (!update || this.busy) return;
+    this.#pending = null;
 
     this.phase = { kind: "downloading", version: update.version, downloaded: 0, total: null };
     try {
@@ -211,6 +224,8 @@ export class UpdateState {
         kind: "error",
         message: `Couldn't install ${update.version}. Download it manually instead.`
       };
+    } finally {
+      await this.#closeUpdate(update);
     }
   }
 
@@ -232,6 +247,9 @@ export class UpdateState {
 
   dismiss(): void {
     this.dismissed = true;
+    const pending = this.#pending;
+    this.#pending = null;
+    if (pending) void this.#closeUpdate(pending);
   }
 
   // Clears a terminal message without dismissing a genuinely pending update, so

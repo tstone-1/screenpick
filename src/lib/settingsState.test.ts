@@ -224,6 +224,44 @@ describe("blur commits the recorded shortcut", () => {
     expect(commandsMock.resumeShortcuts).not.toHaveBeenCalled();
   });
 
+  it("persists a Remove click queued while the previous field is saving on blur", async () => {
+    const s = loadedSettings();
+    let finishWrite!: () => void;
+    commandsMock.updateSettings.mockImplementationOnce(async (input: CaptureSettings) => {
+      await new Promise<void>((done) => { finishWrite = done; });
+      settingsHolder.current = { ...input };
+      return { status: "ok", data: settingsHolder.current };
+    });
+    s.setShortcutEntry("window", 0, "Control+G");
+    const blur = s.endShortcutRecording();
+    await vi.waitFor(() => expect(commandsMock.updateSettings).toHaveBeenCalledOnce());
+    const remove = s.removeShortcutEntry("window", 1);
+    finishWrite();
+    await Promise.all([blur, remove]);
+    expect(settingsHolder.current.shortcutOverrides?.window).toEqual(["Control+G"]);
+    expect(s.getModeAccelerators("window")).toEqual(["Control+G"]);
+  });
+
+  it.each([true, false])("preserves newer keyboard edits across a pending write (success=%s)", async (success) => {
+    const s = loadedSettings();
+    let finishWrite!: () => void;
+    commandsMock.updateSettings.mockImplementationOnce(async (input: CaptureSettings) => {
+      await new Promise<void>((done) => { finishWrite = done; });
+      if (!success) return { status: "error", error: "disk full" };
+      settingsHolder.current = { ...input };
+      return { status: "ok", data: settingsHolder.current };
+    });
+    s.setShortcutEntry("window", 0, "Control+G");
+    const first = s.endShortcutRecording();
+    await vi.waitFor(() => expect(commandsMock.updateSettings).toHaveBeenCalledOnce());
+    s.setShortcutEntry("window", 0, "Control+H");
+    const second = s.endShortcutRecording();
+    finishWrite();
+    await Promise.all([first, second]);
+    expect(settingsHolder.current.shortcutOverrides?.window?.[0]).toBe("Control+H");
+    expect(s.getModeAccelerators("window")[0]).toBe("Control+H");
+  });
+
   it("only resumes when nothing was recorded", async () => {
     const s = loadedSettings();
     await s.beginShortcutRecording();
@@ -418,6 +456,18 @@ describe("toggleSetting", () => {
     expect(commandsMock.updateSettings).toHaveBeenCalledTimes(1);
     expect(s.settings.bringToFrontOnHotkeyCapture).toBe(true);
     expect(s.appliedSettings.bringToFrontOnHotkeyCapture).toBe(true);
+  });
+
+  it("keeps a successful settings write when refreshing shortcut status fails", async () => {
+    const s = loadedSettings();
+    commandsMock.shortcutStatus.mockRejectedValueOnce(new Error("status unavailable"));
+    await s.toggleSetting("copyToClipboard");
+    expect(s.settings.copyToClipboard).toBe(true);
+    expect(s.appliedSettings.copyToClipboard).toBe(true);
+    expect(statusLine.message).toContain("status unavailable");
+    await s.toggleSetting("playCaptureSound");
+    expect(settingsHolder.current.copyToClipboard).toBe(true);
+    expect(settingsHolder.current.playCaptureSound).toBe(true);
   });
 
   it("rolls back when updateSettings errors", async () => {

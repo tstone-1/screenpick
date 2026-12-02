@@ -26,6 +26,7 @@ export type PendingUpdate = {
   // has started, without the exit handshake), so anything that has to be saved
   // must be saved between the two.
   install: () => Promise<void>;
+  close: () => Promise<void>;
 };
 
 // Resolves to null when the running build is already current. Rejects when the
@@ -60,7 +61,8 @@ export async function checkForUpdates(): Promise<PendingUpdate | null> {
         }
       });
     },
-    install: () => update.install()
+    install: () => update.install(),
+    close: () => update.close()
   };
 }
 

@@ -64,7 +64,6 @@ import {
   type RecentCapture
 } from "./documentStore.svelte";
 import {
-  copyCaptureImage as copyCaptureImageOp,
   copyCapturePath as copyCapturePathOp,
   copyToClipboard as copyToClipboardOp,
   dragCaptures as dragCapturesOp,
@@ -876,10 +875,9 @@ export class EditorState {
   async exportCapture(): Promise<string | null> {
     if (!this.document || this.exportPending) return null;
     const capture = this.document.capture;
-    const annotations = [...this.annotations];
     this.exportPending = true;
     try {
-      return await saveFlattenedPng(capture, annotations);
+      return await this.exportRecentCapture(capture);
     } finally {
       this.exportPending = false;
     }
@@ -891,19 +889,25 @@ export class EditorState {
   // else its session workspace or restored layer. Returns an error, or null.
   async exportRecentCapture(capture: RecentCapture): Promise<string | null> {
     const source = this.#exportSourceFor(capture);
+    const error = this.#handoffError(source);
+    if (error) return error;
     return saveFlattenedPng(source, this.#annotationsForCapture(source));
   }
 
   // Batch "Save images as...": save several recent captures into a single
   // user-chosen folder in one go (used by the Recent list's multi-selection
   // context menu). See editorExport.ts's exportRecentCaptures for the naming/
-  // de-dup/error-summary behavior; this just supplies the live annotation
-  // lookup.
+  // de-dup/error-summary behavior. Pair every raster with its layer before
+  // the dialog and writes, since the user can edit while earlier files save.
   async exportRecentCaptures(captures: RecentCapture[]): Promise<string | null> {
-    return exportRecentCapturesOp(
-      captures.map((capture) => this.#exportSourceFor(capture)),
-      (capture) => this.#annotationsForCapture(capture)
-    );
+    const snapshots = [];
+    for (const selected of captures) {
+      const capture = this.#exportSourceFor(selected);
+      const error = this.#handoffError(capture);
+      if (error) return error;
+      snapshots.push({ capture, annotations: this.#annotationsForCapture(capture) });
+    }
+    return exportRecentCapturesOp(snapshots);
   }
 
   // The capture to render for a strip entry. The annotation layer of the open
@@ -912,8 +916,11 @@ export class EditorState {
   // older than the last crop, cut, undo or redo (a context menu opened before
   // it), and its image would then not match the layer.
   #exportSourceFor(capture: RecentCapture): RecentCapture {
+    const selected = this.#withDocumentIdentity(capture);
     const open = this.document?.capture;
-    return open && workspaceKeyFor(open) === workspaceKeyFor(capture) ? open : capture;
+    if (open && workspaceKeyFor(open) === workspaceKeyFor(selected)) return open;
+    const cached = this.#documentStore.getWorkspace(selected)?.document?.capture;
+    return cached ? this.#withDocumentIdentity(cached) : selected;
   }
 
   // Best-known annotation layer for a capture: the live layer when it's the open
@@ -924,36 +931,44 @@ export class EditorState {
     return this.#documentStore.annotationsForCapture(capture, this.document, this.annotations);
   }
 
-  // Whether `capture` is the currently open document — the shared condition
-  // behind reveal/copy-path/copy-image's "persist first" rule (see
-  // editorExport.ts's currentArtifactPath).
-  #isOpenDocument(capture: RecentCapture): boolean {
-    return capture.documentId != null && capture.documentId === this.document?.capture.documentId;
+  // Neither the reduced layer nor the previous current.png is a verified
+  // rendition after an incomplete restore. A read action must preserve both.
+  #handoffError(capture: RecentCapture): string | null {
+    return this.#documentStore.hasIncompleteRestore(capture)
+      ? `Cannot share "${capture.title}" because its saved annotations could not be fully restored.`
+      : null;
   }
 
-  // Reveal the capture's flattened current.png (the annotated artifact copy-path
-  // hands out) in the OS file manager. Persists first when it's the open document
-  // so the on-disk file is current. Falls back to the base for an unpersisted
-  // capture. Returns an error message on failure, or null on success.
+  // Persist the selected snapshot, including a switched-away workspace whose
+  // save is still queued. A failed save must never hand out older pixels.
+  async #recentArtifactPath(capture: RecentCapture): Promise<string> {
+    const source = this.#exportSourceFor(capture);
+    const error = this.#handoffError(source);
+    if (error) throw new Error(error);
+    const annotations = this.#annotationsForCapture(source);
+    const saved = await this.#persistCapture(source, annotations);
+    if (saved) return saved.currentPath;
+    // A clean in-memory capture already is its flattened PNG. Never substitute
+    // it for an edited document, or a stale current.png after a failed save.
+    if (!source.documentId && !this.#withDocumentIdentity(source).documentId && annotations.length === 0) {
+      return source.path;
+    }
+    throw new Error(this.persistError || "Could not save the selected screenshot.");
+  }
+
   async revealCapture(capture: RecentCapture): Promise<string | null> {
-    return revealCaptureOp(capture, this.#isOpenDocument(capture), () => this.#persistCurrentDocument());
+    return revealCaptureOp(() => this.#recentArtifactPath(capture));
   }
 
-  // Copy the path to the capture's flattened image (the document's current.png,
-  // which bakes in the annotations) so the pasted path matches what the user
-  // sees. If this is the open document, persist any pending edits first so the
-  // file on disk is current at copy time. Falls back to the base path for an
-  // in-memory capture with no document yet. Returns an error message, or null.
   async copyCapturePath(capture: RecentCapture): Promise<string | null> {
-    return copyCapturePathOp(capture, this.#isOpenDocument(capture), () => this.#persistCurrentDocument());
+    return copyCapturePathOp(() => this.#recentArtifactPath(capture));
   }
 
-  // Copy a Recent capture's flattened image (current.png — annotations baked in)
-  // to the OS clipboard, matching what copy-path / export hand out. Persists
-  // first when it's the open document so the bytes are current; falls back to the
-  // base image for an unpersisted capture. Returns an error message, or null.
   async copyCaptureImage(capture: RecentCapture): Promise<string | null> {
-    return copyCaptureImageOp(capture, this.#isOpenDocument(capture), () => this.#persistCurrentDocument());
+    const source = this.#exportSourceFor(capture);
+    const error = this.#handoffError(source);
+    if (error) return error;
+    return copyToClipboardOp(source, this.#annotationsForCapture(source));
   }
 
   // Start a native OS drag of one or more Recent captures so they can be
@@ -964,8 +979,13 @@ export class EditorState {
   // the same tick (the drop reads the bytes later, so a write racing the drag
   // usually wins). +page.svelte flushes on pointerdown as well, which is where
   // the annotate-then-drag race is actually won.
-  dragCaptures(captures: RecentCapture[], preview: string): void {
+  dragCaptures(captures: RecentCapture[], preview: string): string | null {
+    for (const capture of captures) {
+      const error = this.#handoffError(capture);
+      if (error) return error;
+    }
     dragCapturesOp(captures, preview, () => this.flushPendingSave());
+    return null;
   }
 
   // Copy the flattened capture (crop + annotations, exactly as shown) to the
@@ -974,10 +994,9 @@ export class EditorState {
     if (this.activeTool === "region" && this.regionRect) return this.copyRegion();
     if (!this.document || this.copyPending) return null;
     const capture = this.document.capture;
-    const annotations = [...this.annotations];
     this.copyPending = true;
     try {
-      return await copyToClipboardOp(capture, annotations);
+      return await this.copyCaptureImage(capture);
     } finally {
       this.copyPending = false;
     }
@@ -1023,6 +1042,8 @@ export class EditorState {
   async copyRegion(cut = false): Promise<string | null> {
     if (!this.document || !this.regionRect || this.regionPending) return null;
     const capture = this.document.capture;
+    const error = this.#handoffError(capture);
+    if (error) return error;
     const rect = { ...this.regionRect };
     const annotations = [...this.annotations];
     const before = JSON.stringify(annotations);
@@ -1099,6 +1120,7 @@ export class EditorState {
     if (event.button !== 0) return;
     const start = this.#pointInImage(event);
     if (!start) return;
+    this.#documentGeneration += 1;
     event.preventDefault();
     this.imageFrame?.setPointerCapture(event.pointerId);
     this.cropDragStart = start;
@@ -1129,6 +1151,7 @@ export class EditorState {
   }
 
   cancelCrop() {
+    this.#documentGeneration += 1;
     this.cropRect = null;
     this.cropDraft = null;
     this.cropDragStart = null;
@@ -1139,6 +1162,7 @@ export class EditorState {
     if (event.button !== 0) return;
     const start = this.#pointInImage(event);
     if (!start) return;
+    this.#documentGeneration += 1;
     event.preventDefault();
     this.imageFrame?.setPointerCapture(event.pointerId);
     this.cutDragStart = start;
@@ -1170,6 +1194,7 @@ export class EditorState {
   }
 
   cancelCut() {
+    this.#documentGeneration += 1;
     this.cutBand = null;
     this.cutDraft = null;
     this.cutDragStart = null;
@@ -2228,8 +2253,8 @@ export class EditorState {
   // live open-document identity/annotation-count it needs.
   isDocumentDirty(capture: RecentCapture): boolean {
     return this.#documentStore.isDocumentDirty(
-      capture,
-      this.document?.capture.documentId,
+      this.#withDocumentIdentity(capture),
+      this.document ? workspaceKeyFor(this.document.capture) : undefined,
       this.annotations.length
     );
   }
@@ -2237,7 +2262,9 @@ export class EditorState {
   // Close a document: drop it from the strip and delete it from disk. Consent for
   // dirty documents is enforced at the call site (the UI confirms before calling
   // this). Closing the open document clears the editor back to empty.
-  closeDocument(capture: RecentCapture) {
+  closeDocument(selected: RecentCapture) {
+    // The creation round trip can finish while the discard dialog is open.
+    const capture = this.#withDocumentIdentity(selected);
     const isCurrent = this.document
       ? workspaceKeyFor(this.document.capture) === workspaceKeyFor(capture)
       : false;
@@ -2354,6 +2381,7 @@ export class EditorState {
     const capturePath = this.document.capture.path;
     const axis = this.cutAxis;
     const band = this.cutBand;
+    const isCurrent = () => generation === this.#documentGeneration && axis === this.cutAxis;
     const start = Math.round(axis === "horizontal" ? band.y : band.x);
     const length = Math.round(axis === "horizontal" ? band.height : band.width);
     this.cutPending = true;
@@ -2362,7 +2390,14 @@ export class EditorState {
       if (result.status === "error") {
         return result.error || "Cut failed.";
       }
-      if (generation !== this.#documentGeneration) return this.#discardStaleResult("cut", result.data.path);
+      if (!isCurrent()) return this.#discardStaleResult("cut", result.data.path);
+      // Same reason as applyCrop's: a cut started inside the create window
+      // would build a capture with no documentId at a path the arriving record
+      // cannot match, and nothing would ever be written for it again.
+      await this.#settlePendingCreate(beforeCut.document?.capture);
+      if (!this.document || !isCurrent()) {
+        return this.#discardStaleResult("cut", result.data.path);
+      }
       const survivors = cutoutAnnotations(
         this.annotations,
         axis,
@@ -2383,13 +2418,6 @@ export class EditorState {
         amplitude: CUT_SEAM_AMPLITUDE_DEFAULT,
         period: CUT_SEAM_PERIOD_DEFAULT
       };
-      // Same reason as applyCrop's: a cut started inside the create window
-      // would build a capture with no documentId at a path the arriving record
-      // cannot match, and nothing would ever be written for it again.
-      await this.#settlePendingCreate(beforeCut.document?.capture);
-      if (!this.document || generation !== this.#documentGeneration) {
-        return this.#discardStaleResult("cut", result.data.path);
-      }
       const capture = rebasedCapture(this.document.capture, result.data);
       this.historyPast = [...this.historyPast, beforeCut].slice(-HISTORY_LIMIT);
       this.historyFuture = [];

@@ -169,7 +169,8 @@
     event.preventDefault();
     // The preview is the dragged card's own thumbnail, also for a group.
     const card = event.currentTarget instanceof HTMLElement ? event.currentTarget : null;
-    editor.dragCaptures(targets, dragPreviewDataUrl(card?.querySelector("img")));
+    const error = editor.dragCaptures(targets, dragPreviewDataUrl(card?.querySelector("img")));
+    if (error) statusLine.set(error);
   }
 
   // Middle-click a Recent card to close it — the universal tab gesture (browsers,
@@ -382,6 +383,9 @@
       return true;
     }
     if (key !== "c") return false;
+    // Keep the native copy action for selected text (e.g. part of a QR result).
+    // Consume this shortcut so the capture fallback cannot claim it either.
+    if (window.getSelection()?.isCollapsed === false) return true;
     event.preventDefault();
     void handleCopy();
     return true;
@@ -468,6 +472,8 @@
     if (!eventTargetIsEditable(event)) event.preventDefault();
   }
 
+  $effect(() => update.scheduleStartupCheck(settingsStore));
+
   onMount(() => {
     window.addEventListener("keydown", handleKeydown);
     window.addEventListener("contextmenu", suppressNativeContextMenu);
@@ -491,12 +497,6 @@
     // Resolves the running version and whether this launch follows an update —
     // the latter changes what the Screen Recording notice tells the user to do.
     void update.loadTransition();
-    // Evaluated when the timer fires, not now: `capture.setup()` loads the
-    // persisted settings asynchronously, so reading the flag here would see the
-    // default and check for updates even for a user who opted out.
-    const teardownUpdateCheck = update.scheduleStartupCheck(
-      () => settingsStore.settings.checkForUpdatesOnStartup !== false
-    );
     const teardownTrayChecks = update.listenForTrayChecks();
     // Quit is held until the debounced document save has landed — without this
     // an annotation drawn within 500ms of quitting dies with the process.
@@ -513,7 +513,6 @@
       window.removeEventListener("keydown", maybeUnlock);
       editor.teardownResize();
       teardownCapture();
-      teardownUpdateCheck();
       teardownTrayChecks();
       teardownExit();
     };
@@ -549,27 +548,12 @@
             <X size={14} />
           </button>
         </div>
+        <p>
+          Enable ScreenPick under Privacy &amp; Security &gt; Screen &amp; System Audio
+          Recording, then relaunch ScreenPick if captures still don't work.
+        </p>
         {#if update.justUpdated}
-          <!-- Distinct copy after an update, because the fix is different and
-               the generic text sends users somewhere that looks already-correct.
-               ScreenPick is ad-hoc signed, so every release has a new code
-               signature and macOS treats it as a different app: the existing
-               entry stays switched ON while capture is denied. Toggling it does
-               nothing; the entry has to be removed and re-added. -->
-          <p>
-            ScreenPick was updated, and macOS revoked its Screen Recording
-            permission as a result. Under Privacy &amp; Security &gt; Screen &amp;
-            System Audio Recording, <strong>remove ScreenPick from the list and
-            add it again</strong> — the switch may already look enabled, but the
-            entry belongs to the previous version.
-          </p>
-        {:else}
-          <p>
-            macOS hasn't granted ScreenPick permission to record the screen, so
-            captures can't run. Enable it under Privacy &amp; Security &gt; Screen &amp;
-            System Audio Recording, then return here (relaunch ScreenPick if
-            captures still don't work).
-          </p>
+          <p>If ScreenPick is already enabled, remove it from the list and add it again.</p>
         {/if}
         <button
           type="button"

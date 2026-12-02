@@ -161,6 +161,20 @@ describe("DocumentStore.isDocumentDirty", () => {
 });
 
 describe("DocumentStore.loadPersistedDocuments", () => {
+  it.each(["typed", "thrown"])("shows and logs a %s error loading the strip", async (failure) => {
+    const store = new DocumentStore();
+    if (failure === "typed") {
+      listDocumentsMock.mockResolvedValueOnce({ status: "error", error: "command unavailable" });
+    } else {
+      listDocumentsMock.mockRejectedValueOnce(new Error("command unavailable"));
+    }
+
+    await store.loadPersistedDocuments(null, null);
+
+    expect(store.persistError).toBe("Could not load your saved screenshots.");
+    expect(logErrorMock).toHaveBeenCalledWith("Failed to load persisted documents:", expect.anything());
+  });
+
   it("seeds layers before applying retention", async () => {
     const store = new DocumentStore();
     const annotatedJson = serializeAnnotations([penAnnotation(1)]);

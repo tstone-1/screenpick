@@ -132,15 +132,16 @@ pub(crate) fn copy_synced(src: &Path, dst: &Path) -> std::io::Result<()> {
     fs::OpenOptions::new().write(true).open(dst)?.sync_all()
 }
 
-const PNG_SIGNATURE: &[u8; 8] = b"\x89PNG\r\n\x1a\n";
-
-/// Whether `path` is a non-empty file that starts with the PNG signature.
-fn starts_with_png_signature(path: &Path) -> bool {
-    use std::io::Read;
-    let mut head = [0u8; 8];
-    fs::File::open(path)
-        .and_then(|mut file| file.read_exact(&mut head))
-        .is_ok_and(|()| &head == PNG_SIGNATURE)
+/// Decode only when an older base is about to be deleted. The image reader's
+/// allocation limit also applies to damaged files with implausible dimensions.
+fn readable_png(path: &Path) -> bool {
+    use xcap::image::{ImageFormat, ImageReader};
+    let Ok(file) = fs::File::open(path) else {
+        return false;
+    };
+    ImageReader::with_format(std::io::BufReader::new(file), ImageFormat::Png)
+        .decode()
+        .is_ok()
 }
 
 /// Delete superseded base rasters (`base.png` / `base-*.png` other than `keep`)
@@ -153,27 +154,35 @@ fn starts_with_png_signature(path: &Path) -> bool {
 /// manifest can name a base file that has its length but no data, and the
 /// older base files are then the only raster the document still has.
 pub(crate) fn prune_stale_base_files(dir: &Path, keep: &str) {
-    if !starts_with_png_signature(&dir.join(keep)) {
+    let Ok(entries) = fs::read_dir(dir) else {
+        return;
+    };
+    let stale: Vec<_> = entries
+        .flatten()
+        .filter(|entry| {
+            let name = entry.file_name();
+            name.to_str().is_some_and(|name| {
+                name != keep
+                    && (name == "base.png" || (name.starts_with("base-") && name.ends_with(".png")))
+            })
+        })
+        .collect();
+    if stale.is_empty() {
+        return;
+    }
+    if !readable_png(&dir.join(keep)) {
         log::warn!(
             "current base raster {keep} in {} is not a readable PNG; keeping older base files",
             dir.display()
         );
         return;
     }
-    let Ok(entries) = fs::read_dir(dir) else {
-        return;
-    };
-    for entry in entries.filter_map(|e| e.ok()) {
-        let name = entry.file_name();
-        let Some(name) = name.to_str() else { continue };
-        let is_base = name == "base.png" || (name.starts_with("base-") && name.ends_with(".png"));
-        if is_base && name != keep {
-            if let Err(err) = fs::remove_file(entry.path()) {
-                log::warn!(
-                    "could not prune superseded base raster {}: {err}",
-                    entry.path().display()
-                );
-            }
+    for entry in stale {
+        if let Err(err) = fs::remove_file(entry.path()) {
+            log::warn!(
+                "could not prune superseded base raster {}: {err}",
+                entry.path().display()
+            );
         }
     }
 }
@@ -347,30 +356,37 @@ pub(crate) fn read_manifest_from(path: &Path) -> (Vec<DocumentMeta>, Option<Mani
     }
 }
 
-/// Read a document's annotation layer, falling back to the empty layer when the
-/// file is missing or unreadable — a document whose overlay can't be loaded must
-/// still open on its base raster rather than disappearing from the strip.
-///
-/// An oversized file is renamed aside first, matching how the manifest treats a
-/// file it can't use: the fallback is followed by the document's next save,
-/// which would otherwise overwrite the very file the user would need to repair
-/// it by hand. Nothing the app writes can reach the ceiling — `save_document`
-/// rejects an over-limit layer through `annotations_within_limit` — so this only
-/// fires for a hand-edited or foreign file.
-pub(crate) fn read_annotations_from(path: &Path) -> String {
-    if let Ok(metadata) = fs::metadata(path) {
-        if metadata.len() > MAX_ANNOTATIONS_BYTES {
-            log::error!(
-                "annotation layer at {} is oversized ({} bytes > {} max); renaming aside and starting empty",
-                path.display(),
-                metadata.len(),
-                MAX_ANNOTATIONS_BYTES
-            );
-            backup_corrupt_file(path);
-            return EMPTY_ANNOTATIONS.to_string();
+/// Recover a damaged annotation layer only after preserving it. Transient
+/// I/O failures leave the original in place and the document out of this
+/// restore, so a later save cannot replace unread annotations with an empty layer.
+pub(crate) fn read_annotations_from(path: &Path) -> Result<String, String> {
+    use std::io::{ErrorKind, Read};
+    let file = match fs::File::open(path) {
+        Ok(file) => file,
+        Err(err) if err.kind() == ErrorKind::NotFound => return Ok(EMPTY_ANNOTATIONS.to_string()),
+        Err(err) => return Err(format!("could not read {}: {err}", path.display())),
+    };
+    let mut bytes = Vec::new();
+    file.take(MAX_ANNOTATIONS_BYTES + 1)
+        .read_to_end(&mut bytes)
+        .map_err(|err| format!("could not read {}: {err}", path.display()))?;
+    let reason = if bytes.len() as u64 > MAX_ANNOTATIONS_BYTES {
+        "exceeds the annotation size limit"
+    } else {
+        match String::from_utf8(bytes) {
+            Ok(layer) => return Ok(layer),
+            Err(_) => "contains invalid UTF-8",
         }
-    }
-    fs::read_to_string(path).unwrap_or_else(|_| EMPTY_ANNOTATIONS.to_string())
+    };
+    log::error!("annotation layer at {} {reason}", path.display());
+    backup_corrupt_file(path)
+        .map(|_| EMPTY_ANNOTATIONS.to_string())
+        .ok_or_else(|| {
+            format!(
+                "could not preserve the damaged annotation layer at {}",
+                path.display()
+            )
+        })
 }
 
 /// Whether an incoming annotation layer is small enough to store. Checked on the
@@ -382,10 +398,8 @@ pub(crate) fn annotations_within_limit(annotations: &str) -> bool {
     annotations.len() as u64 <= MAX_ANNOTATIONS_BYTES
 }
 
-/// Move an unusable file aside so the next write doesn't happen against a file
-/// that's still sitting at the canonical path. Best-effort — returns the backup
-/// path on success, or `None` (after logging) if the move itself failed; the
-/// caller proceeds with its empty default either way.
+/// Move an unusable file aside and return the backup path. A failed move is
+/// logged and reported to the caller so it can apply its recovery policy.
 fn backup_corrupt_file(path: &Path) -> Option<PathBuf> {
     let ts = SystemTime::now()
         .duration_since(UNIX_EPOCH)
@@ -624,8 +638,13 @@ mod tests {
     }
 
     fn png_bytes() -> Vec<u8> {
-        let mut bytes = PNG_SIGNATURE.to_vec();
-        bytes.extend_from_slice(b"rest of the image");
+        let mut bytes = Vec::new();
+        xcap::image::DynamicImage::new_rgba8(2, 2)
+            .write_to(
+                &mut std::io::Cursor::new(&mut bytes),
+                xcap::image::ImageFormat::Png,
+            )
+            .unwrap();
         bytes
     }
 
@@ -657,6 +676,17 @@ mod tests {
         assert!(!dir.join("base.png").exists());
         assert!(dir.join("base-2-1.png").exists());
         fs::remove_dir_all(&dir).ok();
+    }
+
+    #[test]
+    fn a_truncated_png_keeps_its_readable_predecessor() {
+        let dir = tempfile::tempdir().unwrap();
+        let image = png_bytes();
+        fs::write(dir.path().join("base.png"), &image).unwrap();
+        // Keep the entire signature and IHDR, interrupt the pixel data.
+        fs::write(dir.path().join("base-2-1.png"), &image[..40]).unwrap();
+        prune_stale_base_files(dir.path(), "base-2-1.png");
+        assert_eq!(fs::read(dir.path().join("base.png")).unwrap(), image);
     }
 
     // An empty or missing kept base is the same case as a zero-filled one.
@@ -863,10 +893,13 @@ mod tests {
         let dir = temp_dir_for("annotations-missing");
         fs::create_dir_all(&dir).unwrap();
         let path = dir.join("annotations.json");
-        assert_eq!(read_annotations_from(&path), "[]");
+        assert_eq!(read_annotations_from(&path).unwrap(), "[]");
 
         fs::write(&path, br#"[{"kind":"pen","id":1}]"#).unwrap();
-        assert_eq!(read_annotations_from(&path), r#"[{"kind":"pen","id":1}]"#);
+        assert_eq!(
+            read_annotations_from(&path).unwrap(),
+            r#"[{"kind":"pen","id":1}]"#
+        );
 
         fs::remove_dir_all(&dir).ok();
     }
@@ -878,7 +911,7 @@ mod tests {
         let path = dir.join("annotations.json");
         fs::write(&path, vec![b'x'; (MAX_ANNOTATIONS_BYTES as usize) + 1]).unwrap();
 
-        assert_eq!(read_annotations_from(&path), "[]");
+        assert_eq!(read_annotations_from(&path).unwrap(), "[]");
         assert!(
             !path.exists(),
             "expected the oversized annotation layer to be renamed aside"
@@ -891,6 +924,37 @@ mod tests {
         assert!(preserved, "expected the oversized file to be preserved");
 
         fs::remove_dir_all(&dir).ok();
+    }
+
+    #[test]
+    fn a_damaged_annotation_layer_survives_the_next_save() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("annotations.json");
+        let bytes = b"[{\"text\":\"damaged\xff\"}]";
+        fs::write(&path, bytes).unwrap();
+        assert_eq!(read_annotations_from(&path).unwrap(), "[]");
+        write_atomic(&path, b"[]").unwrap();
+        let backup = dir
+            .path()
+            .read_dir()
+            .unwrap()
+            .flatten()
+            .find(|f| {
+                f.file_name()
+                    .to_string_lossy()
+                    .starts_with("annotations.json.corrupt-")
+            })
+            .expect("preserved annotation bytes");
+        assert_eq!(fs::read(backup.path()).unwrap(), bytes);
+    }
+
+    #[test]
+    fn an_annotation_io_failure_is_not_an_empty_layer() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("annotations.json");
+        fs::create_dir(&path).unwrap();
+        assert!(read_annotations_from(&path).is_err());
+        assert!(path.is_dir());
     }
 
     // The save-side half of the ceiling: what `save_document` rejects must be

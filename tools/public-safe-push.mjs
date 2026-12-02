@@ -57,8 +57,11 @@ try {
     if (fields.length !== 4 || ![fields[1], fields[3]].every(id => /^[0-9a-f]{40,64}$/.test(id))) {
       throw new Error('Invalid pre-push ref input.');
     }
-    const [, local, , remote] = fields;
+    const [, local, destination, remote] = fields;
     if (zero.test(local)) continue; // Deleting a ref publishes no objects.
+    if (patterns.some(pattern => pattern.test(destination))) {
+      throw new Error('Forbidden content in destination ref name.');
+    }
     const args = ['rev-list', '--objects', '--no-object-names', local];
     if (!zero.test(remote)) {
       // If the remote tip is not available locally, scan the whole new history.
@@ -81,9 +84,23 @@ try {
       const content = bytes.subarray(offset, offset + size);
       if (content.length !== size || bytes[offset + size] !== 10) throw new Error('Incomplete object body.');
       offset += size + 1;
-      // Trees contain binary names/IDs. Also scan commit/tag messages, which
-      // are published content and can leak values even when every file is clean.
-      if (type === 'tree') continue;
+      if (type === 'tree') {
+        // Each entry is mode, space, filename, NUL, then a raw object ID.
+        // Object IDs can contain any byte; advance by the repository's hash width.
+        let entry = 0;
+        while (entry < content.length) {
+          const space = content.indexOf(32, entry);
+          const nul = content.indexOf(0, space + 1);
+          if (space <= entry || nul <= space + 1) throw new Error('Invalid tree entry.');
+          const name = content.toString('utf8', space + 1, nul);
+          if (patterns.some(pattern => pattern.test(name))) {
+            throw new Error(`Forbidden content in path of pushed tree ${id}.`);
+          }
+          entry = nul + 1 + id.length / 2;
+        }
+        if (entry !== content.length) throw new Error('Incomplete tree entry.');
+        continue;
+      }
       const text = decode(content);
       if (text === null) continue;
       let hit = patterns.some(pattern => pattern.test(text));

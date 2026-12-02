@@ -145,6 +145,26 @@ ScreenPick is an open-source cross-platform screenshot, annotation, and screen u
 
 ## Building & verifying
 
+- For cumulative whole-codebase reviews, run `python3 tools/review-coverage.py
+  --list remaining` before choosing the next batch. Each entry in
+  `docs/review-coverage.json` records a dated review, the baseline revision,
+  the Git blob ID of each fully reviewed path and its strategic recommendations.
+  Credit requires both the same path and the same content. Review fixes before
+  recording their new hashes. Run `--list excluded` to see the denominator's
+  exclusions. Resolve findings each round and reassess the accumulated
+  recommendations once the remaining count reaches zero.
+
+- A canvas in WKWebView can accept an assignment to `filter` and export the
+  original pixels. Start the Vite dev server and run
+  `swift tools/blur-export-probe.swift` when changing the blur renderer. It
+  decodes the production export and checks both sides of a black-white edge
+  inside and outside the selected area.
+
+- Reading an incomplete annotation layer can yield a valid but shorter list.
+  Keep that restore status by document ID across opens and workspace switches.
+  Copy, export, reveal and drag must check it before exposing an image or
+  replacing the saved layer. A successful edit save establishes a new layer.
+
 - Run dependency experiments in a directory outside the active dev checkout.
   Vite watches nested `tsconfig.json` and HTML files even when their modules are
   not imported: a nested staging build can reload the running editor or stop
@@ -338,7 +358,7 @@ ScreenPick is an open-source cross-platform screenshot, annotation, and screen u
 
 - **On macOS, Cmd-Q, the Dock's Quit and a logout never raise `ExitRequested`.**
   They arrive as AppKit's `terminate:`, and tao 0.37 has no
-  `applicationShouldTerminate:`; until 26.11.4 the last 500 ms of edits were
+  `applicationShouldTerminate:`; until 26.12.0 the last 500 ms of edits were
   lost. `macos_terminate.rs` adds that method to tao's delegate class at
   runtime and refuses (with a log line) when a tao update brings its own, so
   after a tao bump look for `quit hook not installed` in the log. To test it,
@@ -355,9 +375,9 @@ ScreenPick is an open-source cross-platform screenshot, annotation, and screen u
   `create_document` copy through `document_store::copy_synced`; the manifest
   write is durable, so a plain `fs::copy` before it could leave the manifest
   pointing at a file with its length and no data after a power loss.
-  `prune_stale_base_files` deletes nothing unless the kept file starts with
-  the PNG signature, because the older base is then the only intact raster.
-  A test fixture for the prune needs that signature on the kept file.
+  When older bases exist, `prune_stale_base_files` decodes the chosen PNG
+  before deleting them. A truncated file can retain its signature. Test
+  recovery with a real PNG and a replacement truncated after its signature.
 
 - **A shortcut override of `[]` means "this mode is disabled"; an absent key
   means "use the defaults".** Both sanitizers drop a mode whose entries are all

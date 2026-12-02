@@ -9,7 +9,7 @@ select a region, a window or a display, mark it up, and copy it.
 &nbsp;·&nbsp; free and open source &nbsp;·&nbsp; no account &nbsp;·&nbsp; no telemetry
 
 ScreenPick is a small tray app. It stays out of the way until a shortcut calls
-it, and the only network request it makes is the check for a new version.
+it. It contacts GitHub to check for updates and download an update you choose to install.
 
 ## Features
 
@@ -110,8 +110,7 @@ That signature is separate from Apple and Windows code signing: it protects the
 update payload itself, on both platforms.
 
 - **Turn it off:** Settings → *Check for updates at startup*. Manual checks
-  still work. The automatic check contacts GitHub, which is the only network
-  request ScreenPick makes.
+  still work.
 - **A self-built `screenpick.exe`** (from `src-tauri/target/release`, outside
   the installer) cannot self-update: build or download a new one, or use the
   installer.
@@ -162,8 +161,8 @@ The committer, reviewer and release approver is
 ### Privacy
 
 ScreenPick has no account, no analytics and no telemetry, and it uploads no
-capture. The one network request it makes is the check for a new version: an
-ordinary HTTPS request to GitHub, which carries the connection's IP address and
+capture. Update checks and downloads use
+HTTPS requests to GitHub, which carry the connection's IP address and
 request metadata and is covered by GitHub's
 [privacy statement](https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement).
 **Settings → Check for updates at startup** turns the automatic check off.
@@ -248,8 +247,9 @@ the current one as `capture-settings.invalid-*.json`.
 
 At startup, ScreenPick moves any saved-document folder that its index does not
 list into `documents/recovered/<id>` inside the app data directory instead of
-deleting it. Each such folder holds `base.png` (the original capture),
-`current.png` (the capture with its annotations) and `annotations.json`. Nothing
+deleting it. Look for `current.png` (the flattened capture), `annotations.json`,
+and a base image named `base.png` or `base-*.png`. An interrupted write can
+leave only some of these files. Nothing
 removes this folder automatically, so you can copy the PNGs out and then delete
 it. The app data directory is `%LOCALAPPDATA%\com.tstone1.screenpick\` on Windows
 and `~/Library/Application Support/com.tstone1.screenpick/` on macOS.

@@ -8,7 +8,7 @@ use crate::capture::{
     CapturableMonitor, CaptureResult,
 };
 use crate::errors::error_message;
-use crate::main_window::restore_main_window;
+use crate::main_window::{restore_main_window, set_background_window_visible};
 use crate::monitor_pairing::{pair_monitor_targets, CapMonitorInfo, TauriMonInfo};
 use crate::picker_session::{
     emit_capture_cancelled, emit_capture_outcome, end_then_teardown, finish_capture,
@@ -136,23 +136,35 @@ enum MainWindowRestore {
     HotkeyGated,
 }
 
-/// Restore decision for `capture_monitor_now`, kept pure so both arms are
-/// testable without an AppHandle.
-///
-/// `was_visible` is load-bearing for the gated arm: hiding the main window is
-/// this path's own doing (it would otherwise land in a full-screen shot), so a
-/// window that was on screen still comes back. The setting governs whether a
-/// capture pulls ScreenPick to the FRONT, not whether the app may make its own
-/// window vanish.
-fn should_restore_main(policy: MainWindowRestore, was_visible: bool, bring_to_front: bool) -> bool {
-    match policy {
-        MainWindowRestore::Always => true,
-        MainWindowRestore::HotkeyGated => was_visible || bring_to_front,
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+enum WindowBeforeCapture {
+    HiddenOrMinimized,
+    Focused,
+    Background,
+}
+
+impl WindowBeforeCapture {
+    fn observe(window: &tauri::WebviewWindow) -> Result<Self, String> {
+        if !window.is_visible().map_err(error_message)?
+            || window.is_minimized().map_err(error_message)?
+        {
+            return Ok(Self::HiddenOrMinimized);
+        }
+        if window.is_focused().map_err(error_message)? {
+            Ok(Self::Focused)
+        } else {
+            Ok(Self::Background)
+        }
+    }
+
+    fn should_activate(self, policy: MainWindowRestore, bring_to_front: bool) -> bool {
+        policy == MainWindowRestore::Always || bring_to_front || self == Self::Focused
     }
 }
 
 /// Resolve the xcap monitor id of the display containing the mouse cursor.
 ///
+#[cfg(not(target_os = "macos"))]
 /// The cursor position and the Tauri monitor bounds are in the same winit
 /// physical coordinate space, so the hit-test happens there; the matching Tauri
 /// monitor is mapped back to its xcap id through the existing pairing logic
@@ -172,6 +184,26 @@ fn monitor_id_under_cursor(app: &AppHandle, monitors: &[CapturableMonitor]) -> O
     crate::monitor_pairing::monitor_at_point((cursor.x, cursor.y), &displays)
 }
 
+// On macOS tao scales the cursor by the primary display's scale and each
+// monitor rectangle by that monitor's scale. Core Graphics and xcap both
+// supply global logical display points, including on mixed-scale desktops.
+#[cfg(target_os = "macos")]
+fn monitor_id_under_cursor(_app: &AppHandle, monitors: &[CapturableMonitor]) -> Option<u32> {
+    use objc2_core_graphics::CGEvent;
+    let event = CGEvent::new(None)?;
+    let cursor = CGEvent::location(Some(&event));
+    monitor_in_display_points((cursor.x, cursor.y), monitors)
+}
+
+#[cfg(target_os = "macos")]
+fn monitor_in_display_points(cursor: (f64, f64), monitors: &[CapturableMonitor]) -> Option<u32> {
+    let displays = monitors
+        .iter()
+        .map(|m| (m.id, m.x, m.y, m.width, m.height))
+        .collect::<Vec<_>>();
+    crate::monitor_pairing::monitor_at_point(cursor, &displays)
+}
+
 /// Capture a single display immediately, with no picker UI: record a session
 /// (so a re-entrant hotkey press during the hide delay can't double-fire a
 /// `CaptureCompleted`), hide the main window so ScreenPick isn't in the shot,
@@ -182,6 +214,12 @@ async fn capture_monitor_now(
     monitor_id: u32,
     restore: MainWindowRestore,
 ) -> Result<(), String> {
+    let main_window = app.get_webview_window("main");
+    let before = main_window
+        .as_ref()
+        .map(WindowBeforeCapture::observe)
+        .transpose()?
+        .unwrap_or(WindowBeforeCapture::HiddenOrMinimized);
     let id = {
         let session = app.state::<ScreenPickerSession>();
         let id = session.session().next_id();
@@ -193,13 +231,6 @@ async fn capture_monitor_now(
     // Off the UI thread: the settle sleep below would otherwise block the very
     // thread that has to apply the hide. See run_capture_off_ui_thread.
     run_capture_off_ui_thread(move || {
-        let main_window = app.get_webview_window("main");
-        // Read visibility BEFORE the hide — see should_restore_main for why the
-        // gated arm needs it.
-        let was_visible = main_window
-            .as_ref()
-            .and_then(|window| window.is_visible().ok())
-            .unwrap_or(false);
         // The same order as a picker's finish: the session is ended before the
         // capture, so a capture that was superseded during the settle writes no
         // file. The teardown is the non-restoring one, and the restore is
@@ -217,10 +248,19 @@ async fn capture_monitor_now(
                 // full-screen shot if it's still compositing — so give it a
                 // touch more time to disappear.
                 if let Some(window) = &main_window {
-                    hide_before_capture(window, "main window", 180);
-                } else {
-                    std::thread::sleep(std::time::Duration::from_millis(180));
+                    match before {
+                        WindowBeforeCapture::Background => {
+                            if let Err(err) = set_background_window_visible(window, false) {
+                                log::warn!("failed to hide background main window: {err}");
+                            }
+                        }
+                        WindowBeforeCapture::Focused => {
+                            hide_before_capture(window, "main window", 0)
+                        }
+                        WindowBeforeCapture::HiddenOrMinimized => {}
+                    }
                 }
+                std::thread::sleep(std::time::Duration::from_millis(180));
             },
             |expected_id| finish_screen_session(&app, expected_id),
             || capture_monitor_by_id(&app, monitor_id),
@@ -231,10 +271,19 @@ async fn capture_monitor_now(
                 Err("Screen capture was already cancelled.".to_string()),
             )
         });
-        if still_active
-            && should_restore_main(restore, was_visible, bring_to_front_on_hotkey_capture(&app))
-        {
-            restore_main_window(&app);
+        let still_active =
+            still_active && app.state::<ScreenPickerSession>().session().is_latest(id);
+        if still_active {
+            if before == WindowBeforeCapture::Background {
+                if let Some(window) = &main_window {
+                    if let Err(err) = set_background_window_visible(window, true) {
+                        log::warn!("failed to restore background main window: {err}");
+                    }
+                }
+            }
+            if before.should_activate(restore, bring_to_front_on_hotkey_capture(&app)) {
+                restore_main_window(&app);
+            }
         }
 
         emit_capture_outcome(&app, still_active, result).map(|_| ())
@@ -511,36 +560,46 @@ fn retry_close_screen_overlays(app: AppHandle) {
 
 #[cfg(test)]
 mod tests {
-    use super::{should_restore_main, MainWindowRestore};
+    use super::{MainWindowRestore, WindowBeforeCapture};
 
+    #[cfg(target_os = "macos")]
     #[test]
-    fn button_path_always_restores_the_main_window() {
-        // The user clicked in ScreenPick; the hide was only to keep the window
-        // out of the frame, and the hotkey setting has no say here.
-        assert!(should_restore_main(MainWindowRestore::Always, true, false));
-        assert!(should_restore_main(MainWindowRestore::Always, false, false));
+    fn cursor_uses_display_points_on_mixed_scale_monitors() {
+        let monitor = |id, x, width, scale_factor| super::CapturableMonitor {
+            id,
+            x,
+            y: 0,
+            width,
+            height: 900,
+            scale_factor,
+            name: String::new(),
+            friendly_name: String::new(),
+            primary: id == 1,
+        };
+        let monitors = [
+            monitor(1, 0, 1440, 2.0),
+            monitor(2, 1440, 1920, 1.0),
+            monitor(3, -1200, 1200, 1.0),
+        ];
+        assert_eq!(
+            super::monitor_in_display_points((2600.0, 300.0), &monitors),
+            Some(2)
+        );
+        assert_eq!(
+            super::monitor_in_display_points((-1100.0, 100.0), &monitors),
+            Some(3)
+        );
     }
 
     #[test]
-    fn screen_hotkey_restores_only_when_visible_or_allowed() {
-        // Close-to-tray user with the setting off: the shot must not pop
-        // ScreenPick over whatever was just captured.
-        assert!(!should_restore_main(
-            MainWindowRestore::HotkeyGated,
-            false,
-            false
-        ));
-        // Setting on: same behaviour as the window hotkey.
-        assert!(should_restore_main(
-            MainWindowRestore::HotkeyGated,
-            false,
-            true
-        ));
-        // A window that was on screen comes back either way — we hid it.
-        assert!(should_restore_main(
-            MainWindowRestore::HotkeyGated,
-            true,
-            false
-        ));
+    fn hotkey_activates_only_on_request_or_when_originally_focused() {
+        use WindowBeforeCapture::*;
+        for state in [Focused, Background, HiddenOrMinimized] {
+            assert!(state.should_activate(MainWindowRestore::Always, false));
+            assert!(state.should_activate(MainWindowRestore::HotkeyGated, true));
+        }
+        assert!(Focused.should_activate(MainWindowRestore::HotkeyGated, false));
+        assert!(!Background.should_activate(MainWindowRestore::HotkeyGated, false));
+        assert!(!HiddenOrMinimized.should_activate(MainWindowRestore::HotkeyGated, false));
     }
 }

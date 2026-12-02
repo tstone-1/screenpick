@@ -3,58 +3,44 @@
 //! The document store, the settings store, the PNG export and the command-line
 //! capture all write through it.
 
-use std::{
-    fs,
-    io::Write,
-    path::Path,
-    time::{SystemTime, UNIX_EPOCH},
-};
+#[cfg(any(not(windows), test))]
+use std::fs;
+use std::{io::Write, path::Path};
 
-/// Write bytes durably: a unique sibling temp file (pid + nanosecond timestamp,
-/// so two concurrent writers — or a crash-and-retry — can't collide on the same
-/// tmp name), `sync_all` before rename (so a power loss can't leave a
-/// zero-length/half-written target on NTFS — the exact failure mode that used
-/// to be able to feed the corrupt-manifest recovery path in `document_store`),
-/// then rename over the target (`fs::rename` replaces an existing destination
-/// on both Unix and Windows) and finally, on POSIX, an fsync of the
-/// containing directory (see `sync_parent_dir`). The tmp file is removed on any
-/// failure so a write that doesn't complete doesn't litter the directory
-/// forever. This is the single atomic-write primitive for the app: the document
-/// store, settings.rs, the PNG export and the CLI capture all call it rather
-/// than keeping their own copy. A bare file name is written in the current
-/// directory (see `parent_or_dot`).
-///
-/// What a returned `Ok` guarantees after a power loss: the target holds either
-/// the complete new bytes or the complete previous ones, never a mix — that is
-/// the file `sync_all`. On POSIX it now also guarantees the *new* bytes, since
-/// the rename that publishes them has been flushed too; before the directory
-/// sync, a crash could roll a completed save back to the previous content. On
-/// Windows the directory sync is skipped (see `sync_parent_dir`), so the
-/// torn-file guarantee holds there and the roll-back window does not close.
+/// Write a unique sibling, flush it, and publish it by rename. The old file
+/// remains intact on write failure. On POSIX, also flush the containing directory
+/// after the rename. Directory-sync failures are logged separately.
 pub(crate) fn write_atomic(path: &Path, bytes: &[u8]) -> Result<(), String> {
     let parent = parent_or_dot(path);
-    let file_name = path
-        .file_name()
-        .and_then(|name| name.to_str())
-        .unwrap_or("tmp");
-    let ts = SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .map(|d| d.as_nanos())
-        .unwrap_or(0);
-    let tmp = parent.join(format!(".{file_name}.tmp-{}-{ts}", std::process::id()));
-
-    let write_result = fs::File::create(&tmp).and_then(|mut file| {
-        file.write_all(bytes)?;
-        file.sync_all()
-    });
-    if let Err(err) = write_result {
-        let _ = fs::remove_file(&tmp);
-        return Err(err.to_string());
+    let mut builder = tempfile::Builder::new();
+    builder.prefix(".screenpick.tmp-");
+    #[cfg(unix)]
+    let original_mode = {
+        use std::os::unix::fs::PermissionsExt;
+        match fs::symlink_metadata(path) {
+            Ok(metadata) if metadata.is_file() => Some(metadata.permissions().mode() & 0o777),
+            Ok(_) => None,
+            Err(err) if err.kind() == std::io::ErrorKind::NotFound => {
+                // A new export uses the normal creation mode, filtered by umask.
+                builder.permissions(fs::Permissions::from_mode(0o666));
+                None
+            }
+            Err(err) => return Err(err.to_string()),
+        }
+    };
+    let mut tmp = builder.tempfile_in(parent).map_err(|e| e.to_string())?;
+    tmp.write_all(bytes).map_err(|e| e.to_string())?;
+    #[cfg(unix)]
+    if let Some(mode) = original_mode {
+        use std::os::unix::fs::PermissionsExt;
+        // The temporary file starts owner-only when replacing an existing
+        // target. Restore its access bits before the rename publishes it.
+        tmp.as_file()
+            .set_permissions(fs::Permissions::from_mode(mode))
+            .map_err(|e| e.to_string())?;
     }
-    if let Err(err) = fs::rename(&tmp, path) {
-        let _ = fs::remove_file(&tmp);
-        return Err(err.to_string());
-    }
+    tmp.as_file().sync_all().map_err(|e| e.to_string())?;
+    tmp.persist(path).map_err(|e| e.to_string())?;
     sync_parent_dir(parent);
     Ok(())
 }
@@ -110,6 +96,7 @@ fn sync_parent_dir(_parent: &Path) {}
 mod tests {
     use super::*;
     use std::path::PathBuf;
+    use std::time::{SystemTime, UNIX_EPOCH};
 
     fn temp_dir_for(label: &str) -> PathBuf {
         let mut path = std::env::temp_dir();
@@ -149,6 +136,23 @@ mod tests {
         assert!(leftovers.is_empty(), "expected no leftover tmp files");
 
         fs::remove_dir_all(&dir).ok();
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn overwriting_preserves_private_and_shared_access_modes() {
+        use std::os::unix::fs::PermissionsExt;
+        let dir = tempfile::tempdir().unwrap();
+        let target = dir.path().join("capture.png");
+        fs::write(&target, b"old").unwrap();
+        for mode in [0o600, 0o640] {
+            fs::set_permissions(&target, fs::Permissions::from_mode(mode)).unwrap();
+            write_atomic(&target, b"new").unwrap();
+            assert_eq!(
+                fs::metadata(&target).unwrap().permissions().mode() & 0o777,
+                mode
+            );
+        }
     }
 
     // The export and the CLI rely on this: the old file is replaced by a

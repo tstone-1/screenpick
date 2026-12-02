@@ -787,8 +787,8 @@ mod specta_export {
     // Regenerate with `BINDINGS_UPDATE=1 cargo test export_typescript_bindings`.
     #[test]
     fn export_typescript_bindings() {
-        let temp = std::env::temp_dir().join("screenpick_bindings_check.ts");
-        let _ = std::fs::remove_file(&temp);
+        let dir = tempfile::tempdir().expect("failed to create bindings test directory");
+        let temp = dir.path().join("bindings.ts");
         specta_builder()
             .export(Typescript::default(), &temp)
             .expect("failed to generate TypeScript bindings");

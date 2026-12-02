@@ -17,6 +17,7 @@ import {
   deserializeAnnotationLayer,
   deserializeAnnotations,
   distanceToSegment,
+  nextAnnotationIdFor,
   normalizeHexColor,
   pointInPolygon,
   pointsBounds,
@@ -292,6 +293,26 @@ describe("annotationBounds", () => {
 });
 
 describe("annotationHitTest", () => {
+  it("can select the visible part of an arrowhead after its shaft has been cropped away", () => {
+    const arrow: ArrowAnnotation = {
+      kind: "arrow", id: 1, start: { x: 10, y: 50 }, end: { x: 150, y: 50 },
+      color: "#000", width: 20
+    };
+    const [cropped] = cropAnnotations([arrow], 71, 66, 4, 3);
+    expect(annotationHitTest(cropped, { x: 1, y: 1 }, 7)).toBe(true);
+    // Inside the head's bounding box but well outside its triangular paint.
+    expect(annotationHitTest(arrow, { x: 145, y: 72 }, 7)).toBe(false);
+  });
+
+  it("selects the rendered curve of a sparse pen stroke and misses its unpainted corner", () => {
+    const pen: Annotation = {
+      kind: "pen", id: 1, color: "#000", width: 2,
+      points: [{ x: 0, y: 0 }, { x: 100, y: 0 }, { x: 100, y: 100 }]
+    };
+    expect(annotationHitTest(pen, { x: 75, y: 12.5 }, 7)).toBe(true);
+    expect(annotationHitTest(pen, { x: 100, y: 0 }, 7)).toBe(false);
+  });
+
   it("hits within a highlight rect expanded by tolerance", () => {
     const highlight: Annotation = {
       kind: "highlight",
@@ -377,6 +398,21 @@ describe("rectsIntersect", () => {
 });
 
 describe("cropAnnotations", () => {
+  it("retains an outline, arrowhead or seam casing when only its paint overlaps the crop", () => {
+    const shape: Annotation = {
+      ...polyShape("rectangle", false), rect: { x: 10, y: 10, width: 30, height: 30 }, width: 20
+    };
+    const arrow: Annotation = {
+      kind: "arrow", id: 2, start: { x: 10, y: 50 }, end: { x: 150, y: 50 },
+      width: 20, color: "#000"
+    };
+    const seam = cutSeam({ id: 3, start: 10, span: 40, period: 20, position: 50, amplitude: 6 });
+    expect(cropAnnotations([shape], 42, 15, 7, 20)).toHaveLength(1);
+    expect(cropAnnotations([arrow], 71, 66, 4, 3)).toHaveLength(1);
+    expect(cropAnnotations([seam], 29, 56, 2, 1)).toHaveLength(1);
+    expect(cropAnnotations([shape, arrow, seam], 55, 80, 5, 5)).toEqual([]);
+  });
+
   it("keeps every annotation kind inside the crop and translates coordinates", () => {
     const annotations: Annotation[] = [
       { kind: "pen", id: 1, points: [{ x: 20, y: 30 }, { x: 25, y: 35 }], color: "#000", width: 2 },
@@ -459,6 +495,15 @@ describe("cropAnnotations", () => {
 });
 
 describe("cutoutAnnotations", () => {
+  it("preserves an arrow whose shaft is fully inside the cut band but whose head crosses it", () => {
+    const arrow: ArrowAnnotation = {
+      kind: "arrow", id: 1, start: { x: 10, y: 50 }, end: { x: 150, y: 50 },
+      color: "#000", width: 20
+    };
+    expect(cutoutAnnotations([arrow], "horizontal", 40, 20, 200, 80)).toEqual([arrow]);
+    expect(cutoutAnnotations([arrow], "horizontal", 20, 60, 200, 40)).toEqual([]);
+  });
+
   it("keeps above annotations, shifts below annotations, and drops fully removed annotations", () => {
     const above: Annotation = { ...ellipse(false), id: 1, rect: { x: 10, y: 10, width: 20, height: 10 } };
     const removed: Annotation = { ...ellipse(false), id: 2, rect: { x: 10, y: 45, width: 20, height: 10 } };
@@ -650,6 +695,33 @@ function deserializeOne(entry: unknown): Annotation[] {
 }
 
 describe("deserializeAnnotations", () => {
+  it.each([false, true])("restores independently editable marks after ID damage (stamped=%s)", (stamped) => {
+    const entries = [
+      { ...VALID_ANNOTATIONS.pen, id: 4 },
+      { ...VALID_ANNOTATIONS.text, id: 4 },
+      { ...VALID_ANNOTATIONS.arrow, id: 7 }
+    ];
+    const restored = deserializeAnnotations(serializeAnnotations(entries, stamped ? "base.png" : null));
+    expect(restored.map(a => a.kind)).toEqual(["pen", "text", "arrow"]);
+    expect(restored.filter(a => a.id !== restored[0].id).map(a => a.kind)).toEqual(["text", "arrow"]);
+    const next = nextAnnotationIdFor(restored);
+    expect(new Set([...restored.map(a => a.id), next, next + 1]).size).toBe(5);
+    expect(Number.isSafeInteger(next + 1)).toBe(true);
+    const unsafe = deserializeOne({ ...VALID_ANNOTATIONS.arrow, id: 1e30 });
+    expect(unsafe).toHaveLength(1);
+    expect(Number.isSafeInteger(nextAnnotationIdFor(unsafe) + 1)).toBe(true);
+  });
+
+  it("drops a seam that exceeds the vertex budget and still restores its neighbours", () => {
+    const bad = cutSeam({ span: 65_537, period: 1 });
+    const good = cutSeam({ id: 8, span: 5000, period: 16 });
+    const layer = deserializeAnnotations(JSON.stringify([bad, good, VALID_ANNOTATIONS.text]));
+    expect(layer).toEqual([good, VALID_ANNOTATIONS.text]);
+    // Guard the drawing entry point independently of the persistence validator.
+    expect(cutSeamPoints(bad)).toEqual([]);
+    expect(deserializeOne(cutSeam({ span: 100, period: Number.MIN_VALUE }))).toEqual([]);
+  });
+
   it("keeps a complete annotation of every kind through a serialize round trip", () => {
     const layer = Object.values(VALID_ANNOTATIONS);
 
@@ -669,6 +741,13 @@ describe("deserializeAnnotations", () => {
     expect(deserializeOne("pen")).toEqual([]);
     expect(deserializeOne({ ...VALID_ANNOTATIONS.pen, kind: "sparkle" })).toEqual([]);
     expect(deserializeOne({ ...VALID_ANNOTATIONS.pen, id: "1" })).toEqual([]);
+  });
+
+  it("restores neighboring annotations when an unknown kind names an Object property", () => {
+    const layer = [
+      VALID_ANNOTATIONS.pen, { id: 20, kind: "constructor" }, { id: 21, kind: "__proto__" }, VALID_ANNOTATIONS.text
+    ];
+    expect(deserializeAnnotations(JSON.stringify(layer))).toEqual([VALID_ANNOTATIONS.pen, VALID_ANNOTATIONS.text]);
   });
 
   // The reported case: a known kind and a numeric id were the whole check, so
@@ -848,7 +927,7 @@ describe("bent arrow", () => {
     color: "#000000",
     width: 4
   };
-  const bent: ArrowAnnotation = { ...straight, bend: { x: 50, y: 30 } };
+  const bent: ArrowAnnotation = { ...straight, id: 2, bend: { x: 50, y: 30 } };
 
   it("passes through the bend point at its middle", () => {
     const control = arrowControlPoint(bent);

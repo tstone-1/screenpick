@@ -1,6 +1,6 @@
 use std::{
     fs,
-    io::Cursor,
+    io::{BufRead, Cursor, Seek},
     path::{Path, PathBuf},
     sync::atomic::{AtomicU64, Ordering},
     time::{SystemTime, UNIX_EPOCH},
@@ -9,7 +9,10 @@ use std::{
 use serde::{Deserialize, Serialize};
 use specta::Type;
 use tauri::{AppHandle, Manager};
-use xcap::{Monitor, Window};
+use xcap::{
+    image::{DynamicImage, ImageDecoder, ImageReader},
+    Monitor, Window,
+};
 
 use crate::capture_modes::{capture_modes, CaptureMode};
 use crate::capture_trust_roots::verify_capture_source;
@@ -172,15 +175,23 @@ fn allowed_export_roots(app: &AppHandle) -> Vec<PathBuf> {
     roots
 }
 
-// Convert to RGBA, enforce the size ceiling, and hand the raw buffer to the OS
-// clipboard. Shared by the path-based and bytes-based copy commands so the cap
-// and arboard plumbing live in one place.
-fn set_clipboard_image(image: xcap::image::DynamicImage) -> Result<(), String> {
-    let rgba = image.to_rgba8();
-    let (width, height) = (rgba.width() as usize, rgba.height() as usize);
-    if width.saturating_mul(height).saturating_mul(4) > MAX_CLIPBOARD_IMAGE_BYTES {
+// Read the dimensions and copy pixels from the same decoder, so both IPC
+// paths reject an oversized image before allocating the decoded buffer.
+fn decode_clipboard_image<R: BufRead + Seek>(
+    reader: ImageReader<R>,
+) -> Result<DynamicImage, String> {
+    let decoder = reader.into_decoder().map_err(error_message)?;
+    let (width, height) = decoder.dimensions();
+    ensure_clipboard_dimensions_fit(width, height)?;
+    if decoder.total_bytes() > MAX_CLIPBOARD_IMAGE_BYTES as u64 {
         return Err("Image is too large to copy to the clipboard.".to_string());
     }
+    DynamicImage::from_decoder(decoder).map_err(error_message)
+}
+
+fn set_clipboard_image(image: DynamicImage) -> Result<(), String> {
+    let rgba = image.into_rgba8();
+    let (width, height) = (rgba.width() as usize, rgba.height() as usize);
     let image_data = arboard::ImageData {
         width,
         height,
@@ -205,8 +216,8 @@ fn ensure_clipboard_dimensions_fit(width: u32, height: u32) -> Result<(), String
 #[specta::specta]
 pub(crate) fn copy_image_to_clipboard(app: AppHandle, path: String) -> Result<(), String> {
     let canonical_source = verify_capture_source(&app, &path)?;
-    let image = xcap::image::open(&canonical_source).map_err(error_message)?;
-    set_clipboard_image(image)
+    let reader = ImageReader::open(&canonical_source).map_err(error_message)?;
+    set_clipboard_image(decode_clipboard_image(reader)?)
 }
 
 // Copy a flattened PNG (capture + annotations) rendered in the webview straight
@@ -224,10 +235,7 @@ pub(crate) fn copy_png_bytes_to_clipboard(bytes: Vec<u8>) -> Result<(), String> 
     let reader = xcap::image::ImageReader::new(Cursor::new(&bytes))
         .with_guessed_format()
         .map_err(error_message)?;
-    let (width, height) = reader.into_dimensions().map_err(error_message)?;
-    ensure_clipboard_dimensions_fit(width, height)?;
-    let image = xcap::image::load_from_memory(&bytes).map_err(error_message)?;
-    set_clipboard_image(image)
+    set_clipboard_image(decode_clipboard_image(reader)?)
 }
 
 // Reveal a capture in the OS file manager (Explorer on Windows, Finder on
@@ -490,10 +498,21 @@ mod cutout_tests {
     }
 }
 
-/// Predicate for windows the user is allowed to target via the picker overlay.
-///
-/// Filters out: empty metadata, ScreenPick's own windows, macOS system chrome,
-/// minimized windows, and surfaces smaller than the platform's useful threshold.
+/// Titles are user content. Identify ScreenPick by its PID, and skip windows
+/// whose ownership cannot be determined.
+fn capturable_window_metadata(
+    app_name: &str,
+    title: &str,
+    width: u32,
+    height: u32,
+    owner: Option<u32>,
+) -> bool {
+    owner.is_some_and(|pid| pid != 0 && pid != std::process::id())
+        && !(app_name.is_empty() && title.is_empty())
+        && !should_skip_window_metadata(app_name, title)
+        && is_useful_window_size(width, height)
+}
+
 fn is_window_capturable(
     app_name: &str,
     title: &str,
@@ -501,24 +520,8 @@ fn is_window_capturable(
     height: u32,
     window: &Window,
 ) -> bool {
-    if app_name.is_empty() && title.is_empty() {
-        return false;
-    }
-    if should_skip_window_metadata(app_name, title) {
-        return false;
-    }
-    let app_lower = app_name.to_lowercase();
-    let title_lower = title.to_lowercase();
-    if app_lower.contains("screenpick") || title_lower.contains("screenpick") {
-        return false;
-    }
-    if !is_useful_window_size(width, height) {
-        return false;
-    }
-    if window.is_minimized().unwrap_or(false) {
-        return false;
-    }
-    true
+    capturable_window_metadata(app_name, title, width, height, window.pid().ok())
+        && !window.is_minimized().unwrap_or(false)
 }
 
 #[cfg(target_os = "macos")]
@@ -875,11 +878,28 @@ fn capture_dir(app: &AppHandle) -> Result<PathBuf, String> {
 
 fn capture_path(app: &AppHandle, mode: &str) -> Result<PathBuf, String> {
     let dir = capture_dir(app)?;
+    capture_path_in(&dir, mode, &app.asset_protocol_scope())
+}
+
+fn capture_path_in(
+    dir: &Path,
+    mode: &str,
+    scope: &tauri::scope::fs::Scope,
+) -> Result<PathBuf, String> {
     let timestamp = SystemTime::now()
         .duration_since(UNIX_EPOCH)
         .map_err(error_message)?
         .as_millis();
-    Ok(dir.join(capture_filename(mode, timestamp, next_capture_sequence())))
+    let path = dir.join(capture_filename(mode, timestamp, next_capture_sequence()));
+    if !scope.is_allowed(&path) {
+        // A missing custom folder gets no grant at startup. capture_dir has now
+        // recreated and validated it; new captures only need its direct children.
+        scope.allow_directory(dir, false).map_err(error_message)?;
+        if !scope.is_allowed(&path) {
+            return Err("The editor cannot access captures in the selected folder.".to_string());
+        }
+    }
+    Ok(path)
 }
 
 fn remember_capture_file(app: &AppHandle, path: &Path) {
@@ -962,6 +982,33 @@ mod tests {
         assert_ne!(first, second);
         assert_eq!(first, "screenpick-screen-42-1.png");
         assert_eq!(second, "screenpick-screen-42-2.png");
+    }
+
+    #[test]
+    fn a_recreated_capture_folder_is_visible_to_the_editor() {
+        use tauri::Manager;
+        let app = tauri::test::mock_app();
+        let scope = app.asset_protocol_scope();
+        let profile = tempfile::tempdir().unwrap();
+        let folder = profile.path().join("Shots");
+        let sibling = profile.path().join("private.png");
+        std::fs::write(&sibling, b"sibling").unwrap();
+        assert!(!scope.is_allowed(folder.join("capture.png")));
+
+        let recovered = crate::capture_trust::configured_capture_dir(
+            folder.to_str().unwrap(),
+            profile.path(),
+            |_| Ok(()),
+        )
+        .unwrap();
+        let path = super::capture_path_in(&recovered, "screen", &scope).unwrap();
+        std::fs::write(&path, b"capture").unwrap();
+        assert!(scope.is_allowed(&path));
+        assert!(!scope.is_allowed(&sibling));
+        assert!(!scope.is_allowed(folder.join("nested").join("private.png")));
+
+        scope.forbid_directory(&recovered, true).unwrap();
+        assert!(super::capture_path_in(&recovered, "screen", &scope).is_err());
     }
 
     #[test]
@@ -1064,6 +1111,48 @@ mod tests {
         assert!(!point_contained_in_rect(
             200.0, 99.9, 100.0, 100.0, 200, 200
         ));
+    }
+
+    #[test]
+    fn window_ownership_is_independent_of_its_title() {
+        let selectable = |owner| {
+            super::capturable_window_metadata("Browser", "ScreenPick color test", 800, 600, owner)
+        };
+        let own = std::process::id();
+        assert!(selectable(Some(if own == 1 { 2 } else { 1 })));
+        assert!(!selectable(Some(own)));
+        assert!(!selectable(None));
+        assert!(!selectable(Some(0)));
+    }
+
+    #[test]
+    fn clipboard_decoder_checks_dimensions_before_reading_pixels() {
+        // A complete one-pixel PNG and the same pixel data with a larger
+        // valid IHDR. The latter must fail the size check before decoding.
+        use xcap::image::{ImageFormat, ImageReader};
+        let decode = |header: &[u8]| {
+            let mut png = b"\x89PNG\r\n\x1a\n".to_vec();
+            png.extend_from_slice(header);
+            png.extend_from_slice(&[
+                0, 0, 0, 12, 73, 68, 65, 84, 120, 156, 99, 96, 96, 96, 0, 0, 0, 4, 0, 1, 246, 23,
+                56, 85, 0, 0, 0, 0, 73, 69, 78, 68, 174, 66, 96, 130,
+            ]);
+            super::decode_clipboard_image(ImageReader::with_format(
+                std::io::Cursor::new(png),
+                ImageFormat::Png,
+            ))
+        };
+        let single_pixel = [
+            0, 0, 0, 13, 73, 72, 68, 82, 0, 0, 0, 1, 0, 0, 0, 1, 8, 2, 0, 0, 0, 144, 119, 83, 222,
+        ];
+        let oversized = [
+            0, 0, 0, 13, 73, 72, 68, 82, 0, 0, 32, 1, 0, 0, 32, 0, 8, 2, 0, 0, 0, 18, 10, 54, 48,
+        ];
+        assert_eq!(decode(&single_pixel).unwrap().width(), 1);
+        assert_eq!(
+            decode(&oversized).unwrap_err(),
+            "Image is too large to copy to the clipboard."
+        );
     }
 
     #[test]

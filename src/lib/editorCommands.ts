@@ -127,6 +127,9 @@ export async function loadImage(src: string): Promise<HTMLImageElement> {
   try {
     await image.decode();
   } catch (error) {
+    // Embedded pixels can occupy megabytes and are private screenshot content.
+    // Both the error message and the decoder's reason can contain the URL.
+    if (src.startsWith("data:")) throw new Error("Could not decode the embedded image.");
     const reason = error instanceof Error ? error.message : String(error);
     throw new Error(`Failed to load capture image (${src}): ${reason}`);
   }

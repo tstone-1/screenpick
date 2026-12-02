@@ -21,14 +21,16 @@ pub(crate) struct QrCode {
 // Decode every QR code in `image`, in detection order, without duplicates.
 //
 // rqrr only finds dark-on-light finder patterns, so a light-on-dark code (a
-// dark-mode web page) is invisible to it as captured. When the first pass
-// finds nothing, the inverted image gets a second pass.
+// dark-mode web page) is invisible to it as captured. An image can contain both polarities, so both passes
+// contribute to the result.
 pub(crate) fn decode_qr_codes(image: &DynamicImage) -> Vec<QrCode> {
     let mut luma = image.to_luma8();
     let mut texts = decode_luma(&luma);
-    if texts.is_empty() {
-        xcap::image::imageops::invert(&mut luma);
-        texts = decode_luma(&luma);
+    xcap::image::imageops::invert(&mut luma);
+    for text in decode_luma(&luma) {
+        if !texts.contains(&text) {
+            texts.push(text);
+        }
     }
     texts
         .into_iter()
@@ -181,6 +183,18 @@ mod tests {
         let mut found = texts(&DynamicImage::ImageRgba8(canvas));
         found.sort();
         assert_eq!(found, vec!["first".to_string(), "second".to_string()]);
+    }
+
+    #[test]
+    fn reads_both_polarities_and_deduplicates_across_them() {
+        let mut canvas = RgbaImage::from_pixel(600, 160, Rgba([180; 4]));
+        for (x, text, inverted) in [(0, "day", false), (200, "night", true), (400, "day", true)] {
+            let code = qr_image(text, 4, inverted).to_rgba8();
+            imageops::replace(&mut canvas, &code, x, 20);
+        }
+        let mut found = texts(&DynamicImage::ImageRgba8(canvas));
+        found.sort();
+        assert_eq!(found, ["day", "night"]);
     }
 
     #[test]

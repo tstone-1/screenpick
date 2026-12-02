@@ -1,3 +1,4 @@
+import { spawnSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -285,16 +286,42 @@ describe("release workflow gates", () => {
     // skipped one is skipped too unless it says otherwise.
     expect(job).toMatch(/^ {4}if: \$\{\{ !cancelled\(\) && needs\.release\.result == 'success' \}\}$/m);
     const check = step(job, "Check that latest.json names every platform");
-    expect(check).toMatch(/^ {10}WANTED: darwin-aarch64 darwin-x86_64 windows-x86_64 windows-aarch64$/m);
-    // Each Windows key must point at its own architecture's installer: an
-    // installed copy follows its key, so a swap would change its architecture.
-    expect(check).toMatch(/^ {10}WINDOWS: windows-x86_64=_x64-setup\.exe windows-aarch64=_arm64-setup\.exe$/m);
-    expect(check).toContain("for pair in $WINDOWS; do");
+    expect(job).toContain("uses: actions/checkout@");
     expect(check).toMatch(/^ {10}TAG_NAME: \$\{\{ github\.ref_name \}\}$/m);
     expect(check).toContain('gh release download "$TAG_NAME"');
-    expect(check).toContain("for key in $WANTED; do");
+    expect(check).toContain('node tools/verify-updater-manifest.mjs "$TAG_NAME" < "$FILE"');
     // No expression inside the script: values reach it through `env`.
     expect(check.slice(check.indexOf("run: |"))).not.toContain("${{");
+  });
+
+  it("verifies the manifest entries installed clients select", () => {
+    const mac = { url: "https://example.invalid/ScreenPick.app.tar.gz", signature: "mac-signature" };
+    const x64 = { url: "https://example.invalid/ScreenPick_x64-setup.exe", signature: "x64-signature" };
+    const arm = { url: "https://example.invalid/ScreenPick_arm64-setup.exe", signature: "arm-signature" };
+    const platforms = {
+      "darwin-x86_64": mac, "darwin-aarch64": mac,
+      "windows-x86_64": x64, "windows-x86_64-nsis": x64,
+      "windows-aarch64": arm, "windows-aarch64-nsis": arm
+    };
+    function verify(overrides: Record<string, unknown> = {}, version = "1.0.0") {
+      const input = JSON.stringify({ version, platforms: { ...platforms, ...overrides } });
+      return spawnSync(process.execPath, [join(root, "tools/verify-updater-manifest.mjs"), "v1.0.0"],
+        { input, encoding: "utf8" });
+    }
+    expect(verify().status).toBe(0);
+    expect(verify({ "darwin-aarch64-app": mac, "darwin-x86_64-app": mac }).status).toBe(0);
+    const rejected = [
+      { "windows-x86_64-nsis": arm }, { "windows-aarch64-nsis": x64 },
+      { "windows-aarch64-nsis": { ...arm, signature: x64.signature } },
+      { "windows-x86_64-nsis": undefined }, { "windows-x86_64-msi": x64 },
+      { "windows-x86_64": arm, "windows-x86_64-nsis": arm },
+      { "windows-aarch64": { ...arm, signature: "" }, "windows-aarch64-nsis": { ...arm, signature: "" } },
+      { "darwin-x86_64": undefined }, { "darwin-x86_64-app": x64 }, { "darwin-aarch64-app": arm }
+    ];
+    for (const overrides of rejected) {
+      expect(verify(overrides).status, JSON.stringify(overrides)).toBe(1);
+    }
+    expect(verify({}, "2.0.0").status).toBe(1);
   });
 
   // The Apple secrets are optional so that a fork can build. In this

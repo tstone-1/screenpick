@@ -238,6 +238,8 @@ export class DocumentStore {
   // session (the restored strip). Seeded by `loadPersistedDocuments`, consumed by
   // EditorState.openCapture on first open, keyed by documentId.
   #seededAnnotations = new Map<string, Annotation[]>();
+  // Kept after the first open: viewing a recovered layer does not repair it.
+  #incompleteRestores = new Set<string>();
   // The base-image source path last successfully copied into a document's
   // base.png, keyed by documentId (not workspace-scoped, so it naturally
   // survives document switches and undo/redo within a session).
@@ -332,23 +334,27 @@ export class DocumentStore {
   // Whether a capture carries annotation work — the predicate behind the
   // consent-on-close rule and clean-document eviction. Checks the persisted
   // dirty flag, the live layer (if `capture` is the open document — identified
-  // by `openDocumentId`/`openAnnotationsLength`, EditorState-owned), an
+  // by `openWorkspaceKey`/`openAnnotationsLength`, EditorState-owned), an
   // in-session workspace, and the seeded layer of a restored-but-unopened
   // document, so a just-drawn annotation counts even before its debounced save
   // lands.
   isDocumentDirty(
     capture: RecentCapture,
-    openDocumentId: string | undefined,
+    openWorkspaceKey: string | undefined,
     openAnnotationsLength: number
   ): boolean {
-    if (capture.dirty) return true;
-    if (capture.documentId && capture.documentId === openDocumentId) {
+    if (capture.dirty || this.hasIncompleteRestore(capture)) return true;
+    if (workspaceKeyFor(capture) === openWorkspaceKey) {
       return openAnnotationsLength > 0;
     }
     const workspace = this.#captureWorkspaces.get(workspaceKeyFor(capture));
     if (workspace && workspace.annotations.length > 0) return true;
     const seeded = capture.documentId ? this.#seededAnnotations.get(capture.documentId) : undefined;
     return !!seeded && seeded.length > 0;
+  }
+
+  hasIncompleteRestore(capture: RecentCapture): boolean {
+    return !!capture.documentId && this.#incompleteRestores.has(capture.documentId);
   }
 
   // --- recents strip / retention ---
@@ -439,6 +445,7 @@ export class DocumentStore {
     this.#captureWorkspaces.delete(workspaceKeyFor(capture));
     if (capture.documentId) {
       const id = capture.documentId;
+      this.#incompleteRestores.delete(id);
       this.#seededAnnotations.delete(id);
       this.#lastPersistedBasePath.delete(id);
       this.#documentBaseFile.delete(id);
@@ -548,9 +555,10 @@ export class DocumentStore {
   ): Promise<void> {
     try {
       const result = await listDocumentsIpc();
-      if (result.status !== "ok") return;
+      if (result.status !== "ok") throw new Error(result.error);
       const records = result.data;
       this.clearSeededAnnotations();
+      this.#incompleteRestores.clear();
       const recordDerived = records.map((record) => {
         // A layer stamped with a base raster the document no longer holds is
         // dropped, not applied: the crop/cut re-base committed and the matching
@@ -559,6 +567,12 @@ export class DocumentStore {
         // The base image survives; only the overlay is lost, and the next save
         // rewrites annotations.json against the raster that is actually there.
         const { annotations, droppedFrom } = restoredAnnotationLayer(record);
+        const stored = storedAnnotationEntryCount(record.annotations);
+        // A missing or quarantined sidecar can also arrive from Rust as []
+        // while the manifest still records that this document was annotated.
+        if (droppedFrom !== null || stored !== annotations.length || (record.dirty && stored === 0)) {
+          this.#incompleteRestores.add(record.id);
+        }
         if (droppedFrom !== null) {
           logError(
             `Discarded the annotation layer of document ${record.id}: it was saved against base raster ` +
@@ -569,7 +583,6 @@ export class DocumentStore {
           // A layer that cannot be read, or entries that fail validation,
           // restore as fewer annotations than were stored. Without this line
           // that loss looks the same as a document that never had any.
-          const stored = storedAnnotationEntryCount(record.annotations);
           if (stored === null) {
             logError(
               `The annotation layer of document ${record.id} could not be read ` +
@@ -748,6 +761,7 @@ export class DocumentStore {
         return null;
       }
       this.#rememberBaseFile(saved.data);
+      this.#incompleteRestores.delete(id);
       this.applyRecordToRecent(saved.data);
       this.persistError = null;
       return saved.data;

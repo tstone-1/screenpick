@@ -6,13 +6,34 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project uses [CalVer](https://calver.org/) `YY.M.MICRO` versioning
 (see [BUILD.md](BUILD.md#version-management)).
 
-## [26.11.4] - Unreleased
+## [26.12.0] - 2026-12-02
+
+### Changed
+
+- Updated Rust and frontend dependencies.
 
 ### Fixed
 
 - macOS: quitting with Cmd-Q or from the Dock, and logging out, no longer lose
   an edit made in the last half second. Those quits skipped the save that
   closing the window already waited for.
+- A blur now appears in exported and copied PNGs on macOS. Batch export keeps
+  the annotations that belonged to each selected image when export began.
+- If a saved annotation layer cannot be fully restored, viewing or sharing
+  the capture preserves its files. ScreenPick explains why it cannot share
+  that image.
+- Cropping and cutting keep visible arrowheads and thick strokes. Selecting
+  or erasing a freehand line follows its painted curve.
+- Window capture now identifies ScreenPick by its process. Other windows with
+  ScreenPick in their title can be captured. On macOS, the screen picker
+  locates the cursor correctly across displays with different scales.
+- A QR scan can return both light-on-dark and dark-on-light codes from the
+  same selection. Selected text in the QR result can be copied normally.
+- Rapid shortcut edits keep their order, and startup update checks respect
+  the saved preference even when loading settings takes longer.
+- Document recovery checks that a replacement PNG decodes before pruning
+  the previous base image. A custom capture folder that becomes available
+  after launch can be used again without restarting.
 
 ## [26.11.3] - 2026-11-28
 

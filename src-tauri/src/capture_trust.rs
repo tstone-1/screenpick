@@ -33,8 +33,7 @@ pub(crate) fn canonicalize_capture_source(source_path: &str) -> Result<PathBuf, 
 /// canonicalized source path.
 ///
 /// Three roots, each supplied by whichever module owns it:
-/// - `trusted_files` — individual files this session created (canonicalized
-///   here, so a caller can pass them exactly as recorded). They stay trusted
+/// - `trusted_files` — individual files this session created, canonicalized at registration. They stay trusted
 ///   after the save directory changes, which is why they are a set of files
 ///   and not a root.
 /// - `cache_root` — the ephemeral capture cache (`$APPCACHE/captures`).
@@ -55,15 +54,11 @@ pub(crate) fn ensure_capture_source_trusted(
     cache_root: Option<&Path>,
     documents_root: Option<&Path>,
 ) -> Result<(), String> {
-    let canonical_trusted_files = trusted_files
-        .iter()
-        .filter_map(|file| file.canonicalize().ok())
-        .collect::<Vec<_>>();
     let trusted_in_documents =
         documents_root.is_some_and(|root| canonical_source.starts_with(root));
 
     if !trusted_in_documents
-        && !is_capture_source_trusted(canonical_source, &canonical_trusted_files, cache_root)
+        && !is_capture_source_trusted(canonical_source, trusted_files, cache_root)
     {
         return Err("Source must be a ScreenPick capture.".to_string());
     }
@@ -304,7 +299,7 @@ mod tests {
         // directory moves out from under it, so it must win with no root at all.
         let dir = temp_dir_for("trusted-file");
         let source = make_file(&dir, "screenpick-region-7-3.png");
-        let trusted = vec![source.clone()];
+        let trusted = vec![canonical(&source)];
 
         assert_eq!(
             ensure_capture_source_trusted(&canonical(&source), &trusted, None, None),
@@ -315,19 +310,22 @@ mod tests {
     }
 
     #[test]
-    fn ensure_canonicalizes_the_trusted_file_set() {
-        // Callers pass the files exactly as recorded; a trusted entry reached
-        // through `..` still has to match the canonical source.
-        let dir = temp_dir_for("trusted-file-traversal");
+    fn trust_decisions_use_the_path_granted_at_registration() {
+        let dir = temp_dir_for("registered-path");
         let source = make_file(&dir.join("nested"), "shot.png");
-        let recorded = dir.join("nested").join("sub").join("..").join("shot.png");
-        fs::create_dir_all(dir.join("nested").join("sub")).unwrap();
-
+        let recorded = canonical(&source);
+        // A grant is a snapshot. Decisions must compare the original identity
+        // without consulting the filesystem again.
+        fs::remove_file(&source).unwrap();
         assert_eq!(
-            ensure_capture_source_trusted(&canonical(&source), &[recorded], None, None),
+            ensure_capture_source_trusted(&recorded, std::slice::from_ref(&recorded), None, None),
             Ok(())
         );
-
+        let other = make_file(&dir, "other.png");
+        assert_eq!(
+            ensure_capture_source_trusted(&canonical(&other), &[recorded], None, None),
+            Err(REJECTION.to_string())
+        );
         fs::remove_dir_all(&dir).ok();
     }
 
@@ -405,7 +403,7 @@ mod tests {
     // The policy above is only worth something if every command that takes a
     // source path from the webview goes through it. Those commands need an
     // `AppHandle`, so no test here can call them; what can be checked is their
-    // source text. For each `#[tauri::command]` in the two modules that has a
+    // source text. For each `#[tauri::command]` in the modules that has a
     // `...path: String` parameter, the parameter must be handed to
     // `verify_capture_source` and used nowhere else in the body, so the command
     // can only read the canonical path the gate returned.
@@ -458,10 +456,14 @@ mod tests {
 
     #[test]
     fn every_command_taking_a_source_path_goes_through_the_gate() {
-        let commands: Vec<Command> = [include_str!("capture.rs"), include_str!("documents.rs")]
-            .into_iter()
-            .flat_map(commands_taking_a_source_path)
-            .collect();
+        let commands: Vec<Command> = [
+            include_str!("capture.rs"),
+            include_str!("documents.rs"),
+            include_str!("qr_scan.rs"),
+        ]
+        .into_iter()
+        .flat_map(commands_taking_a_source_path)
+        .collect();
 
         // Control: the scan found the commands. A scan that silently finds
         // none would pass everything below.
@@ -475,6 +477,7 @@ mod tests {
                 "cutout_capture",
                 "create_document",
                 "replace_document_base",
+                "decode_qr_in_capture",
             ],
             "a command taking a source path was added, removed or renamed"
         );

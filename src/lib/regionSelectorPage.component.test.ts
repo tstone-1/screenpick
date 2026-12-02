@@ -103,6 +103,24 @@ describe("region selector overlay", () => {
     expect(commandsMock.cancelRegionSelection).not.toHaveBeenCalled();
   });
 
+  it("commits the final coordinates of the pointer that began the drag", async () => {
+    const { main } = mountOverlay();
+    const send = (type: Parameters<typeof pointerEvent>[0], pointerId: number, x: number, y: number) =>
+      main.dispatchEvent(pointerEvent(type, { pointerId, clientX: x, clientY: y }));
+    send("pointerdown", 1, 10, 20);
+    send("pointermove", 1, 30, 40);
+    send("pointerdown", 2, 60, 70);
+    send("pointermove", 2, 80, 90);
+    send("pointercancel", 2, 80, 90);
+    send("pointerup", 2, 80, 90);
+    expect(commandsMock.finishRegionSelection).not.toHaveBeenCalled();
+    send("pointerup", 1, 45, 50);
+    await vi.waitFor(() => expect(commandsMock.finishRegionSelection).toHaveBeenCalledWith({
+      x: 10, y: 20, width: 35, height: 30, scaleFactor: window.devicePixelRatio
+    }));
+    expect(commandsMock.cancelRegionSelection).not.toHaveBeenCalled();
+  });
+
   it("starts no selection on a non-primary button", async () => {
     const { main, container } = mountOverlay();
 
@@ -245,6 +263,22 @@ describe("region selector overlay", () => {
     await Promise.resolve();
 
     expect(commandsMock.finishRegionSelection).not.toHaveBeenCalled();
+  });
+
+  it("releases the old pointer when Escape fails during a drag", async () => {
+    const { main } = mountOverlay();
+    const cancel = Promise.withResolvers<{ status: string; error: string }>();
+    commandsMock.cancelRegionSelection.mockReturnValueOnce(cancel.promise);
+    main.dispatchEvent(pointerEvent("pointerdown", { pointerId: 7, clientX: 10, clientY: 10 }));
+    pressEscape();
+    await vi.waitFor(() => expect(main.classList.contains("pending")).toBe(true));
+    main.dispatchEvent(pointerEvent("pointerup", { pointerId: 7, clientX: 30, clientY: 40 }));
+    cancel.resolve({ status: "error", error: "Could not cancel" });
+    await vi.waitFor(() => expect(main.classList.contains("pending")).toBe(false));
+    drag(main, [50, 60], [80, 90]);
+    expect(commandsMock.finishRegionSelection).toHaveBeenCalledWith({
+      x: 50, y: 60, width: 30, height: 30, scaleFactor: window.devicePixelRatio
+    });
   });
 
   it("stops listening for Escape after unmount", async () => {

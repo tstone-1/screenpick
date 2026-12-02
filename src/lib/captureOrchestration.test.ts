@@ -176,6 +176,48 @@ beforeEach(() => {
 });
 
 describe("startup", () => {
+  it("exposes capture modes and fallback hotkeys only after the terminal listeners attach", async () => {
+    let finishAttach!: (stop: () => void) => void;
+    eventsMock.captureCancelled.listen.mockReturnValueOnce(new Promise((resolve) => { finishAttach = resolve; }));
+    const o = new CaptureOrchestration();
+    const cleanup = o.setup();
+    await vi.waitFor(() => expect(eventsMock.captureCancelled.listen).toHaveBeenCalledOnce());
+    expect(o.captureModes).toEqual([]);
+    expect(o.handleFallbackShortcut(keyEvent({ code: "Digit4", ...commandOrControl(o), shiftKey: true }))).toBe(false);
+    expect(eventsMock.captureShortcut.listen).not.toHaveBeenCalled();
+    finishAttach(() => {});
+    await vi.waitFor(() => expect(o.captureModes).toEqual(modes));
+    expect(eventsMock.captureShortcut.listen).toHaveBeenCalledOnce();
+    cleanup();
+  });
+
+  it("removes earlier listeners if a later subscription fails", async () => {
+    const stop = vi.fn();
+    eventsMock.captureCompleted.listen.mockResolvedValueOnce(stop);
+    eventsMock.captureCancelled.listen.mockRejectedValueOnce(new Error("subscription refused"));
+    const o = new CaptureOrchestration();
+    const cleanup = o.setup();
+    await vi.waitFor(() => expect(stop).toHaveBeenCalledOnce());
+    expect(o.captureModes).toEqual([]);
+    expect(eventsMock.captureShortcut.listen).not.toHaveBeenCalled();
+    cleanup();
+    expect(stop).toHaveBeenCalledTimes(1);
+  });
+
+  it("disposes a pending subscription that returns after teardown", async () => {
+    let finishAttach!: (stop: () => void) => void;
+    eventsMock.captureCompleted.listen.mockReturnValueOnce(new Promise((resolve) => { finishAttach = resolve; }));
+    const o = new CaptureOrchestration();
+    const cleanup = o.setup();
+    await vi.waitFor(() => expect(eventsMock.captureCompleted.listen).toHaveBeenCalledOnce());
+    cleanup();
+    const stop = vi.fn();
+    finishAttach(stop);
+    await vi.waitFor(() => expect(stop).toHaveBeenCalledOnce());
+    expect(eventsMock.captureCancelled.listen).not.toHaveBeenCalled();
+    expect(o.captureModes).toEqual([]);
+  });
+
   it("loads the OS autostart state", async () => {
     commandsMock.autostartEnabled.mockResolvedValueOnce({ status: "ok", data: true });
     const o = new CaptureOrchestration();
@@ -289,6 +331,14 @@ describe("activeAccelerator", () => {
     o.captureModes = modes;
     o.settingsStore.registrations = [];
     expect(o.activeAccelerator(modes[0])).toBe("CommandOrControl+Shift+4");
+  });
+
+  it("shows a settled disabled state when every shortcut is disabled", () => {
+    const o = new CaptureOrchestration();
+    o.captureModes = modes;
+    o.settingsStore.loadStatusSnapshot([], Object.fromEntries(modes.map((mode) => [mode.id, []])));
+    for (const mode of modes) expect(o.activeAccelerator(mode)).toBeNull();
+    expect(o.settingsStore.shortcutStatus).toBe("No shortcuts enabled");
   });
 
   it("returns null when registrations exist but the mode has none registered", () => {

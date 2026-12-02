@@ -32,9 +32,9 @@ function fixture(run, policyText = POLICY) {
     assert.equal(result.status, 0, result.stderr);
     return result.stdout.trim();
   }
-  function scan(local, remote = zero, policyPath = policy) {
+  function scan(local, remote = zero, policyPath = policy, destination = 'refs/heads/example') {
     return spawnSync(process.execPath, [scanner, policyPath], {
-      cwd: root, input: `refs/heads/example ${local} refs/heads/example ${remote}\n`, encoding: 'utf8'
+      cwd: root, input: `refs/heads/example ${local} ${destination} ${remote}\n`, encoding: 'utf8'
     });
   }
   function commit(content, message = 'Synthetic fixture') {
@@ -80,6 +80,29 @@ test('push audit checks history and non-current refs, not working files', () => 
     assert.equal(scan(bad).status, 1);
     git('replace', '-d', bad);
     assert.equal(scan(zero, bad).status, 0);
+  });
+});
+
+test('a forbidden name in a nested tree is blocked even with clean file contents', () => {
+  for (const [directory, file] of [['safe', MARKER], [MARKER, 'safe']]) {
+    fixture(({ root, git, scan, commit }) => {
+      const clean = commit('clean text');
+      mkdirSync(join(root, directory));
+      writeFileSync(join(root, directory, file), 'clean text');
+      git('add', directory);
+      git('commit', '-m', 'Synthetic fixture');
+      blocked(scan(git('rev-parse', 'HEAD'), clean), MARKER);
+    });
+  }
+});
+
+test('ref names are checked even when an existing object is published under a new name', () => {
+  fixture(({ policy, scan, commit }) => {
+    const clean = commit('clean text');
+    assert.equal(scan(clean, zero, policy, 'refs/tags/example').status, 0);
+    blocked(scan(clean, zero, policy, `refs/tags/${MARKER}`), MARKER);
+    // Removing a public ref must still be possible.
+    assert.equal(scan(zero, clean, policy, `refs/tags/${MARKER}`).status, 0);
   });
 });
 

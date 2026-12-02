@@ -10,7 +10,7 @@
 
   let start = $state<Point | null>(null);
   let current = $state<Point | null>(null);
-  let dragging = $state(false);
+  let activePointer: number | null = null;
   // Two flags, as in the other three overlays: a confirm in flight and a
   // cancel in flight each block the other, and each is released again only if
   // its own command fails.
@@ -35,16 +35,16 @@
   }
 
   function beginSelection(event: PointerEvent) {
-    if (locked || event.button !== 0) return;
+    if (locked || activePointer !== null || event.button !== 0) return;
     const point = pointFromEvent(event);
     start = point;
     current = point;
-    dragging = true;
+    activePointer = event.pointerId;
     (event.currentTarget as HTMLElement).setPointerCapture(event.pointerId);
   }
 
   function updateSelection(event: PointerEvent) {
-    if (!dragging || locked) return;
+    if (activePointer !== event.pointerId || locked) return;
     current = pointFromEvent(event);
   }
 
@@ -52,16 +52,21 @@
   // loss): drop the drag without committing or cancelling the session, so the
   // overlay stays usable and nothing half-drawn is left on screen.
   function abortSelection(event: PointerEvent) {
-    if (!dragging) return;
-    dragging = false;
+    if (activePointer !== event.pointerId) return;
+    activePointer = null;
     start = null;
     current = null;
     (event.currentTarget as HTMLElement).releasePointerCapture?.(event.pointerId);
   }
 
   async function endSelection(event: PointerEvent) {
-    if (!dragging || locked) return;
-    dragging = false;
+    if (activePointer !== event.pointerId) return;
+    if (locked) {
+      abortSelection(event);
+      return;
+    }
+    current = pointFromEvent(event);
+    activePointer = null;
     (event.currentTarget as HTMLElement).releasePointerCapture(event.pointerId);
 
     if (!selection || selection.width < 8 || selection.height < 8) {

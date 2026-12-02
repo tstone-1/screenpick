@@ -1,10 +1,6 @@
-// The export/clipboard/reveal/drag file-operations block: single and batch
-// PNG export, no-clobber batch naming (slugify + Windows reserved-name
-// handling), reveal-in-file-manager, copy-path/copy-image-to-clipboard, and
-// native drag-out. Every one of these hands out the same artifact — the
-// document's flattened `current.png` (annotations baked in) when persisted,
-// falling back to the un-annotated base raster otherwise — via
-// `currentArtifactPath` below.
+// File operations for exported screenshots and the Recent menu. Clipboard and
+// export render the selected snapshot. Reveal and copy path resolve its
+// on-disk artifact before handing the path to the OS.
 //
 // Split out of editor.svelte.ts alongside documentStore.svelte.ts. Deliberately plain functions, not a class: this
 // module holds no `$state` of its own. Every function that needs live editor
@@ -15,7 +11,7 @@
 // they need as parameters." EditorState keeps its existing public methods
 // (`editor.exportCapture()`, `editor.revealCapture(capture)`, ...) as thin
 // wrappers that supply those parameters from its own fields.
-import { commands, type DocumentRecord } from "./bindings";
+import { commands } from "./bindings";
 import {
   copyPngBytesToClipboard as copyPngBytesToClipboardIpc,
   pickDirectory,
@@ -29,7 +25,7 @@ import { logWarn } from "./diagnosticsLog";
 import type { Annotation } from "./annotations";
 import type { RecentCapture } from "./documentStore.svelte";
 
-const { copyImageToClipboard: copyImageToClipboardIpc, revealInDir: revealInDirIpc } = commands;
+const { revealInDir: revealInDirIpc } = commands;
 
 // Upper bound on filename-suffix bumps when batch-exporting captures with the
 // same slug into one folder (`screenshot.png`, `screenshot-2.png`, ...). A guard
@@ -145,21 +141,19 @@ async function writeWithoutClobber(
 
 // Batch "Save images as...": save several recent captures into a single
 // user-chosen folder in one go (used by the Recent list's multi-selection
-// context menu). Each capture is flattened with its annotations (resolved via
-// `annotationsForCapture`, since the caller may not have the open document's
-// live layer for a capture other than the one currently open) like the
-// single-image export, named from its slugified title, and de-duplicated
+// context menu). Each selected screenshot and its annotations were captured
+// together before any async work. Each file is named from its slugified title and de-duplicated
 // within the batch so two captures sharing a title don't overwrite each
 // other. Returns a human-readable status to surface in the activity bar, or
 // null when the user cancels the folder picker. Delegates to the single
 // export (with its native save dialog) when only one capture is selected.
 export async function exportRecentCaptures(
-  captures: RecentCapture[],
-  annotationsForCapture: (capture: RecentCapture) => Annotation[]
+  snapshots: { capture: RecentCapture; annotations: Annotation[] }[]
 ): Promise<string | null> {
-  if (captures.length === 0) return null;
-  if (captures.length === 1) {
-    return saveFlattenedPng(captures[0], annotationsForCapture(captures[0]));
+  if (snapshots.length === 0) return null;
+  if (snapshots.length === 1) {
+    const { capture, annotations } = snapshots[0];
+    return saveFlattenedPng(capture, annotations);
   }
   let dir: string | null;
   try {
@@ -170,9 +164,9 @@ export async function exportRecentCaptures(
   if (!dir) return null;
   let saved = 0;
   const errors: string[] = [];
-  for (const capture of captures) {
+  for (const { capture, annotations } of snapshots) {
     try {
-      const bytes = await renderFlattenedPng(capture, annotationsForCapture(capture));
+      const bytes = await renderFlattenedPng(capture, annotations);
       const error = await writeWithoutClobber(dir, capture, bytes);
       if (error) errors.push(error);
       else saved += 1;
@@ -182,41 +176,12 @@ export async function exportRecentCaptures(
   }
   if (errors.length === 0) return `Saved ${saved} images to ${dir}.`;
   if (saved === 0) return `Could not save images. ${errors[0]}`;
-  return `Saved ${saved} of ${captures.length} images; ${errors.length} failed (${errors[0]}).`;
+  return `Saved ${saved} of ${snapshots.length} images; ${errors.length} failed (${errors[0]}).`;
 }
 
-// Shared prelude for reveal/copy-path/copy-image: resolve the flattened
-// current.png path (the annotated artifact these three hand out), persisting
-// pending edits first when `isOpenDocument` is true so the on-disk file is
-// current before it's revealed/copied. Falls back to the base path for an
-// unpersisted capture. `isOpenDocument` / `persistOpenDocument` are supplied
-// by the caller (EditorState), which owns the "is this the open document"
-// check and the actual persist call. Extracted so the three callers below can't drift on this identical prelude.
-async function currentArtifactPath(
-  capture: RecentCapture,
-  isOpenDocument: boolean,
-  persistOpenDocument: () => Promise<DocumentRecord | null>
-): Promise<string> {
-  let path = capture.currentPath ?? capture.path;
-  if (isOpenDocument) {
-    const saved = await persistOpenDocument();
-    if (saved) path = saved.currentPath;
-  }
-  return path;
-}
-
-// Reveal the capture's flattened current.png (the annotated artifact copy-path
-// hands out) in the OS file manager. Persists first when it's the open document
-// so the on-disk file is current. Falls back to the base for an unpersisted
-// capture. Returns an error message on failure, or null on success.
-export async function revealCapture(
-  capture: RecentCapture,
-  isOpenDocument: boolean,
-  persistOpenDocument: () => Promise<DocumentRecord | null>
-): Promise<string | null> {
-  const path = await currentArtifactPath(capture, isOpenDocument, persistOpenDocument);
+export async function revealCapture(currentPath: () => Promise<string>): Promise<string | null> {
   try {
-    const result = await revealInDirIpc(path);
+    const result = await revealInDirIpc(await currentPath());
     if (result.status === "error") return result.error || "Could not reveal the file.";
     return null;
   } catch (error) {
@@ -224,41 +189,13 @@ export async function revealCapture(
   }
 }
 
-// Copy the path to the capture's flattened image (the document's current.png,
-// which bakes in the annotations) so the pasted path matches what the user
-// sees. If this is the open document, persist any pending edits first so the
-// file on disk is current at copy time. Falls back to the base path for an
-// in-memory capture with no document yet. Returns an error message, or null.
-export async function copyCapturePath(
-  capture: RecentCapture,
-  isOpenDocument: boolean,
-  persistOpenDocument: () => Promise<DocumentRecord | null>
-): Promise<string | null> {
-  const path = await currentArtifactPath(capture, isOpenDocument, persistOpenDocument);
+export async function copyCapturePath(currentPath: () => Promise<string>): Promise<string | null> {
   try {
+    const path = await currentPath();
     await navigator.clipboard.writeText(path);
     return null;
   } catch (error) {
     return error instanceof Error ? error.message : String(error || "Could not copy the path.");
-  }
-}
-
-// Copy a Recent capture's flattened image (current.png — annotations baked in)
-// to the OS clipboard, matching what copy-path / export hand out. Persists
-// first when it's the open document so the bytes are current; falls back to the
-// base image for an unpersisted capture. Returns an error message, or null.
-export async function copyCaptureImage(
-  capture: RecentCapture,
-  isOpenDocument: boolean,
-  persistOpenDocument: () => Promise<DocumentRecord | null>
-): Promise<string | null> {
-  const path = await currentArtifactPath(capture, isOpenDocument, persistOpenDocument);
-  try {
-    const result = await copyImageToClipboardIpc(path);
-    if (result.status === "error") return result.error || "Could not copy the image.";
-    return null;
-  } catch (error) {
-    return error instanceof Error ? error.message : String(error || "Could not copy the image.");
   }
 }
 

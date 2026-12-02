@@ -38,6 +38,7 @@ function pending(version = "26.8.0", overrides: Partial<PendingUpdate> = {}): Pe
     notes: null,
     download: vi.fn().mockResolvedValue(undefined),
     install: vi.fn().mockResolvedValue(undefined),
+    close: vi.fn().mockResolvedValue(undefined),
     ...overrides
   };
 }
@@ -258,6 +259,21 @@ describe("UpdateState.installAndRestart", () => {
     expect(relaunchMock).not.toHaveBeenCalled();
   });
 
+  it("releases the downloaded package after install fails and releases a superseded check", async () => {
+    const failed = pending("1.0.0", { install: vi.fn().mockRejectedValue(new Error("not writable")) });
+    const replaced = pending("1.0.0");
+    checkMock.mockResolvedValueOnce(failed).mockResolvedValueOnce(replaced).mockResolvedValueOnce(null);
+    const state = new UpdateState();
+    await state.check("manual");
+    await state.installAndRestart();
+    await state.check("manual");
+    expect(failed.close).toHaveBeenCalledTimes(1);
+    expect(replaced.close).not.toHaveBeenCalled();
+    await state.check("manual");
+    expect(replaced.close).toHaveBeenCalledTimes(1);
+    expect(failed.close).toHaveBeenCalledTimes(1);
+  });
+
   it("does nothing without a pending update", async () => {
     const state = new UpdateState();
 
@@ -276,13 +292,29 @@ describe("UpdateState.scheduleStartupCheck", () => {
     vi.useFakeTimers();
     checkMock.mockResolvedValue(null);
     const state = new UpdateState();
-    let enabled = true;
+    const store = { settingsLoaded: true, settings: { checkForUpdatesOnStartup: true } };
 
-    state.scheduleStartupCheck(() => enabled);
-    enabled = false;
+    state.scheduleStartupCheck(store);
+    store.settings.checkForUpdatesOnStartup = false;
     await vi.advanceTimersByTimeAsync(STARTUP_CHECK_DELAY_MS);
 
     expect(checkMock).not.toHaveBeenCalled();
+  });
+
+  it.each([true, false])("waits for the stored opt-in (%s) even after a slow load", async (enabled) => {
+    vi.useFakeTimers();
+    checkMock.mockResolvedValue(null);
+    const state = new UpdateState();
+    const store = { settingsLoaded: false, settings: { checkForUpdatesOnStartup: true } };
+    expect(state.scheduleStartupCheck(store)).toBeUndefined();
+    await vi.advanceTimersByTimeAsync(2 * STARTUP_CHECK_DELAY_MS);
+    expect(checkMock).not.toHaveBeenCalled();
+
+    store.settingsLoaded = true;
+    store.settings.checkForUpdatesOnStartup = enabled;
+    state.scheduleStartupCheck(store);
+    await vi.advanceTimersByTimeAsync(STARTUP_CHECK_DELAY_MS);
+    expect(checkMock).toHaveBeenCalledTimes(enabled ? 1 : 0);
   });
 
   it("checks once the delay elapses when enabled", async () => {
@@ -290,7 +322,7 @@ describe("UpdateState.scheduleStartupCheck", () => {
     checkMock.mockResolvedValue(null);
     const state = new UpdateState();
 
-    state.scheduleStartupCheck(() => true);
+    state.scheduleStartupCheck({ settingsLoaded: true, settings: {} });
     await vi.advanceTimersByTimeAsync(STARTUP_CHECK_DELAY_MS);
 
     expect(checkMock).toHaveBeenCalledTimes(1);
@@ -301,8 +333,9 @@ describe("UpdateState.scheduleStartupCheck", () => {
     checkMock.mockResolvedValue(null);
     const state = new UpdateState();
 
-    const teardown = state.scheduleStartupCheck(() => true);
-    teardown();
+    const teardown = state.scheduleStartupCheck({ settingsLoaded: true, settings: {} });
+    expect(teardown).toBeDefined();
+    teardown?.();
     await vi.advanceTimersByTimeAsync(STARTUP_CHECK_DELAY_MS);
 
     expect(checkMock).not.toHaveBeenCalled();

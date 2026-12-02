@@ -4,6 +4,9 @@
 // be unit-tested in a plain Node environment. The stateful editor
 // (`editor.svelte.ts`) imports from here and re-exports the public types.
 
+import { arrowControlPoint, arrowGeometry, distanceToSegment, quadraticPoint, strokeCurve } from "./strokeGeometry";
+export { arrowControlPoint, distanceToSegment, quadraticPoint } from "./strokeGeometry";
+
 export type CropRect = {
   x: number;
   y: number;
@@ -248,6 +251,14 @@ const SHAPE_KINDS = new Set<ShapeKind>(["rectangle", "ellipse", "triangle", "dia
 // leaving the document permanently unopenable. Validate what each kind's
 // consumers actually dereference, and drop the entry when any of it is missing
 // or the wrong type.
+// A seam produced by the editor has one tooth per 16 image pixels. This
+// budget covers a one-million-pixel-wide source at the normal spacing.
+const MAX_CUT_SEAM_TEETH = 65_536;
+
+function seamTeeth(span: number, period: number): number {
+  return Math.max(1, Math.round(span / period));
+}
+
 type AnnotationValidator = (entry: Record<string, unknown>) => boolean;
 
 const ANNOTATION_VALIDATORS: Record<AnnotationKind, AnnotationValidator> = {
@@ -313,7 +324,7 @@ const ANNOTATION_VALIDATORS: Record<AnnotationKind, AnnotationValidator> = {
     // count as span/period, so a zero period yields an infinite loop rather
     // than a bad drawing.
     isFiniteNumber(entry.period) &&
-    entry.period > 0
+    entry.period > 0 && entry.span >= 0 && seamTeeth(entry.span, entry.period) <= MAX_CUT_SEAM_TEETH
 };
 
 // Parse a persisted annotation layer back into `Annotation[]`, defensively:
@@ -381,16 +392,26 @@ export function storedAnnotationEntryCount(json: string): number | null {
 }
 
 function validAnnotationsIn(entries: unknown[]): Annotation[] {
-  return entries.filter((entry): entry is Annotation => {
+  const valid = entries.filter((entry): entry is Annotation => {
     if (typeof entry !== "object" || entry === null) return false;
     const candidate = entry as Record<string, unknown>;
-    // Finite, not merely numeric: nextAnnotationIdFor maxes over these, so one
-    // Infinity id would push every later id past the safe-integer range.
+    // Reject missing and non-finite IDs. Repair finite ID collisions below.
     if (!isFiniteNumber(candidate.id)) return false;
     const kind = candidate.kind;
-    if (typeof kind !== "string" || !(kind in ANNOTATION_VALIDATORS)) return false;
+    if (typeof kind !== "string" || !Object.hasOwn(ANNOTATION_VALIDATORS, kind)) return false;
     return ANNOTATION_VALIDATORS[kind as AnnotationKind](candidate);
   });
+  // IDs link the live selection and undo state to individual marks. Neither
+  // is persisted. Re-key the layer in array order if a damaged ID collides
+  // or exceeds 32 bits, reserving exact integer headroom for new marks.
+  const seen = new Set<number>();
+  for (const { id } of valid) {
+    if (!Number.isInteger(id) || id < 1 || id > 0xffff_ffff || seen.has(id)) {
+      return valid.map((annotation, index) => ({ ...annotation, id: index + 1 }));
+    }
+    seen.add(id);
+  }
+  return valid;
 }
 
 // Next free annotation id for a layer, so ids stay unique after restoring a
@@ -502,6 +523,38 @@ export function annotationBounds(annotation: Annotation): AnnotationBounds {
   }
 }
 
+// Crop tests painted pixels, while the selection rectangle describes the
+// editable geometry. A wide outline or an arrowhead can be the only part
+// that remains inside the crop.
+function paintedBounds(annotation: Annotation): CropRect {
+  const bounds = annotationBounds(annotation);
+  if (annotation.kind === "shape") return expandRect(bounds, annotation.width / 2);
+  if (annotation.kind === "cut") {
+    return expandRect(bounds, (annotation.width + CUT_SEAM_CASING_EXTRA_WIDTH) / 2);
+  }
+  if (annotation.kind !== "arrow") return bounds;
+
+  const geometry = arrowGeometry(annotation);
+  if (!geometry.headPoints) return bounds;
+  const points: Point[] = [...geometry.headPoints];
+  if (geometry.hasLine) {
+    const start = annotation.start;
+    const end = geometry.base;
+    const control = geometry.control;
+    const shaft = [start, end];
+    if (control) {
+      // The exact extrema of a quadratic can fall between its sampled points.
+      for (const axis of ["x", "y"] as const) {
+        const t = (start[axis] - control[axis]) / (start[axis] - 2 * control[axis] + end[axis]);
+        if (t > 0 && t < 1) shaft.push(quadraticPoint(start, control, end, t));
+      }
+    }
+    const box = pointsBounds(shaft, annotation.width / 2);
+    points.push({ x: box.x, y: box.y }, { x: box.x + box.width, y: box.y + box.height });
+  }
+  return pointsBounds(points);
+}
+
 export function rectsIntersect(a: CropRect, b: CropRect): boolean {
   return (
     a.x < b.x + b.width &&
@@ -521,7 +574,7 @@ export function cropAnnotations(
   const cropBounds = { x: 0, y: 0, width: croppedWidth, height: croppedHeight };
   return annotations
     .map((annotation) => translateAnnotation(annotation, -cropX, -cropY))
-    .filter((annotation) => rectsIntersect(annotationBounds(annotation), cropBounds));
+    .filter((annotation) => rectsIntersect(paintedBounds(annotation), cropBounds));
 }
 
 export function cutoutAnnotations(
@@ -536,7 +589,7 @@ export function cutoutAnnotations(
   const newBounds = { x: 0, y: 0, width: newWidth, height: newHeight };
   return annotations
     .flatMap((annotation) => {
-      const bounds = annotationBounds(annotation);
+      const bounds = paintedBounds(annotation);
       const boundsStart = axis === "horizontal" ? bounds.y : bounds.x;
       const boundsEnd =
         axis === "horizontal" ? bounds.y + bounds.height : bounds.x + bounds.width;
@@ -549,7 +602,7 @@ export function cutoutAnnotations(
       if (boundsStart < start) return [annotation];
       return [translateAnnotation(annotation, axis === "horizontal" ? 0 : -length, axis === "horizontal" ? -length : 0)];
     })
-    .filter((annotation) => rectsIntersect(annotationBounds(annotation), newBounds));
+    .filter((annotation) => rectsIntersect(paintedBounds(annotation), newBounds));
 }
 
 // Shift-drag constraints (the Photoshop / PowerPoint / Figma convention). Both
@@ -621,16 +674,31 @@ export function annotationHitTest(annotation: Annotation, point: Point, toleranc
   switch (annotation.kind) {
     case "image":
       return rectContains(annotation.rect, point);
-    case "pen":
-      return polylineHitTest(annotation.points, point, Math.max(tolerance, annotation.width / 2));
+    case "pen": {
+      const curve = strokeCurve(annotation.points);
+      if (!curve) return false;
+      const radius = Math.max(tolerance, annotation.width / 2);
+      let start = curve.start;
+      for (const { control, end } of curve.curves) {
+        if (quadraticHitTest(start, control, end, point, radius)) return true;
+        start = end;
+      }
+      return distanceToSegment(point, start, curve.end) <= radius;
+    }
     case "erase":
       return polylineHitTest(annotation.points, point, Math.max(tolerance, annotation.width / 2));
-    case "arrow":
-      return polylineHitTest(
-        arrowOutlinePoints(annotation),
-        point,
-        Math.max(tolerance, annotation.width / 2)
-      );
+    case "arrow": {
+      const { headPoints, hasLine, base, control } = arrowGeometry(annotation);
+      if (!headPoints) return false;
+      if (pointInPolygon(point, headPoints) || headPoints.some((vertex, i) =>
+        distanceToSegment(point, vertex, headPoints[(i + 1) % headPoints.length]) <= tolerance
+      )) return true;
+      if (!hasLine) return false;
+      const radius = Math.max(tolerance, annotation.width / 2);
+      return control
+        ? quadraticHitTest(annotation.start, control, base, point, radius)
+        : distanceToSegment(point, annotation.start, base) <= radius;
+    }
     case "shape":
       return shapeHitTest(annotation, point, Math.max(tolerance, annotation.width / 2));
     case "highlight":
@@ -646,7 +714,8 @@ export function annotationHitTest(annotation: Annotation, point: Point, toleranc
 
 export function cutSeamPoints(seam: CutSeamAnnotation): Point[] {
   const points: Point[] = [];
-  const teeth = Math.max(1, Math.round(seam.span / seam.period));
+  const teeth = seamTeeth(seam.span, seam.period);
+  if (!Number.isFinite(teeth) || teeth > MAX_CUT_SEAM_TEETH) return points;
   for (let i = 0; i <= teeth; i += 1) {
     const along = seam.start + (seam.span * i) / teeth;
     const off = seam.position + (i % 2 === 0 ? -seam.amplitude : seam.amplitude);
@@ -655,17 +724,6 @@ export function cutSeamPoints(seam: CutSeamAnnotation): Point[] {
     );
   }
   return points;
-}
-
-// A bent arrow's shaft is a quadratic curve from start to end that passes
-// through `bend` at its middle. The curve's control point follows from that:
-// B(0.5) = (start + 2 * control + end) / 4.
-export function arrowControlPoint(arrow: ArrowAnnotation): Point | null {
-  if (!arrow.bend) return null;
-  return {
-    x: 2 * arrow.bend.x - (arrow.start.x + arrow.end.x) / 2,
-    y: 2 * arrow.bend.y - (arrow.start.y + arrow.end.y) / 2
-  };
 }
 
 // Where the bend handle sits: on the shaft's middle, bent or straight.
@@ -678,17 +736,9 @@ export function arrowBendHandle(arrow: ArrowAnnotation): Point {
   );
 }
 
-export function quadraticPoint(start: Point, control: Point, end: Point, t: number): Point {
-  const u = 1 - t;
-  return {
-    x: u * u * start.x + 2 * u * t * control.x + t * t * end.x,
-    y: u * u * start.y + 2 * u * t * control.y + t * t * end.y
-  };
-}
-
 const ARROW_OUTLINE_SEGMENTS = 16;
 
-// The shaft as a polyline, for bounds and hit testing. Using the control point
+// The shaft as a polyline for the selection bounds. Using the control point
 // instead would make the selection box of a bent arrow twice as deep as the
 // curve, because the control point lies as far beyond `bend` as `bend` lies
 // from the straight line.
@@ -700,6 +750,26 @@ export function arrowOutlinePoints(arrow: ArrowAnnotation): Point[] {
     points.push(quadraticPoint(arrow.start, control, arrow.end, i / ARROW_OUTLINE_SEGMENTS));
   }
   return points;
+}
+
+function quadraticHitTest(start: Point, control: Point, end: Point, point: Point, radius: number): boolean {
+  if (
+    point.x < Math.min(start.x, control.x, end.x) - radius ||
+    point.x > Math.max(start.x, control.x, end.x) + radius ||
+    point.y < Math.min(start.y, control.y, end.y) - radius ||
+    point.y > Math.max(start.y, control.y, end.y) + radius
+  ) return false;
+  // With n equal parameter steps the maximum deviation from a chord is
+  // |start - 2*control + end| / (4*n*n). Aim for 0.25 image pixels.
+  const curvature = Math.hypot(start.x - 2 * control.x + end.x, start.y - 2 * control.y + end.y);
+  const steps = Math.max(1, Math.min(1024, Math.ceil(Math.sqrt(curvature))));
+  let previous = start;
+  for (let i = 1; i <= steps; i++) {
+    const next = quadraticPoint(start, control, end, i / steps);
+    if (distanceToSegment(point, previous, next) <= radius) return true;
+    previous = next;
+  }
+  return false;
 }
 
 export function polylineHitTest(points: Point[], point: Point, tolerance: number): boolean {
@@ -791,19 +861,6 @@ export function shapeHitTest(shape: ShapeAnnotation, point: Point, tolerance: nu
   const inner =
     ((point.x - (rect.x + rx)) / innerRx) ** 2 + ((point.y - (rect.y + ry)) / innerRy) ** 2;
   return outer <= 1 && inner >= 1;
-}
-
-export function distanceToSegment(point: Point, start: Point, end: Point): number {
-  const dx = end.x - start.x;
-  const dy = end.y - start.y;
-  const lengthSquared = dx * dx + dy * dy;
-  if (lengthSquared === 0) return Math.hypot(point.x - start.x, point.y - start.y);
-  const t = Math.max(0, Math.min(1, ((point.x - start.x) * dx + (point.y - start.y) * dy) / lengthSquared));
-  const projection = {
-    x: start.x + t * dx,
-    y: start.y + t * dy
-  };
-  return Math.hypot(point.x - projection.x, point.y - projection.y);
 }
 
 export function rectContains(rect: CropRect, point: Point): boolean {

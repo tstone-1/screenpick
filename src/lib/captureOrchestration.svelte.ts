@@ -160,11 +160,8 @@ export class CaptureOrchestration {
   // capture (which may finish with ScreenPick in the background) from a button.
   #pendingSource: CaptureSource | null = null;
 
-  #unlistenCapture: (() => void) | null = null;
-  #unlistenRegistration: (() => void) | null = null;
   #captureWatchdog: ReturnType<typeof setTimeout> | null = null;
   #pendingMode: string | null = null;
-  #cancelled = false;
 
   get isMac(): boolean {
     return isMacPlatform;
@@ -230,7 +227,7 @@ export class CaptureOrchestration {
       (entry) => entry.mode === mode.id && entry.state === "registered"
     );
     if (registered) return registered.accelerator;
-    return registrations.length === 0 ? (mode.accelerators[0] ?? null) : null;
+    return !this.settingsStore.shortcutStatusesLoaded && registrations.length === 0 ? (mode.accelerators[0] ?? null) : null;
   }
 
   async quitApp() {
@@ -363,8 +360,9 @@ export class CaptureOrchestration {
   }
 
   setup(): () => void {
-    this.#cancelled = false;
-    void this.#start();
+    const lifetime = new AbortController();
+    this.captureModes = [];
+    void this.#start(lifetime.signal);
     void this.refreshScreenRecordingAccess();
 
     // Re-check permission whenever the window regains focus — the user typically
@@ -377,101 +375,94 @@ export class CaptureOrchestration {
     }
 
     return () => {
-      this.#cancelled = true;
-      this.#unlistenCapture?.();
-      this.#unlistenRegistration?.();
-      this.#unlistenCapture = null;
-      this.#unlistenRegistration = null;
+      lifetime.abort();
+      this.captureModes = [];
+      this.#setCapturePending(false);
       if (typeof window !== "undefined") {
         window.removeEventListener("focus", onFocus);
-      }
-      if (this.#captureWatchdog !== null) {
-        clearTimeout(this.#captureWatchdog);
-        this.#captureWatchdog = null;
       }
     };
   }
 
-  async #start() {
+  async #start(signal: AbortSignal) {
+    const unlisteners: (() => void)[] = [];
+    const detach = () => {
+      for (const stop of unlisteners.splice(0)) stop();
+    };
+    signal.addEventListener("abort", detach, { once: true });
+    const attach = async (subscription: Promise<() => void>) => {
+      const stop = await subscription;
+      if (signal.aborted) {
+        stop();
+        signal.throwIfAborted();
+      } else {
+        unlisteners.push(stop);
+      }
+    };
     try {
       this.status = await commands.appStatus();
-      if (this.#cancelled) return;
+      if (signal.aborted) return;
     } catch {
-      if (!this.#cancelled) this.status = "offline";
+      if (!signal.aborted) this.status = "offline";
     }
 
     try {
       const modes = await commands.listCaptureModes();
-      if (this.#cancelled) return;
-      this.captureModes = modes;
-      if (modes[0] && !modes.some((mode) => mode.id === this.activeCapture)) {
-        this.activeCapture = modes[0].id;
-      }
-
+      if (signal.aborted) return;
       const existing = await commands.shortcutStatus();
       const effective = await commands.effectiveShortcutAccelerators();
-      if (this.#cancelled) return;
+      if (signal.aborted) return;
       this.settingsStore.loadStatusSnapshot(existing, effective);
 
       const loadedSettings = await commands.getSettings();
-      if (!this.#cancelled) {
-        this.settingsStore.adoptStoredSettings(loadedSettings);
-      }
+      if (signal.aborted) return;
+      this.settingsStore.adoptStoredSettings(loadedSettings);
 
       try {
         const autostart = await commands.autostartEnabled();
-        if (this.#cancelled) return;
+        if (signal.aborted) return;
         if (autostart.status === "error") {
           statusLine.set(autostart.error || "Could not read login startup state.");
         } else {
           this.settingsStore.autostartEnabled = autostart.data;
         }
       } catch (error) {
-        if (!this.#cancelled) {
+        if (!signal.aborted) {
           statusLine.set(
             error instanceof Error ? error.message : "Could not read login startup state."
           );
         }
       }
 
-      const uCapture = await events.captureShortcut.listen((event) => {
-        void this.requestCapture(event.payload, "shortcut");
-      });
-      const uRegistration = await events.shortcutRegistration.listen((event) => {
-        this.settingsStore.applyRegistrationEvent(event.payload);
-      });
-      const uCaptureCompleted = await events.captureCompleted.listen((event) => {
+      // Completion and cancel must already have listeners before a button,
+      // fallback, global hotkey or CLI request can start a capture.
+      await attach(events.captureCompleted.listen((event) => {
         this.#ingestCompletedCapture(event.payload);
-      });
-      const uCaptureCancelled = await events.captureCancelled.listen((event) => {
+      }));
+      await attach(events.captureCancelled.listen((event) => {
         statusLine.set(event.payload);
         this.#setCapturePending(false);
-      });
-      const uQrScanCompleted = await events.qrScanCompleted.listen((event) => {
+      }));
+      await attach(events.qrScanCompleted.listen((event) => {
         this.#setCapturePending(false);
         qrReader.show(event.payload);
-      });
+      }));
+      await attach(events.shortcutRegistration.listen((event) => {
+        this.settingsStore.applyRegistrationEvent(event.payload);
+      }));
+      await attach(events.captureShortcut.listen((event) => {
+        void this.requestCapture(event.payload, "shortcut");
+      }));
 
-      if (this.#cancelled) {
-        uCapture();
-        uRegistration();
-        uCaptureCompleted();
-        uCaptureCancelled();
-        uQrScanCompleted();
-        return;
+      this.captureModes = modes;
+      if (modes[0] && !modes.some((mode) => mode.id === this.activeCapture)) {
+        this.activeCapture = modes[0].id;
       }
 
-      this.#unlistenCapture = uCapture;
-      this.#unlistenRegistration = () => {
-        uRegistration();
-        uCaptureCompleted();
-        uCaptureCancelled();
-        uQrScanCompleted();
-      };
-
-      await this.#runStartupCapture();
+      await this.#runStartupCapture(signal);
     } catch (error) {
-      if (!this.#cancelled) {
+      detach();
+      if (!signal.aborted) {
         this.settingsStore.shortcutStatus = "Shortcut listener failed";
         statusLine.set(
           error instanceof Error ? error.message : "Unable to listen for shortcuts."
@@ -485,10 +476,10 @@ export class CaptureOrchestration {
   // event emitted before that would reach nobody. It behaves as the mode's
   // shortcut does. A failure here must not be reported as a listener failure,
   // so it has its own catch.
-  async #runStartupCapture() {
+  async #runStartupCapture(signal: AbortSignal) {
     try {
       const mode = await commands.takeStartupCapture();
-      if (mode !== null && !this.#cancelled) {
+      if (mode !== null && !signal.aborted) {
         void this.requestCapture(mode, "shortcut");
       }
     } catch (error) {

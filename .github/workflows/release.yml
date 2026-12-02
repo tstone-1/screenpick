@@ -567,42 +567,18 @@ jobs:
     permissions:
       contents: write
     steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+
       - name: Check that latest.json names every platform
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           TAG_NAME: ${{ github.ref_name }}
-          # One universal macOS build serves both architectures; Windows has a
-          # build for each. The keys an installed copy asks for.
-          WANTED: darwin-aarch64 darwin-x86_64 windows-x86_64 windows-aarch64
-          # Each Windows key and the installer it must point at. A copy keeps
-          # the architecture it was installed with, so a key pointing at the
-          # other build would switch it.
-          WINDOWS: windows-x86_64=_x64-setup.exe windows-aarch64=_arm64-setup.exe
         run: |
           set -euo pipefail
           gh release download "$TAG_NAME" --repo "$GITHUB_REPOSITORY" \
             --pattern latest.json --dir "$RUNNER_TEMP/manifest" \
             || { echo "::error::the release has no latest.json, so no installed copy would update. Is TAURI_SIGNING_PRIVATE_KEY set?"; exit 1; }
           FILE="$RUNNER_TEMP/manifest/latest.json"
-          jq '.version, (.platforms | keys)' "$FILE"
-
-          if [ "$(jq -r '.version' "$FILE")" != "${TAG_NAME#v}" ]; then
-            echo "::error::latest.json is for another version than $TAG_NAME"
-            exit 1
-          fi
-          for key in $WANTED; do
-            jq -e --arg key "$key" \
-              '.platforms[$key] | ((.url // "") != "") and ((.signature // "") != "")' \
-              "$FILE" > /dev/null \
-              || { echo "::error::latest.json has no signed entry for $key, so that platform would not update"; exit 1; }
-          done
-          # An MSI update over an NSIS install makes a second installation.
-          for pair in $WINDOWS; do
-            key=${pair%%=*}
-            file=${pair#*=}
-            jq -e --arg key "$key" --arg file "$file" '.platforms[$key].url | endswith($file)' "$FILE" > /dev/null \
-              || { echo "::error::$key in latest.json is not the $file"; exit 1; }
-            jq -e --arg key "$key" '.platforms | has($key + "-msi") | not' "$FILE" > /dev/null \
-              || { echo "::error::latest.json names an .msi for $key, and none is built"; exit 1; }
-          done
-          echo "latest.json names every platform of $TAG_NAME."
+          node tools/verify-updater-manifest.mjs "$TAG_NAME" < "$FILE"
