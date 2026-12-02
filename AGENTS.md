@@ -160,6 +160,17 @@ ScreenPick is an open-source cross-platform screenshot, annotation, and screen u
   decodes the production export and checks both sides of a black-white edge
   inside and outside the selected area.
 
+- Verify Recent drag-out at the receiver. In 26.12.0 on Windows, immediate
+  drops of a 3840 x 2160 capture after the first and second marks both sent
+  the preceding image. Both passed after saving, and all four passed at
+  1400 x 900. On macOS, starting the native drag from HTML dragstart could
+  terminate the app. Start from a held pointer once the rendered file is ready.
+  With the fix applied to 26.12.0, an AppKit receiver on macOS (1500 x 1056)
+  and a TkinterDnD2 receiver on Windows (3840 x 2160) imported and saved
+  each drop. Both marks arrived in their respective immediate and settled
+  drops on both systems, pixel-identical to normal PNG exports. Releasing
+  early during either Windows render sent no file. Both retries matched.
+
 - Reading an incomplete annotation layer can yield a valid but shorter list.
   Keep that restore status by document ID across opens and workspace switches.
   Copy, export, reveal and drag must check it before exposing an image or

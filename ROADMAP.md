@@ -190,7 +190,7 @@ The 2026-05-30 review's test-coverage gap is closed: orchestration, editor state
 
 - Color-sample race guards (`#sampleRequestId` staleness in `editor.svelte.ts`) are untested.
 - `EditorStage` has no component-level coverage of paint-order parity with `annotationsInPaintOrder` or crop overlay geometry.
-- The main `+page.svelte` has no component harness (the picker suites are the model), so its Recent-card wiring -- e.g. the pointerdown save-flush that keeps drag-out fresh -- is covered only at the `EditorState` level.
+- The main `+page.svelte` has no component harness (the picker suites are the model), so its Recent-card wiring -- e.g. cancelling a pending drag when the pointer is released -- is covered only at the `EditorState` level.
 
 ---
 

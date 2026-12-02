@@ -169,41 +169,15 @@ describe("drag-out", () => {
     startFileDragMock.mockResolvedValue(undefined);
   });
 
-  it("starts a native drag of the captures' file paths", () => {
+  it("drags clean in-memory captures as a group", async () => {
     const state = new EditorState();
-
-    const withCurrent: RecentCapture = { ...capture("/base.png"), currentPath: "/flat.png" };
-    state.dragCaptures([withCurrent, capture("/plain.png")], PREVIEW);
-
-    // Uses the flattened currentPath when present, base path otherwise. The
-    // icon is the preview handed in, never one of the files: the plugin draws
-    // its icon at full pixel size.
-    expect(startFileDragMock).toHaveBeenCalledWith(["/flat.png", "/plain.png"], PREVIEW);
+    await state.dragCaptures([capture("/a.png"), capture("/b.png")], PREVIEW, new AbortController().signal);
+    expect(startFileDragMock).toHaveBeenCalledWith(["/a.png", "/b.png"], PREVIEW);
   });
 
-  it("does not start a drag when given no captures", () => {
+  it("does not start an empty drag", async () => {
     const state = new EditorState();
-    state.dragCaptures([], PREVIEW);
+    await state.dragCaptures([], PREVIEW, new AbortController().signal);
     expect(startFileDragMock).not.toHaveBeenCalled();
-  });
-
-  // The annotate-then-drag gesture used to hand out the previous render (or the
-  // bare base): the save is debounced 500 ms plus a render plus an IPC write,
-  // and the drag reads `currentPath` as it stands right now. The drag therefore
-  // asks for a flush — but must not wait for one, because the native drag has
-  // to start inside the gesture (startFileDrag in editorCommands.ts) and an
-  // await here drops it. Both halves of that are the assertion.
-  it("requests a save flush but starts the native drag without awaiting it", () => {
-    const state = new EditorState();
-    // A flush that never settles: had dragCaptures awaited it, startFileDrag
-    // could not have been reached by the time this call returns.
-    const flush = vi
-      .spyOn(state, "flushPendingSave")
-      .mockReturnValue(new Promise<void>(() => {}));
-
-    state.dragCaptures([{ ...capture("/base.png"), currentPath: "/flat.png" }], PREVIEW);
-
-    expect(flush).toHaveBeenCalledOnce();
-    expect(startFileDragMock).toHaveBeenCalledWith(["/flat.png"], PREVIEW);
   });
 });

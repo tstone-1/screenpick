@@ -157,6 +157,53 @@ function stripEntry(state: InstanceType<typeof EditorState>, documentId = "doc-1
 }
 
 describe("Recent file handoff", () => {
+  it.each([false, true])("waits for the edited PNG and respects a release during save (%s)", async (release) => {
+    const state = new EditorState();
+    await seedStrip(state);
+    state.annotations = [highlight];
+    const gate = Promise.withResolvers<Uint8Array>();
+    renderMock.mockReturnValueOnce(gate.promise);
+    const press = new AbortController();
+    const drag = () => state.dragCaptures([stripEntry(state)], "preview", press.signal);
+    const pending = drag();
+    await vi.waitFor(() => expect(renderMock).toHaveBeenCalledOnce());
+    expect(startFileDrag).not.toHaveBeenCalled();
+    if (release) press.abort();
+    gate.resolve(new Uint8Array([42]));
+    await pending;
+    if (release) {
+      expect(startFileDrag).not.toHaveBeenCalled();
+      await state.dragCaptures([stripEntry(state)], "preview", new AbortController().signal);
+    }
+    expect(startFileDrag).toHaveBeenCalledExactlyOnceWith(["/doc/current.png"], "preview");
+    expect(renderMock).toHaveBeenCalledOnce();
+    expect(saveDocumentMock.mock.calls[0]?.[1]).toContain('"kind":"highlight"');
+  });
+
+  it("renders a second edit even when the previous drag already prepared the file", async () => {
+    const state = new EditorState();
+    await seedStrip(state);
+    const selected = stripEntry(state);
+    const signal = new AbortController().signal;
+    state.annotations = [highlight];
+    await state.dragCaptures([selected], "preview", signal);
+    const second = { ...highlight, id: 2 };
+    state.annotations = [highlight, second];
+    await state.dragCaptures([selected], "preview", signal);
+    expect(renderMock).toHaveBeenCalledTimes(2);
+    expect(renderMock.mock.lastCall?.[1]).toEqual([highlight, second]);
+    expect(startFileDrag).toHaveBeenCalledTimes(2);
+  });
+
+  it("withholds the whole drag when one member fails to save", async () => {
+    const state = new EditorState();
+    await seedStrip(state);
+    saveDocumentMock.mockResolvedValueOnce({ status: "error", error: "disk full" });
+    expect(await state.dragCaptures([...state.recentCaptures], "preview", new AbortController().signal))
+      .toContain("disk full");
+    expect(startFileDrag).not.toHaveBeenCalled();
+  });
+
   it.each([
     ["unreadable layer", "{broken", false],
     ["partly understood layer", JSON.stringify([highlight, { id: 2, kind: "unknown" }]), false],
@@ -179,7 +226,7 @@ describe("Recent file handoff", () => {
       expect(await state.exportRecentCapture(selected)).toContain("could not be fully restored");
       const other = { ...persisted(), documentId: "other", path: "/other.png" };
       expect(await state.exportRecentCaptures([other, selected])).toContain("could not be fully restored");
-      expect(state.dragCaptures([selected], "")).toContain("could not be fully restored");
+      expect(await state.dragCaptures([selected], "", new AbortController().signal)).toContain("could not be fully restored");
 
       state.openCapture(selected);
       expect(await state.copyCapturePath(selected)).toContain("could not be fully restored");

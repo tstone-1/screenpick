@@ -65,7 +65,7 @@ export function copyPngBytesToClipboard(bytes: Uint8Array): CommandResult<null> 
 // a `data:image/png;base64,` string, drawn at the image's own pixel size, so
 // it must already be small (see dragPreview.ts). The plugin also takes a file
 // path there, which is how a full-size capture ended up under the pointer.
-// Must be called from within a user gesture (the `dragstart` handler). Resolves when the drag ends; the result is reported via `onEvent`.
+// Call while the pointer is held, before the webview starts its own drag.
 //
 // Trust note: unlike `save_png_bytes`/`copy_image_to_clipboard`/`reveal_in_dir`,
 // the plugin's `start_drag` command is NOT backend-gated — it drags whatever

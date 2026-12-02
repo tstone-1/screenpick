@@ -1,6 +1,6 @@
 import { commands, type CaptureResult, type DocumentRecord } from "./bindings";
 import { logWarn } from "./diagnosticsLog";
-import { copyPngBytesToClipboard, loadImage, toAssetUrl } from "./editorCommands";
+import { copyPngBytesToClipboard, loadImage, startFileDrag, toAssetUrl } from "./editorCommands";
 
 // Pure one-line pass-throughs called directly on `commands` (see the N9 note
 // in editorCommands.ts) — locally re-aliased to the `*Ipc` naming this module
@@ -66,7 +66,6 @@ import {
 import {
   copyCapturePath as copyCapturePathOp,
   copyToClipboard as copyToClipboardOp,
-  dragCaptures as dragCapturesOp,
   exportRecentCaptures as exportRecentCapturesOp,
   revealCapture as revealCaptureOp,
   saveFlattenedPng,
@@ -730,7 +729,7 @@ export class EditorState {
   async #persistCapture(
     original: RecentCapture | undefined,
     annotations: Annotation[],
-    options: { replaceBase?: boolean } = {}
+    options: { replaceBase?: boolean; reuseRender?: boolean } = {}
   ): Promise<DocumentRecord | null> {
     if (original && !original.documentId) await this.#settlePendingCreate(original);
     const capture = original && this.#withDocumentIdentity(original);
@@ -900,6 +899,12 @@ export class EditorState {
   // de-dup/error-summary behavior. Pair every raster with its layer before
   // the dialog and writes, since the user can edit while earlier files save.
   async exportRecentCaptures(captures: RecentCapture[]): Promise<string | null> {
+    const snapshots = this.#handoffSnapshots(captures);
+    if (typeof snapshots === "string") return snapshots;
+    return exportRecentCapturesOp(snapshots);
+  }
+
+  #handoffSnapshots(captures: RecentCapture[]) {
     const snapshots = [];
     for (const selected of captures) {
       const capture = this.#exportSourceFor(selected);
@@ -907,7 +912,7 @@ export class EditorState {
       if (error) return error;
       snapshots.push({ capture, annotations: this.#annotationsForCapture(capture) });
     }
-    return exportRecentCapturesOp(snapshots);
+    return snapshots;
   }
 
   // The capture to render for a strip entry. The annotation layer of the open
@@ -945,8 +950,11 @@ export class EditorState {
     const source = this.#exportSourceFor(capture);
     const error = this.#handoffError(source);
     if (error) throw new Error(error);
-    const annotations = this.#annotationsForCapture(source);
-    const saved = await this.#persistCapture(source, annotations);
+    return this.#artifactForSnapshot(source, this.#annotationsForCapture(source));
+  }
+
+  async #artifactForSnapshot(source: RecentCapture, annotations: Annotation[], reuseRender = false): Promise<string> {
+    const saved = await this.#persistCapture(source, annotations, { reuseRender });
     if (saved) return saved.currentPath;
     // A clean in-memory capture already is its flattened PNG. Never substitute
     // it for an edited document, or a stale current.png after a failed save.
@@ -971,21 +979,22 @@ export class EditorState {
     return copyToClipboardOp(source, this.#annotationsForCapture(source));
   }
 
-  // Start a native OS drag of one or more Recent captures so they can be
-  // dropped into other apps as real image files. See editorExport.ts.
-  //
-  // The flush is passed in rather than awaited here: the drag has to start
-  // inside the gesture, so editorExport fires this and hands the paths over in
-  // the same tick (the drop reads the bytes later, so a write racing the drag
-  // usually wins). +page.svelte flushes on pointerdown as well, which is where
-  // the annotate-then-drag race is actually won.
-  dragCaptures(captures: RecentCapture[], preview: string): string | null {
-    for (const capture of captures) {
-      const error = this.#handoffError(capture);
-      if (error) return error;
+  async dragCaptures(captures: RecentCapture[], preview: string, signal: AbortSignal): Promise<string | null> {
+    if (!captures.length) return null;
+    try {
+      const snapshots = this.#handoffSnapshots(captures);
+      if (typeof snapshots === "string") return snapshots;
+      const paths: string[] = [];
+      // A group can contain many full-size images. Render one at a time.
+      for (const { capture, annotations } of snapshots) {
+        paths.push(await this.#artifactForSnapshot(capture, annotations, true));
+      }
+      if (signal.aborted) return "Ready. Drag again to share.";
+      await startFileDrag(paths, preview);
+      return null;
+    } catch (error) {
+      return error instanceof Error ? error.message : String(error || "Could not drag the selected screenshot.");
     }
-    dragCapturesOp(captures, preview, () => this.flushPendingSave());
-    return null;
   }
 
   // Copy the flattened capture (crop + annotations, exactly as shown) to the

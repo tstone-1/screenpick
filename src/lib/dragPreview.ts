@@ -6,9 +6,7 @@
 // plugin also accepts a `data:image/png;base64,` string, which is what this
 // module produces: the strip's thumbnail drawn into a small canvas.
 //
-// It has to be synchronous, because the native drag must start inside the
-// `dragstart` gesture (see startFileDrag in editorCommands.ts). The strip's
-// <img> is already decoded, so drawImage and toDataURL need no await.
+// The Recent thumbnail is already decoded when the pointer starts moving.
 
 // Longest side of the preview, in image pixels.
 export const DRAG_PREVIEW_MAX_SIDE = 160;

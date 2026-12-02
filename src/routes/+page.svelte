@@ -105,6 +105,7 @@
   }
 
   function handleRecentClick(event: MouseEvent, recent: RecentCapture, index: number) {
+    if (event.detail && recentPress?.dragged) return;
     if (event.shiftKey && selectionAnchorKey !== null) {
       // Range-select from the anchor to here. Resolve the anchor key to its
       // current index now (the list may have changed since it was set); if it's
@@ -140,37 +141,50 @@
     editor.openCapture(recent);
   }
 
-  // Pressing a Recent card is the gesture that precedes every drag out of the
-  // strip, and it is the last moment at which a save can still be started
-  // without blocking anything: `dragstart` must hand the OS its paths
-  // synchronously (see startFileDrag in editorCommands.ts), so it cannot await
-  // a persist. Flushing here gives the debounced save the whole press-and-move
-  // to land in, which is what makes "highlight something, immediately drag it
-  // out" deliver the annotated `current.png` rather than the previous render.
-  //
-  // Fire-and-forget by design: nothing in this gesture reads the result, and
-  // `flushPendingSave` resolves immediately when nothing is pending. Guarded to
-  // the open document because that is the only one the flush can persist.
-  function handleRecentPointerDown(recent: RecentCapture) {
-    const openId = editor.document?.capture.documentId;
-    if (recent.documentId == null || recent.documentId !== openId) return;
-    void editor.flushPendingSave();
+  let preparingRecentDrag = $state(false);
+  let recentPress: {
+    id: number;
+    x: number;
+    y: number;
+    dragged: boolean;
+    controller: AbortController;
+  } | null = null;
+
+  function beginRecentPress(event: PointerEvent) {
+    if (event.button !== 0 || !event.isPrimary) return;
+    const card = event.currentTarget as HTMLButtonElement;
+    recentPress?.controller.abort();
+    preparingRecentDrag = false;
+    recentPress = {
+      id: event.pointerId, x: event.clientX, y: event.clientY,
+      dragged: false, controller: new AbortController()
+    };
+    card.setPointerCapture(event.pointerId);
   }
 
-  // Native drag-out: dragging a Recent thumbnail hands the OS the flattened
-  // image file(s) so they can be dropped into other apps. Dragging a member of
-  // the multi-selection drags the whole group; dragging anything else drags just
-  // that capture. preventDefault suppresses the webview's own (text-only) drag so
-  // the plugin's real file drag is the only one in flight.
-  function handleRecentDragStart(event: DragEvent, recent: RecentCapture) {
-    const selected = editor.recentCaptures.filter(isRecentSelected);
-    const targets =
-      selected.length > 1 && isRecentSelected(recent) ? selected : [recent];
-    event.preventDefault();
-    // The preview is the dragged card's own thumbnail, also for a group.
-    const card = event.currentTarget instanceof HTMLElement ? event.currentTarget : null;
-    const error = editor.dragCaptures(targets, dragPreviewDataUrl(card?.querySelector("img")));
-    if (error) statusLine.set(error);
+  function endRecentPress(event: PointerEvent) {
+    if (recentPress?.id !== event.pointerId) return;
+    recentPress.controller.abort();
+    preparingRecentDrag = false;
+  }
+
+  // Let the OS own the only drag session. Starting it from HTML dragstart can
+  // collide with WebKit's own session, even when that event is cancelled.
+  async function moveRecentPress(event: PointerEvent, recent: RecentCapture) {
+    const press = recentPress;
+    if (!press || press.id !== event.pointerId || press.dragged || press.controller.signal.aborted) return;
+    if (!(event.buttons & 1)) return;
+    if (Math.hypot(event.clientX - press.x, event.clientY - press.y) < 5) return;
+    press.dragged = true;
+    const targets = isRecentSelected(recent) ? editor.recentCaptures.filter(isRecentSelected) : [recent];
+    const card = event.currentTarget as HTMLButtonElement;
+    const preview = dragPreviewDataUrl(card.querySelector("img"));
+    preparingRecentDrag = true;
+    const error = await editor.dragCaptures(targets, preview, press.controller.signal);
+    if (recentPress === press) {
+      preparingRecentDrag = false;
+      if (error) statusLine.set(error);
+    }
   }
 
   // Middle-click a Recent card to close it — the universal tab gesture (browsers,
@@ -519,6 +533,12 @@
   });
 </script>
 
+<svelte:window
+  onpointerup={endRecentPress}
+  onpointercancel={endRecentPress}
+  onblur={() => recentPress?.controller.abort()}
+/>
+
 <svelte:head>
   <title>ScreenPick</title>
 </svelte:head>
@@ -722,18 +742,18 @@
             class:active={editor.currentCapture != null &&
               recentKey(editor.currentCapture) === recentKey(recent)}
             class:selected={isRecentSelected(recent)}
-            draggable="true"
             onclick={(event) => handleRecentClick(event, recent, recentIndex)}
-            onpointerdown={() => handleRecentPointerDown(recent)}
+            onpointerdown={beginRecentPress}
+            onpointermove={(event) => moveRecentPress(event, recent)}
+            onlostpointercapture={endRecentPress}
             use:suppressMiddleClickAutoscroll
             onauxclick={(event) => handleRecentAuxClick(event, recent)}
-            ondragstart={(event) => handleRecentDragStart(event, recent)}
             oncontextmenu={(event) => void openRecentMenu(event, recent)}
           >
             <span class="thumb">
               <!-- crossorigin: the drag preview reads this image back from a
                    canvas (dragPreview.ts), which a plain asset image taints. -->
-              <img src={recentThumbnailUrl(recent)} alt="" crossorigin="anonymous" />
+              <img draggable="false" src={recentThumbnailUrl(recent)} alt="" crossorigin="anonymous" />
             </span>
             <span>
               <strong>{recent.title}</strong>
@@ -877,7 +897,7 @@
   </aside>
 
   <footer class="status-bar" aria-live="polite">
-    <span class="status-message">{statusLine.message}</span>
+    <span class="status-message">{preparingRecentDrag ? "Drop the PNG when the drag preview appears." : statusLine.message}</span>
     {#if editor.persistError}
       <span class="status-persist-error" title={editor.persistError}>
         <TriangleAlert size={13} /> Not saved: {editor.persistError}

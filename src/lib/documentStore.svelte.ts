@@ -261,6 +261,9 @@ export class DocumentStore {
   // than stamped with a guess — an un-stamped layer restores exactly as it
   // does today, a wrong stamp would throw the layer away.
   #documentBaseFile = new Map<string, string>();
+  // A repeated drag may reuse a render confirmed by save_document in this session.
+  // Restored records alone cannot prove current.png and annotations.json agree.
+  #savedRenders = new Map<string, DocumentRecord>();
   // Tail of the in-flight persist chain for each document (see #enqueuePersist),
   // keyed by documentId. An entry exists only while that document has work
   // queued or running — the chain deletes its own key once it drains — so
@@ -449,6 +452,7 @@ export class DocumentStore {
       this.#seededAnnotations.delete(id);
       this.#lastPersistedBasePath.delete(id);
       this.#documentBaseFile.delete(id);
+      this.#savedRenders.delete(id);
       deleteDocumentIpc(id)
         .then((result) => {
           if (result.status !== "ok") {
@@ -558,6 +562,7 @@ export class DocumentStore {
       if (result.status !== "ok") throw new Error(result.error);
       const records = result.data;
       this.clearSeededAnnotations();
+      this.#savedRenders.clear();
       this.#incompleteRestores.clear();
       const recordDerived = records.map((record) => {
         // A layer stamped with a base raster the document no longer holds is
@@ -649,7 +654,7 @@ export class DocumentStore {
   async persistDocument(
     capture: RecentCapture,
     annotations: Annotation[],
-    options: { replaceBase?: boolean } = {}
+    options: { replaceBase?: boolean; reuseRender?: boolean } = {}
   ): Promise<DocumentRecord | null> {
     const id = capture.documentId;
     if (!id) return null;
@@ -714,7 +719,7 @@ export class DocumentStore {
     id: string,
     capture: RecentCapture,
     annotations: Annotation[],
-    options: { replaceBase?: boolean }
+    options: { replaceBase?: boolean; reuseRender?: boolean }
   ): Promise<DocumentRecord | null> {
     const dirty = annotations.length > 0;
     const needsRebase = options.replaceBase || this.#lastPersistedBasePath.get(id) !== capture.path;
@@ -725,6 +730,13 @@ export class DocumentStore {
     // carried through as "no stamp"; see #documentBaseFile.
     let baseFile = this.#documentBaseFile.get(id) ?? null;
     try {
+      const previous = this.#savedRenders.get(id);
+      if (options.reuseRender && !needsRebase && previous &&
+          previous.annotations === serializeAnnotations(annotations, baseFile)) {
+        return previous;
+      }
+      // Either file can have changed even if a later part of the save fails.
+      this.#savedRenders.delete(id);
       if (needsRebase) {
         const based = await replaceDocumentBaseIpc(
           id,
@@ -760,6 +772,7 @@ export class DocumentStore {
         this.persistError = saved.error || "Could not save this screenshot's changes.";
         return null;
       }
+      this.#savedRenders.set(id, saved.data);
       this.#rememberBaseFile(saved.data);
       this.#incompleteRestores.delete(id);
       this.applyRecordToRecent(saved.data);
