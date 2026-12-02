@@ -160,6 +160,17 @@ ScreenPick is an open-source cross-platform screenshot, annotation, and screen u
   decodes the production export and checks both sides of a black-white edge
   inside and outside the selected area.
 
+- macOS screen shortcut, issue #2 (2026-12-02). ScreenPick 26.12.1 at
+  `8b51149` on macOS 27.2.1 captured the correct display in all eight cases
+  with a physical 2x Retina display on the left (1512 x 982 points) and a
+  temporary 1x virtual display on the right (1600 x 900, top-aligned).
+  The global shortcut was triggered at each center and at (1511, 450) and
+  (1513, 450). Distinct colored test windows identified the display in each
+  saved PNG. With bring-to-front off, the foreground test window received
+  the next keystroke. With it on, ScreenPick owned the focused window.
+  Both focus checks also passed on the Retina display alone. The shared
+  edge between two physical displays still needs verification.
+
 - Verify Recent drag-out at the receiver. In 26.12.0 on Windows, immediate
   drops of a 3840 x 2160 capture after the first and second marks both sent
   the preceding image. Both passed after saving, and all four passed at
