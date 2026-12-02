@@ -799,6 +799,12 @@ copy on an ARM PC remain unverified.
       installer is built unless it passes; keep this local step anyway, so a
       finding surfaces before the tag rather than after it. `ci.yml` does not
       audit.
+      Read the registry errors as well as the advisory summary. On 2026-12-02
+      the audit exited successfully after registry timeouts prevented it from
+      checking for yanked versions. Cargo's resolver and crates.io confirmed
+      that the locked `pin-project-lite` 0.2.18 had been yanked. If the
+      replacement is inside the minimum publish age, check the maintainer's
+      release notes and the advisory before choosing an update.
 - [ ] `npm audit`.
 
 **Code quality — these are the *exact* commands `ci.yml` runs.** Run them verbatim,

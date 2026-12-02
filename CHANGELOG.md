@@ -6,13 +6,15 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project uses [CalVer](https://calver.org/) `YY.M.MICRO` versioning
 (see [BUILD.md](BUILD.md#version-management)).
 
-## [26.12.1] - Unreleased
+## [26.12.1] - 2026-12-02
 
 ### Fixed
 
 - Dragging an edited screenshot from Recent now delivers the latest annotations.
   If you release before the PNG is ready, ScreenPick prompts you to drag again.
 - Fixed a macOS crash when starting a drag from Recent.
+- Updated the Rust dependency `pin-project-lite` to 0.2.19, which fixes a
+  memory-safety bug in the withdrawn 0.2.18 release.
 
 ## [26.12.0] - 2026-12-02
 
