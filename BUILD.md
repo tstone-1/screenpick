@@ -761,6 +761,12 @@ permission instructions. On Windows, all three capture shortcuts worked.
 An image annotated with pen, arrow, text and blur exported to PNG and pasted
 into a separate application with identical pixels.
 
+The same installer, update and capture checks passed for 26.12.0 to
+26.12.1. On macOS, the accessibility name of the update button was
+`Install and restart` and its description was empty. To find it with
+System Events, assign `entire contents of window 1` to a list first, then
+iterate over the list and read each button's name.
+
 Native testing on Windows ARM64 and installing ARM64 over an existing x64
 copy on an ARM PC remain unverified.
 
