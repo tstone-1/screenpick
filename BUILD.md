@@ -749,9 +749,20 @@ Seen on 2026-10-17, at commit `1f2b3f1`, the first release with the ARM64 leg:
   `windows-aarch64` at the `_arm64-setup.exe` and `windows-x86_64` at the
   `_x64-setup.exe`.
 
-Not yet seen: the signed installer read on a Windows computer outside GitHub;
-any test run natively on ARM64; the ARM64 build installed on an ARM PC; the
-ARM64 setup installed over an existing x64 copy.
+On 2026-12-02, a Windows x64 computer outside GitHub verified the downloaded
+x64 and ARM64 installers for 26.12.0. Both matched their GitHub SHA-256
+digests. Authenticode reported a valid signature from Open Source Developer
+Timo Stein and a timestamp certificate for each.
+
+The in-app updater took installed copies of 26.11.3 to 26.12.0 on macOS
+and Windows x64. Both relaunched with 26.12.0 in the window title. On a
+Mac without Screen Recording access, the updated app displayed the
+permission instructions. On Windows, all three capture shortcuts worked.
+An image annotated with pen, arrow, text and blur exported to PNG and pasted
+into a separate application with identical pixels.
+
+Native testing on Windows ARM64 and installing ARM64 over an existing x64
+copy on an ARM PC remain unverified.
 
 ## Release Procedure
 
@@ -1042,6 +1053,8 @@ that on the published release, which is the address an installed copy asks.
 - [ ] Trigger each capture mode via its global shortcut (region / window / screen).
 - [ ] Annotate a capture (pen, arrow, text, blur) and **export to PNG** — verify
       the file is written (regression guard for the asset/canvas CORS path).
+      Use Downloads or the configured capture folder for the test. The native
+      dialog also accepts build directories that ScreenPick's export checks reject.
 - [ ] Copy a capture to the clipboard and paste it elsewhere.
 - [ ] **macOS:** confirm the Screen-Recording permission flow (a fresh install
       without permission must not silently produce a black image).
