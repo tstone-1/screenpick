@@ -168,8 +168,14 @@ ScreenPick is an open-source cross-platform screenshot, annotation, and screen u
   (1513, 450). Distinct colored test windows identified the display in each
   saved PNG. With bring-to-front off, the foreground test window received
   the next keystroke. With it on, ScreenPick owned the focused window.
-  Both focus checks also passed on the Retina display alone. The shared
-  edge between two physical displays still needs verification.
+  Both focus checks also passed on the Retina display alone.
+  Repeated all eight cases with a physical HP 727pq over HDMI (2560 x 1440,
+  1x) to the right of the Retina display, with their top edges aligned.
+  At the centers and one point either side of the seam, (1511, 491) and
+  (1513, 491), every PNG showed the expected test window at the native
+  resolution (3024 x 1964 or 2560 x 1440). In all four positions the
+  foreground test window received the next keystroke with bring-to-front
+  off, and ScreenPick gained keyboard focus with it on.
 
 - Verify Recent drag-out at the receiver. In 26.12.0 on Windows, immediate
   drops of a 3840 x 2160 capture after the first and second marks both sent
