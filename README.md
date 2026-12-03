@@ -3,6 +3,11 @@
 **Screenshot capture and annotation for Windows and macOS.** Press a shortcut,
 select a region, a window or a display, mark it up, and copy it.
 
+[![CI status on main](https://img.shields.io/github/actions/workflow/status/tstone-1/screenpick/ci.yml?branch=main&style=flat&label=CI)](https://github.com/tstone-1/screenpick/actions/workflows/ci.yml?query=branch%3Amain)
+[![Latest release](https://img.shields.io/github/v/release/tstone-1/screenpick?style=flat&color=356a96&label=release)](https://github.com/tstone-1/screenpick/releases/latest)
+[![Supported platforms: Windows, macOS](https://img.shields.io/badge/platforms-Windows%20%7C%20macOS-59636e?style=flat)](#install)
+[![MIT license](https://img.shields.io/badge/license-MIT-59636e?style=flat)](LICENSE)
+
 ![Selecting a region, adding an arrow, blurring a key and copying the result](docs/media/screenpick-demo.gif)
 
 **[Download for Windows or macOS](https://github.com/tstone-1/screenpick/releases/latest)**
