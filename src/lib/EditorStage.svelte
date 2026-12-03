@@ -839,6 +839,7 @@
     position: absolute;
     right: 6px;
     bottom: 6px;
+    white-space: nowrap;
     padding: 3px 6px;
     color: #ffffff;
     background: rgba(28, 124, 109, 0.94);
