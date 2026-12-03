@@ -6,6 +6,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project uses [CalVer](https://calver.org/) `YY.M.MICRO` versioning
 (see [BUILD.md](BUILD.md#version-management)).
 
+## [26.12.2] - Unreleased
+
+### Fixed
+
+- The crop dimensions stay on one line even when the selection is narrow or the image is zoomed out.
+
 ## [26.12.1] - 2026-12-02
 
 ### Fixed
