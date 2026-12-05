@@ -12,7 +12,7 @@ import {
 // from the DMG, or an /Applications owned by another account) can never be
 // rescued by retrying the same download.
 const FLUSH_BEFORE_INSTALL_TIMEOUT_MS = 5000;
-export const RELEASES_URL = "https://github.com/tstone-1/screenpick/releases/latest";
+const RELEASES_URL = "https://github.com/tstone-1/screenpick/releases/latest";
 
 // A background check that fails is not worth a banner — the user didn't ask,
 // and GitHub being briefly unreachable is not their problem. A check they

@@ -117,7 +117,7 @@ describe("screen picker window", () => {
     const { container } = await mountPicker();
     await vi.waitFor(() => expect(displayButtons(container)).toHaveLength(2));
 
-    displayButtons(container)[1]!.click();
+    displayButtons(container)[1].click();
     await vi.waitFor(() => expect(commandsMock.finishScreenSelection).toHaveBeenCalledTimes(1));
 
     expect(commandsMock.finishScreenSelection).toHaveBeenCalledWith(7);
@@ -131,8 +131,8 @@ describe("screen picker window", () => {
     // Two clicks on different displays, faster than the IPC round trip: the
     // second must not reach a backend that has already ended the session.
     const buttons = displayButtons(container);
-    buttons[0]!.click();
-    buttons[1]!.click();
+    buttons[0].click();
+    buttons[1].click();
     await vi.waitFor(() => expect(commandsMock.finishScreenSelection).toHaveBeenCalledTimes(1));
 
     expect(commandsMock.finishScreenSelection).toHaveBeenCalledTimes(1);
@@ -143,7 +143,7 @@ describe("screen picker window", () => {
     const { container } = await mountPicker();
     await vi.waitFor(() => expect(displayButtons(container)).toHaveLength(2));
 
-    displayButtons(container)[0]!.click();
+    displayButtons(container)[0].click();
     await vi.waitFor(() => expect(displayButtons(container).every((b) => b.disabled)).toBe(true));
   });
 
@@ -160,7 +160,7 @@ describe("screen picker window", () => {
     const { container } = await mountPicker();
     await vi.waitFor(() => expect(displayButtons(container)).toHaveLength(2));
 
-    displayButtons(container)[0]!.click();
+    displayButtons(container)[0].click();
     await vi.waitFor(() => expect(commandsMock.finishScreenSelection).toHaveBeenCalledTimes(1));
 
     pressEscape();
@@ -177,7 +177,7 @@ describe("screen picker window", () => {
     commandsMock.cancelScreenSelection.mockReturnValueOnce(new Promise(() => {}));
 
     pressEscape();
-    displayButtons(container)[0]!.click();
+    displayButtons(container)[0].click();
     await vi.waitFor(() => expect(commandsMock.cancelScreenSelection).toHaveBeenCalledTimes(1));
     await Promise.resolve();
 
@@ -192,11 +192,11 @@ describe("screen picker window", () => {
     await vi.waitFor(() => expect(displayButtons(container)).toHaveLength(2));
     commandsMock.finishScreenSelection.mockImplementationOnce(outcome);
 
-    displayButtons(container)[0]!.click();
+    displayButtons(container)[0].click();
     await vi.waitFor(() => expect(commandsMock.finishScreenSelection).toHaveBeenCalledTimes(1));
-    await vi.waitFor(() => expect(displayButtons(container)[1]!.disabled).toBe(false));
+    await vi.waitFor(() => expect(displayButtons(container)[1].disabled).toBe(false));
 
-    displayButtons(container)[1]!.click();
+    displayButtons(container)[1].click();
     await vi.waitFor(() => expect(commandsMock.finishScreenSelection).toHaveBeenCalledTimes(2));
     expect(commandsMock.finishScreenSelection).toHaveBeenLastCalledWith(7);
   });
@@ -211,7 +211,7 @@ describe("screen picker window", () => {
 
     pressEscape();
     await vi.waitFor(() => expect(commandsMock.cancelScreenSelection).toHaveBeenCalledTimes(1));
-    await vi.waitFor(() => expect(displayButtons(container)[0]!.disabled).toBe(false));
+    await vi.waitFor(() => expect(displayButtons(container)[0].disabled).toBe(false));
 
     pressEscape();
     await vi.waitFor(() => expect(commandsMock.cancelScreenSelection).toHaveBeenCalledTimes(2));
@@ -260,11 +260,11 @@ describe("screen picker window", () => {
     await vi.waitFor(() => expect(displayButtons(container)).toHaveLength(2));
 
     targetChangedHandler()({ payload: { monitorId: 7, hovered: true } });
-    await vi.waitFor(() => expect(displayButtons(container)[1]!.classList.contains("targeted")).toBe(true));
-    expect(displayButtons(container)[0]!.classList.contains("targeted")).toBe(false);
+    await vi.waitFor(() => expect(displayButtons(container)[1].classList.contains("targeted")).toBe(true));
+    expect(displayButtons(container)[0].classList.contains("targeted")).toBe(false);
 
     targetChangedHandler()({ payload: { monitorId: 7, hovered: false } });
-    await vi.waitFor(() => expect(displayButtons(container)[1]!.classList.contains("targeted")).toBe(false));
+    await vi.waitFor(() => expect(displayButtons(container)[1].classList.contains("targeted")).toBe(false));
   });
 
   it("keeps the current highlight when a different display reports pointer-leave", async () => {
@@ -273,13 +273,13 @@ describe("screen picker window", () => {
 
     const fire = targetChangedHandler();
     fire({ payload: { monitorId: 7, hovered: true } });
-    await vi.waitFor(() => expect(displayButtons(container)[1]!.classList.contains("targeted")).toBe(true));
+    await vi.waitFor(() => expect(displayButtons(container)[1].classList.contains("targeted")).toBe(true));
 
     // Overlay 1's leave event must not clear overlay 7's highlight -- pointer
     // moves between displays deliver leave-after-enter out of order.
     fire({ payload: { monitorId: 1, hovered: false } });
     await Promise.resolve();
-    expect(displayButtons(container)[1]!.classList.contains("targeted")).toBe(true);
+    expect(displayButtons(container)[1].classList.contains("targeted")).toBe(true);
   });
 
   it("stops listening for Escape after unmount", async () => {

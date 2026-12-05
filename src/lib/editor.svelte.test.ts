@@ -176,7 +176,7 @@ function pointer(clientX: number, clientY: number): PointerEvent {
 }
 
 function shiftPointer(clientX: number, clientY: number): PointerEvent {
-  return { ...pointer(clientX, clientY), shiftKey: true } as PointerEvent;
+  return { ...pointer(clientX, clientY), shiftKey: true };
 }
 
 function canvasStage(width = 800, height = 600): HTMLDivElement {

@@ -445,7 +445,7 @@
 
       {#if editor.activeTool === "shape"}
         <div class="shape-options" aria-label="Shape type">
-          {#each SHAPE_KINDS as kind}
+          {#each SHAPE_KINDS as kind (kind)}
             <button
               class:active={editor.shapeKind === kind}
               type="button"
@@ -577,7 +577,7 @@
       </button>
       {#if editor.recentColors.length > 0}
         <div class="swatches" aria-label="Recent sampled colors">
-          {#each editor.recentColors as color}
+          {#each editor.recentColors as color (color)}
             <button
               class:active={editor.penColor === color}
               type="button"

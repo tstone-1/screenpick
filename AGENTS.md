@@ -77,7 +77,16 @@ ScreenPick is an open-source cross-platform screenshot, annotation, and screen u
 - Frontend dev server: `npm run dev`
 - Tauri desktop dev app: `npm run tauri dev`
 - Frontend build: `npm run build`
-- Type and Svelte checks: `npm run check`
+- Gate before every commit: `npm run check` runs `typecheck` (svelte-check, tsgo and classic),
+  `lint` (ESLint, type-aware, `--max-warnings 0`), `format:check` (Prettier) and `deadcode`
+  (knip). `npm run format` applies Prettier. `npm run check:rust` runs `cargo fmt --check` and
+  clippy exactly as CI does.
+- ESLint bans the global `confirm`/`alert`/`prompt`: in the Tauri WebView they return a Promise
+  while lib.dom types them as synchronous, so `if (!confirm(...))` type-checks and never asks.
+  Use `@tauri-apps/plugin-dialog`. Show a caught failure with `errorText(error, fallback)`
+  (`src/lib/errorText.ts`); `String(error)` prints `[object Object]` for a serialized Tauri error.
+- knip ignores `@typescript/native` because only `svelte-check --tsgo` uses it, and
+  `src/lib/bindings.ts` because tauri-specta generates it; Prettier and ESLint skip that file too.
 
 ## Conventions
 

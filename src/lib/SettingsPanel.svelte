@@ -223,10 +223,10 @@
         Keyboard Shortcuts &rsaquo; Screenshots first.
       </p>
     {/if}
-    {#each capture.captureModes as mode}
+    {#each capture.captureModes as mode (mode.id)}
       <div class="shortcut-mode-group">
         <strong>{mode.label}</strong>
-        {#each settingsStore.getModeAccelerators(mode.id) as accelerator, i}
+        {#each settingsStore.getModeAccelerators(mode.id) as accelerator, i (i)}
           <div class="shortcut-entry">
             <!-- The field shows the readable chord, not the raw
                  "CommandOrControl+Shift+Alt+4" accelerator, which does not fit

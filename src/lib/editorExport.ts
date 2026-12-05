@@ -19,6 +19,7 @@ import {
   savePngBytes as savePngBytesIpc,
   savePngBytesNew as savePngBytesNewIpc
 } from "./editorCommands";
+import { errorText } from "./errorText";
 import { renderFlattenedPng } from "./annotationRendering";
 import type { Annotation } from "./annotations";
 import type { RecentCapture } from "./documentStore.svelte";
@@ -109,7 +110,7 @@ export async function saveFlattenedPng(
     if (result.status === "error") return result.error || "Export failed.";
     return null;
   } catch (error) {
-    return error instanceof Error ? error.message : String(error || "Export failed.");
+    return errorText(error, "Export failed.");
   }
 }
 
@@ -157,7 +158,7 @@ export async function exportRecentCaptures(
   try {
     dir = await pickDirectory("Save images to folder");
   } catch (error) {
-    return error instanceof Error ? error.message : String(error || "Export failed.");
+    return errorText(error, "Export failed.");
   }
   if (!dir) return null;
   let saved = 0;
@@ -169,7 +170,7 @@ export async function exportRecentCaptures(
       if (error) errors.push(error);
       else saved += 1;
     } catch (error) {
-      errors.push(error instanceof Error ? error.message : String(error || "Export failed."));
+      errors.push(errorText(error, "Export failed."));
     }
   }
   if (errors.length === 0) return `Saved ${saved} images to ${dir}.`;
@@ -183,7 +184,7 @@ export async function revealCapture(currentPath: () => Promise<string>): Promise
     if (result.status === "error") return result.error || "Could not reveal the file.";
     return null;
   } catch (error) {
-    return error instanceof Error ? error.message : String(error || "Could not reveal the file.");
+    return errorText(error, "Could not reveal the file.");
   }
 }
 
@@ -193,7 +194,7 @@ export async function copyCapturePath(currentPath: () => Promise<string>): Promi
     await navigator.clipboard.writeText(path);
     return null;
   } catch (error) {
-    return error instanceof Error ? error.message : String(error || "Could not copy the path.");
+    return errorText(error, "Could not copy the path.");
   }
 }
 
@@ -209,6 +210,6 @@ export async function copyToClipboard(
     if (result.status === "error") return result.error || "Copy to clipboard failed.";
     return null;
   } catch (error) {
-    return error instanceof Error ? error.message : String(error || "Copy to clipboard failed.");
+    return errorText(error, "Copy to clipboard failed.");
   }
 }

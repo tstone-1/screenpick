@@ -51,7 +51,7 @@
 
 <div class="color-picker">
   <div class="swatches" aria-label={label}>
-    {#each PEN_COLORS as color}
+    {#each PEN_COLORS as color (color)}
       <button
         class:active={currentColor === color}
         type="button"
@@ -80,7 +80,7 @@
 
   {#if editor.recentColors.length > 0}
     <div class="swatches recent" aria-label="Recent colors">
-      {#each editor.recentColors as color}
+      {#each editor.recentColors as color (color)}
         <button
           class:active={currentColor === color}
           type="button"

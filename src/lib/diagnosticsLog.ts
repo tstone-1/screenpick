@@ -21,7 +21,18 @@ import { error as logErrorIpc, warn as logWarnIpc } from "@tauri-apps/plugin-log
 function formatDetail(detail: unknown): string {
   if (detail === undefined) return "";
   if (detail instanceof Error) return ` ${detail.stack ?? detail.message}`;
-  return ` ${String(detail)}`;
+  if (typeof detail === "object") {
+    // A serialized Tauri error is a plain object; String() would log "[object Object]".
+    try {
+      return ` ${JSON.stringify(detail)}`;
+    } catch {
+      return " [unserializable value]";
+    }
+  }
+  if (typeof detail === "string" || typeof detail === "number" || typeof detail === "boolean" || typeof detail === "bigint") {
+    return ` ${String(detail)}`;
+  }
+  return ` [${typeof detail}]`;
 }
 
 export function logError(message: string, detail?: unknown): void {

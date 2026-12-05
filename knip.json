@@ -1,0 +1,6 @@
+{
+  "$schema": "https://unpkg.com/knip@6/schema.json",
+  "entry": ["tools/public-safe-push.mjs"],
+  "ignore": ["src/lib/bindings.ts"],
+  "ignoreDependencies": ["@typescript/native"]
+}

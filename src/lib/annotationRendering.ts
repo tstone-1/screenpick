@@ -26,10 +26,10 @@ import { loadImage } from "./editorCommands";
 // form a cycle with the editor. The type is declared in the document store.
 import type { RecentCapture } from "./documentStore.svelte";
 
-export { arrowGeometry, smoothedStrokePoints, strokeCurve, type ArrowGeometry, type StrokeCurve } from "./strokeGeometry";
+export { arrowGeometry, smoothedStrokePoints, type ArrowGeometry } from "./strokeGeometry";
 
 const TEXT_BACKGROUND_RADIUS = 4;
-export const TEXT_FONT_FAMILY =
+const TEXT_FONT_FAMILY =
   'Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
 const TEXT_BACKGROUND_BASE_COLOR = "#ffffff";
 
@@ -387,16 +387,15 @@ async function ensureTextFontsReady(annotations: Annotation[]) {
 
 function canvasToPngBytes(canvas: HTMLCanvasElement): Promise<Uint8Array> {
   return new Promise((resolve, reject) => {
-    canvas.toBlob(async (blob) => {
+    canvas.toBlob((blob) => {
       if (!blob) {
         reject(new Error("Canvas PNG export failed."));
         return;
       }
-      try {
-        resolve(new Uint8Array(await blob.arrayBuffer()));
-      } catch (error) {
-        reject(error);
-      }
+      blob.arrayBuffer().then(
+        (buffer) => resolve(new Uint8Array(buffer)),
+        (error: unknown) => reject(error instanceof Error ? error : new Error(String(error))),
+      );
     }, "image/png");
   });
 }

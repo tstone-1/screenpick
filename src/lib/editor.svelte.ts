@@ -29,7 +29,6 @@ import {
   squareFromPoints,
   translateAnnotation,
   type Annotation,
-  type AnnotationBounds,
   type ArrowAnnotation,
   type BlurAnnotation,
   type CropRect,
@@ -71,12 +70,12 @@ import {
   saveFlattenedPng,
   slugifyCaptureTitle
 } from "./editorExport";
+import { errorText } from "./errorText";
 
 export type { CaptureResult };
 export type { RecentCapture, EditorView };
 export type {
   Annotation,
-  AnnotationBounds,
   ArrowAnnotation,
   BlurAnnotation,
   CropRect,
@@ -115,7 +114,7 @@ type EraserDrag = {
   historyRecorded: boolean;
 };
 
-export const RECENT_COLOR_LIMIT = 8;
+const RECENT_COLOR_LIMIT = 8;
 
 // How long after the last annotation change to persist the document (annotations
 // JSON + a freshly flattened current.png). Coalesces rapid edits into one write.
@@ -130,16 +129,16 @@ const HISTORY_LIMIT = 50;
 
 export const ERASER_RADIUS_MIN = 4;
 export const ERASER_RADIUS_MAX = 48;
-export const ERASER_RADIUS_DEFAULT = 16;
+const ERASER_RADIUS_DEFAULT = 16;
 
 // Image-eraser brush diameter (the "Erase area" tool that removes screenshot
 // pixels), distinct from the object eraser's hit-test radius above.
 export const ERASE_AREA_WIDTH_MIN = 6;
 export const ERASE_AREA_WIDTH_MAX = 120;
-export const ERASE_AREA_WIDTH_DEFAULT = 28;
+const ERASE_AREA_WIDTH_DEFAULT = 28;
 // Default solid color offered when the user switches the image eraser out of
 // transparent mode. Black is the conventional redaction fill.
-export const ERASE_AREA_COLOR_DEFAULT = "#000000";
+const ERASE_AREA_COLOR_DEFAULT = "#000000";
 
 type SampleCanvas = {
   canvas: HTMLCanvasElement;
@@ -185,7 +184,7 @@ type RectDragSpec<A extends RectDragAnnotation> = {
 export const SHAPE_FILL_OPACITY_MIN = 0;
 export const SHAPE_FILL_OPACITY_MAX = 1;
 export const SHAPE_FILL_OPACITY_STEP = 0.05;
-export const SHAPE_FILL_OPACITY_DEFAULT = 0.2;
+const SHAPE_FILL_OPACITY_DEFAULT = 0.2;
 
 // Single source of truth for the selectable shapes: drives the picker buttons
 // (order shown), the selection-panel label, and keeps the union exhaustive.
@@ -200,11 +199,11 @@ export const SHAPE_KINDS = Object.keys(SHAPE_LABELS) as ShapeKind[];
 export const HIGHLIGHT_OPACITY_MIN = 0.1;
 export const HIGHLIGHT_OPACITY_MAX = 0.8;
 export const HIGHLIGHT_OPACITY_STEP = 0.05;
-export const HIGHLIGHT_OPACITY_DEFAULT = 0.35;
+const HIGHLIGHT_OPACITY_DEFAULT = 0.35;
 
 export const BLUR_RADIUS_MIN = 4;
 export const BLUR_RADIUS_MAX = 32;
-export const BLUR_RADIUS_DEFAULT = 10;
+const BLUR_RADIUS_DEFAULT = 10;
 
 export const TEXT_FONT_SIZE_MIN = 12;
 export const TEXT_FONT_SIZE_MAX = 72;
@@ -212,10 +211,10 @@ export const TEXT_BACKGROUND_OPACITY_MIN = 0.1;
 export const TEXT_BACKGROUND_OPACITY_MAX = 1;
 export const TEXT_BACKGROUND_OPACITY_STEP = 0.05;
 
-export const CUT_SEAM_AMPLITUDE_DEFAULT = 6;
-export const CUT_SEAM_PERIOD_DEFAULT = 16;
-export const CUT_SEAM_WIDTH_DEFAULT = 2;
-export const CUT_SEAM_COLOR_DEFAULT = "#ffffff";
+const CUT_SEAM_AMPLITUDE_DEFAULT = 6;
+const CUT_SEAM_PERIOD_DEFAULT = 16;
+const CUT_SEAM_WIDTH_DEFAULT = 2;
+const CUT_SEAM_COLOR_DEFAULT = "#ffffff";
 // CUT_SEAM_CASING_COLOR / CUT_SEAM_CASING_EXTRA_WIDTH moved to annotations.ts
 // (they were the one thing making annotationRendering.ts import back from
 // this module). Import them from
@@ -240,7 +239,7 @@ export type Tool =
 // How far past the centered position the frame may be dragged. Keeps a comfort
 // margin so the user can pull a frame edge clear of the rulers / window border
 // to draw on it, without letting the frame be flung entirely out of view.
-export const PAN_EDGE_OVERSCROLL = 80;
+const PAN_EDGE_OVERSCROLL = 80;
 
 // Per-tool pointer-event lifecycle. Each tool owns its drag handlers; the
 // editor exposes a `tools` registry keyed by `Tool` so call sites
@@ -993,7 +992,7 @@ export class EditorState {
       await startFileDrag(paths, preview);
       return null;
     } catch (error) {
-      return error instanceof Error ? error.message : String(error || "Could not drag the selected screenshot.");
+      return errorText(error, "Could not drag the selected screenshot.");
     }
   }
 
@@ -1967,7 +1966,7 @@ export class EditorState {
     this.annotations = this.annotations.map((annotation) => {
       if (annotation.id !== target.id) return annotation;
       // Call sites narrow on selectedAnnotation.kind before passing patches.
-      const next = { ...annotation, ...(patch as Record<string, unknown>) } as Annotation;
+      const next = { ...annotation, ...(patch as Record<string, unknown>) };
       if (next.kind === "text" && "fontSize" in patch) {
         return { ...next, measuredWidth: measureTextWidth(next.text, next.fontSize) };
       }
@@ -2240,7 +2239,7 @@ export class EditorState {
       void this.#persistCurrentDocument({ replaceBase: true });
       return `${capture.title} created.`;
     } catch (error) {
-      return error instanceof Error ? error.message : String(error || "Crop failed.");
+      return errorText(error, "Crop failed.");
     } finally {
       this.cropPending = false;
     }
@@ -2438,7 +2437,7 @@ export class EditorState {
       void this.#persistCurrentDocument({ replaceBase: true });
       return `${capture.title} created.`;
     } catch (error) {
-      return error instanceof Error ? error.message : String(error || "Cut failed.");
+      return errorText(error, "Cut failed.");
     } finally {
       this.cutPending = false;
     }

@@ -32,7 +32,6 @@
     ZoomOut
   } from "@lucide/svelte";
 
-  import { commands } from "#lib/bindings.ts";
   import { capture, settingsStore } from "#lib/captureOrchestration.svelte.ts";
   import { statusLine } from "#lib/statusLine.svelte.ts";
   import { logError } from "#lib/diagnosticsLog.ts";
@@ -682,7 +681,7 @@
            display picker); the Screen button already opens the picker on click,
            so a separate button would be redundant. It still appears in the
            shortcut editor for rebinding. -->
-      {#each capture.captureModes.filter((mode) => mode.id !== "screen-pick") as mode}
+      {#each capture.captureModes.filter((mode) => mode.id !== "screen-pick") as mode (mode.id)}
         <button
           class:active={capture.activeCapture === mode.id}
           type="button"
@@ -874,7 +873,7 @@
 
     <div class="editor-row">
       <nav class="tool-rail" aria-label="Annotation tools">
-        {#each tools as tool}
+        {#each tools as tool (tool.id)}
           {@const Icon = tool.icon}
           <button
             class:active={editor.activeTool === tool.id}

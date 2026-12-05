@@ -492,7 +492,7 @@ describe("asynchronous persistence invariants", () => {
         button: 0, clientX: x, clientY: x, pointerId: 1, preventDefault: vi.fn()
       }) as unknown as PointerEvent;
       const draw = () => {
-        editor.tools[tool].onPointerDown?.(pointer(10));
+        void editor.tools[tool].onPointerDown?.(pointer(10));
         editor.tools[tool].onPointerUp?.(pointer(40));
       };
       draw();

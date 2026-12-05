@@ -255,7 +255,7 @@
           src={editor.document.capture.assetUrl}
           alt={editor.document.capture.title}
         />
-        {#each groups as group, groupIndex}
+        {#each groups as group, groupIndex (groupIndex)}
           {@const svgAnnotations = annotationsInPaintOrder(group).filter((a) => a.kind !== "text" && a.kind !== "cut" && a.kind !== "erase")}
           {@const cutAnnotations = group.filter((a): a is CutSeamAnnotation => a.kind === "cut")}
           {@const eraseAnnotations = group.filter((a): a is EraseStroke => a.kind === "erase")}

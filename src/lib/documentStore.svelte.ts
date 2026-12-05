@@ -137,7 +137,7 @@ export function rebasedCapture(previous: RecentCapture, next: CaptureResult): Re
 // `max(updatedAt, previous + 1)` keeps the timestamp's meaning on the normal
 // path while guaranteeing the value STRICTLY increases on every save, so the
 // URL provably changes whenever the bytes do.
-export function nextThumbnailRevision(
+function nextThumbnailRevision(
   previous: number | undefined,
   record: DocumentRecord
 ): number {

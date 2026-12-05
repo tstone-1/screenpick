@@ -232,7 +232,7 @@ Frontend-only and check/test commands:
 ```sh
 npm run dev          # run the frontend only in a browser at http://localhost:1420
 npm run build        # build the frontend bundle
-npm run check        # type and Svelte checks
+npm run check        # typecheck, ESLint, Prettier check, knip
 npm run test         # frontend checks, unit tests, and Rust tests
 ```
 

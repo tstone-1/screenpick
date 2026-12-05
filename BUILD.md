@@ -55,8 +55,11 @@ npm run dev          # frontend only, in a browser at http://localhost:1420
 ### Code Quality Commands
 
 ```sh
-# Frontend type + Svelte checks
+# Frontend gate: typecheck + ESLint + Prettier --check + knip
 npm run check
+
+# Apply Prettier formatting
+npm run format
 
 # Frontend unit tests (Vitest)
 npm run test:unit
@@ -824,7 +827,7 @@ entirely, and its clippy line lacked `--all-targets -- -D warnings`).
       — note `--all-targets` (covers test code) and `-D warnings` (a warning is a
       failure). Plain `cargo clippy` is *not* equivalent and will let a CI
       failure through.
-- [ ] `npm run check` passes.
+- [ ] `npm run check` passes (svelte-check, ESLint `--max-warnings 0`, Prettier `--check`, knip).
 - [ ] `npm run test:unit` passes (frontend unit tests and Git hook tests).
 - [ ] `cargo test --manifest-path src-tauri/Cargo.toml --locked` — `--locked` fails
       if `Cargo.lock` would have to change, catching a lockfile that was never

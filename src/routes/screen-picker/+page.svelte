@@ -103,7 +103,7 @@
   </header>
 
   <section aria-label="Displays">
-    {#each screens as screen}
+    {#each screens as screen (screen.id)}
       <button
         type="button"
         class:primary={screen.primary}

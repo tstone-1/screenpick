@@ -662,7 +662,7 @@ export function pointsBounds(points: Point[], padding = 0): AnnotationBounds {
   };
 }
 
-export function estimatedTextWidth(annotation: TextAnnotation): number {
+function estimatedTextWidth(annotation: TextAnnotation): number {
   const padding = annotation.background ? TEXT_BACKGROUND_PADDING_X * 2 : 0;
   // Prefer the real measured glyph width when present; fall back to the rough
   // per-character estimate for drafts/legacy annotations that were never stamped.
@@ -772,7 +772,7 @@ function quadraticHitTest(start: Point, control: Point, end: Point, point: Point
   return false;
 }
 
-export function polylineHitTest(points: Point[], point: Point, tolerance: number): boolean {
+function polylineHitTest(points: Point[], point: Point, tolerance: number): boolean {
   // Callers only pass committed pen strokes, which always have >= 2 points
   // (finishPenStroke rejects shorter drafts).
   for (let index = 1; index < points.length; index += 1) {
@@ -863,7 +863,7 @@ export function shapeHitTest(shape: ShapeAnnotation, point: Point, tolerance: nu
   return outer <= 1 && inner >= 1;
 }
 
-export function rectContains(rect: CropRect, point: Point): boolean {
+function rectContains(rect: CropRect, point: Point): boolean {
   return (
     point.x >= rect.x &&
     point.x <= rect.x + rect.width &&
@@ -872,7 +872,7 @@ export function rectContains(rect: CropRect, point: Point): boolean {
   );
 }
 
-export function expandRect(rect: CropRect, amount: number): CropRect {
+function expandRect(rect: CropRect, amount: number): CropRect {
   return {
     x: rect.x - amount,
     y: rect.y - amount,
