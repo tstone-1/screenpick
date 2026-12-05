@@ -11,6 +11,7 @@ and this project uses [CalVer](https://calver.org/) `YY.M.MICRO` versioning
 ### Fixed
 
 - The crop dimensions stay on one line even when the selection is narrow or the image is zoomed out.
+- When an export, copy, crop, cut or drag fails with an error from the app's native side, the status line shows that error's message instead of `[object Object]`.
 
 ## [26.12.1] - 2026-12-02
 
