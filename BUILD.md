@@ -1114,6 +1114,11 @@ Tauri's bundler requires matching major and minor versions. With Rust Tauri
 2.13.0, WebKitGTK 3 requires gdk-sys 0.19 while the drag plugin requires
 0.18. Cargo refuses the two native links even for macOS and Windows builds.
 Recheck the Rust graph when the drag plugin updates, then move both sides together.
+`@tauri-apps/plugin-dialog` is held on `~2.8.4` for the same reason: its 2.9.0
+needs `@tauri-apps/api ^2.13` on npm and `tauri ^2.13` on the Rust side, so a
+plain `npm update` installed a nested `@tauri-apps/api` 2.13.0 and an npm plugin
+one minor ahead of the Rust `tauri-plugin-dialog` 2.8.4 (2026-12-05). Move it
+with the Tauri 2.13 step.
 
 One major is held back on purpose, and `npm outdated` lists it:
 
