@@ -11,7 +11,9 @@ describe("errorText", () => {
   });
 
   it("uses the message of a serialized error object instead of [object Object]", () => {
-    expect(errorText({ kind: "io", message: "path not found" }, "Export failed.")).toBe("path not found");
+    expect(errorText({ kind: "io", message: "path not found" }, "Export failed.")).toBe(
+      "path not found",
+    );
   });
 
   it("falls back for empty or unusable values", () => {

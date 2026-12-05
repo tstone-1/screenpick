@@ -12,7 +12,7 @@ export function arrowControlPoint(arrow: ArrowAnnotation): Point | null {
   if (!arrow.bend) return null;
   return {
     x: 2 * arrow.bend.x - (arrow.start.x + arrow.end.x) / 2,
-    y: 2 * arrow.bend.y - (arrow.start.y + arrow.end.y) / 2
+    y: 2 * arrow.bend.y - (arrow.start.y + arrow.end.y) / 2,
   };
 }
 
@@ -20,7 +20,7 @@ export function quadraticPoint(start: Point, control: Point, end: Point, t: numb
   const u = 1 - t;
   return {
     x: u * u * start.x + 2 * u * t * control.x + t * t * end.x,
-    y: u * u * start.y + 2 * u * t * control.y + t * t * end.y
+    y: u * u * start.y + 2 * u * t * control.y + t * t * end.y,
   };
 }
 
@@ -29,10 +29,13 @@ export function distanceToSegment(point: Point, start: Point, end: Point): numbe
   const dy = end.y - start.y;
   const lengthSquared = dx * dx + dy * dy;
   if (lengthSquared === 0) return Math.hypot(point.x - start.x, point.y - start.y);
-  const t = Math.max(0, Math.min(1, ((point.x - start.x) * dx + (point.y - start.y) * dy) / lengthSquared));
+  const t = Math.max(
+    0,
+    Math.min(1, ((point.x - start.x) * dx + (point.y - start.y) * dy) / lengthSquared),
+  );
   const projection = {
     x: start.x + t * dx,
-    y: start.y + t * dy
+    y: start.y + t * dy,
   };
   return Math.hypot(point.x - projection.x, point.y - projection.y);
 }
@@ -74,17 +77,14 @@ export type StrokeCurve = {
   end: Point;
 };
 
-export function smoothedStrokePoints(
-  points: Point[],
-  radius = STROKE_SMOOTHING_RADIUS
-): Point[] {
+export function smoothedStrokePoints(points: Point[], radius = STROKE_SMOOTHING_RADIUS): Point[] {
   if (points.length < 3) return points;
   // Distance along the stroke from its first point to each point.
   const along = [0];
   for (let index = 1; index < points.length; index += 1) {
     const step = Math.hypot(
       points[index].x - points[index - 1].x,
-      points[index].y - points[index - 1].y
+      points[index].y - points[index - 1].y,
     );
     along.push(along[index - 1] + step);
   }
@@ -123,7 +123,7 @@ export function strokeCurve(points: Point[]): StrokeCurve | null {
     const next = smoothed[index + 1];
     curves.push({
       control,
-      end: { x: (control.x + next.x) / 2, y: (control.y + next.y) / 2 }
+      end: { x: (control.x + next.x) / 2, y: (control.y + next.y) / 2 },
     });
   }
   return { start, curves, end: smoothed[smoothed.length - 1] };
@@ -137,10 +137,8 @@ export function strokeCurve(points: Point[]): StrokeCurve | null {
 // The shaft is the part of the curve up to that point, so it still passes
 // through `bend`.
 export function arrowGeometry(arrow: ArrowAnnotation): ArrowGeometry {
-  const headLength =
-    Math.max(ARROW_HEAD_MIN_LENGTH, arrow.width * ARROW_HEAD_LENGTH_PER_WIDTH);
-  const headWidth =
-    Math.max(ARROW_HEAD_MIN_WIDTH, arrow.width * ARROW_HEAD_WIDTH_PER_WIDTH);
+  const headLength = Math.max(ARROW_HEAD_MIN_LENGTH, arrow.width * ARROW_HEAD_LENGTH_PER_WIDTH);
+  const headWidth = Math.max(ARROW_HEAD_MIN_WIDTH, arrow.width * ARROW_HEAD_WIDTH_PER_WIDTH);
   const control = arrowControlPoint(arrow);
   const length = Math.hypot(arrow.end.x - arrow.start.x, arrow.end.y - arrow.start.y);
 
@@ -154,7 +152,7 @@ export function arrowGeometry(arrow: ArrowAnnotation): ArrowGeometry {
     shaftEnd = quadraticPoint(arrow.start, control, arrow.end, split);
     shaftControl = {
       x: arrow.start.x + (control.x - arrow.start.x) * split,
-      y: arrow.start.y + (control.y - arrow.start.y) * split
+      y: arrow.start.y + (control.y - arrow.start.y) * split,
     };
   } else {
     hasLine = length > headLength;
@@ -173,7 +171,7 @@ export function arrowGeometry(arrow: ArrowAnnotation): ArrowGeometry {
       shaft: "",
       head: "",
       headPoints: null,
-      hasLine: false
+      hasLine: false,
     };
   }
   const ux = dx / distance;
@@ -184,11 +182,11 @@ export function arrowGeometry(arrow: ArrowAnnotation): ArrowGeometry {
   const perpY = ux;
   const left = {
     x: baseX + perpX * (headWidth / 2),
-    y: baseY + perpY * (headWidth / 2)
+    y: baseY + perpY * (headWidth / 2),
   };
   const right = {
     x: baseX - perpX * (headWidth / 2),
-    y: baseY - perpY * (headWidth / 2)
+    y: baseY - perpY * (headWidth / 2),
   };
   const tip = { x: arrow.end.x, y: arrow.end.y };
   const from = `M ${arrow.start.x} ${arrow.start.y}`;
@@ -204,7 +202,7 @@ export function arrowGeometry(arrow: ArrowAnnotation): ArrowGeometry {
         : `${from} L ${baseX} ${baseY}`,
     head: `${arrow.end.x},${arrow.end.y} ${left.x},${left.y} ${right.x},${right.y}`,
     headPoints: [tip, left, right],
-    hasLine
+    hasLine,
   };
 }
 
@@ -223,7 +221,7 @@ function curveParameterAtDistanceFromEnd(
   start: Point,
   control: Point,
   end: Point,
-  distance: number
+  distance: number,
 ): number {
   const beyond = (t: number) => {
     const point = quadraticPoint(start, control, end, t);

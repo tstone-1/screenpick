@@ -12,8 +12,8 @@ const settingsHolder = {
     autoOpenEditor: true,
     bringToFrontOnHotkeyCapture: false,
     closeToTray: false,
-    shortcutOverrides: {}
-  } satisfies CaptureSettings as CaptureSettings
+    shortcutOverrides: {},
+  } satisfies CaptureSettings as CaptureSettings,
 };
 
 const commandsMock = vi.hoisted(() => ({
@@ -34,12 +34,12 @@ const commandsMock = vi.hoisted(() => ({
   cancelWindowSelection: vi.fn(),
   cancelScreenSelection: vi.fn(),
   captureActiveWindow: vi.fn(),
-  copyImageToClipboard: vi.fn().mockResolvedValue({ status: "ok", data: null })
+  copyImageToClipboard: vi.fn().mockResolvedValue({ status: "ok", data: null }),
 }));
 
 const captureSoundMock = vi.hoisted(() => ({
   playCaptureSound: vi.fn(),
-  unlockCaptureSound: vi.fn()
+  unlockCaptureSound: vi.fn(),
 }));
 
 const eventsMock = vi.hoisted(() => ({
@@ -47,36 +47,36 @@ const eventsMock = vi.hoisted(() => ({
   shortcutRegistration: { listen: vi.fn().mockResolvedValue(() => {}) },
   captureCompleted: { listen: vi.fn().mockResolvedValue(() => {}) },
   captureCancelled: { listen: vi.fn().mockResolvedValue(() => {}) },
-  qrScanCompleted: { listen: vi.fn().mockResolvedValue(() => {}) }
+  qrScanCompleted: { listen: vi.fn().mockResolvedValue(() => {}) },
 }));
 
 const editorMock = vi.hoisted(() => ({
   ingestCompleted: vi.fn((p) => ({ ...p, assetUrl: `asset://${p.path}` })),
-  ingestWithoutOpening: vi.fn((p) => ({ ...p, assetUrl: `asset://${p.path}` }))
+  ingestWithoutOpening: vi.fn((p) => ({ ...p, assetUrl: `asset://${p.path}` })),
 }));
 
 vi.mock("./bindings", () => ({
   commands: commandsMock,
-  events: eventsMock
+  events: eventsMock,
 }));
 
 vi.mock("./editor.svelte", () => ({
-  editor: editorMock
+  editor: editorMock,
 }));
 
 vi.mock("./editorCommands", () => ({
-  pickDirectory: vi.fn()
+  pickDirectory: vi.fn(),
 }));
 
 vi.mock("./captureSound", () => captureSoundMock);
 
 vi.mock("./diagnosticsLog", () => ({
   logError: vi.fn(),
-  logWarn: vi.fn()
+  logWarn: vi.fn(),
 }));
 
 vi.mock("@tauri-apps/plugin-dialog", () => ({
-  open: vi.fn()
+  open: vi.fn(),
 }));
 
 const { logError } = await import("./diagnosticsLog");
@@ -97,11 +97,11 @@ const modes: CaptureMode[] = [
   {
     id: "window",
     label: "Window",
-    accelerators: ["CommandOrControl+Shift+W", "CommandOrControl+Alt+W"]
+    accelerators: ["CommandOrControl+Shift+W", "CommandOrControl+Alt+W"],
   },
   { id: "screen", label: "Screen", accelerators: ["CommandOrControl+Shift+S"] },
   { id: "screen-pick", label: "Pick display", accelerators: ["CommandOrControl+Shift+Alt+S"] },
-  { id: "qr", label: "Scan QR", accelerators: ["CommandOrControl+Shift+Alt+R"] }
+  { id: "qr", label: "Scan QR", accelerators: ["CommandOrControl+Shift+Alt+R"] },
 ];
 
 function status(accelerator: string, mode: string, state: "registered" | "failed"): ShortcutStatus {
@@ -121,7 +121,7 @@ function keyEvent(fields: {
     metaKey: fields.metaKey ?? false,
     altKey: fields.altKey ?? false,
     shiftKey: fields.shiftKey ?? false,
-    preventDefault: vi.fn()
+    preventDefault: vi.fn(),
   } as unknown as KeyboardEvent;
 }
 
@@ -153,7 +153,7 @@ beforeEach(() => {
     playCaptureSound: false,
     autoOpenEditor: true,
     bringToFrontOnHotkeyCapture: false,
-    shortcutOverrides: {}
+    shortcutOverrides: {},
   };
   commandsMock.appStatus.mockResolvedValue("ready");
   commandsMock.listCaptureModes.mockResolvedValue(modes);
@@ -161,7 +161,7 @@ beforeEach(() => {
   commandsMock.effectiveShortcutAccelerators.mockResolvedValue({
     region: ["CommandOrControl+Shift+4"],
     window: ["CommandOrControl+Shift+W", "CommandOrControl+Alt+W"],
-    screen: ["CommandOrControl+Shift+S"]
+    screen: ["CommandOrControl+Shift+S"],
   });
   commandsMock.getSettings.mockResolvedValue(settingsHolder.current);
   commandsMock.updateSettings.mockImplementation(async (s: CaptureSettings) => {
@@ -178,12 +178,20 @@ beforeEach(() => {
 describe("startup", () => {
   it("exposes capture modes and fallback hotkeys only after the terminal listeners attach", async () => {
     let finishAttach!: (stop: () => void) => void;
-    eventsMock.captureCancelled.listen.mockReturnValueOnce(new Promise((resolve) => { finishAttach = resolve; }));
+    eventsMock.captureCancelled.listen.mockReturnValueOnce(
+      new Promise((resolve) => {
+        finishAttach = resolve;
+      }),
+    );
     const o = new CaptureOrchestration();
     const cleanup = o.setup();
     await vi.waitFor(() => expect(eventsMock.captureCancelled.listen).toHaveBeenCalledOnce());
     expect(o.captureModes).toEqual([]);
-    expect(o.handleFallbackShortcut(keyEvent({ code: "Digit4", ...commandOrControl(o), shiftKey: true }))).toBe(false);
+    expect(
+      o.handleFallbackShortcut(
+        keyEvent({ code: "Digit4", ...commandOrControl(o), shiftKey: true }),
+      ),
+    ).toBe(false);
     expect(eventsMock.captureShortcut.listen).not.toHaveBeenCalled();
     finishAttach(() => {});
     await vi.waitFor(() => expect(o.captureModes).toEqual(modes));
@@ -206,7 +214,11 @@ describe("startup", () => {
 
   it("disposes a pending subscription that returns after teardown", async () => {
     let finishAttach!: (stop: () => void) => void;
-    eventsMock.captureCompleted.listen.mockReturnValueOnce(new Promise((resolve) => { finishAttach = resolve; }));
+    eventsMock.captureCompleted.listen.mockReturnValueOnce(
+      new Promise((resolve) => {
+        finishAttach = resolve;
+      }),
+    );
     const o = new CaptureOrchestration();
     const cleanup = o.setup();
     await vi.waitFor(() => expect(eventsMock.captureCompleted.listen).toHaveBeenCalledOnce());
@@ -233,7 +245,7 @@ describe("startup", () => {
   it("surfaces autostart load errors without failing setup", async () => {
     commandsMock.autostartEnabled.mockResolvedValueOnce({
       status: "error",
-      error: "startup unavailable"
+      error: "startup unavailable",
     });
     const o = new CaptureOrchestration();
     const cleanup = o.setup();
@@ -253,7 +265,7 @@ describe("startup capture", () => {
     title: "Notes",
     path: "/captures/w.png",
     width: 800,
-    height: 600
+    height: 600,
   };
 
   it("runs the requested mode as its shortcut would, once the listeners exist", async () => {
@@ -296,7 +308,7 @@ describe("startup capture", () => {
       commandsMock.startWindowSelection,
       commandsMock.startScreenSelection,
       commandsMock.captureScreenUnderCursor,
-      commandsMock.captureActiveWindow
+      commandsMock.captureActiveWindow,
     ]) {
       expect(start).not.toHaveBeenCalled();
     }
@@ -418,7 +430,7 @@ describe("requestCapture", () => {
     o.captureModes = modes;
     commandsMock.captureActiveWindow.mockResolvedValue({
       status: "ok",
-      data: { mode: "window", title: "Editor", path: "/tmp/w.png", width: 800, height: 600 }
+      data: { mode: "window", title: "Editor", path: "/tmp/w.png", width: 800, height: 600 },
     });
 
     await o.requestCapture("window", "shortcut");
@@ -431,7 +443,7 @@ describe("requestCapture", () => {
   it("plays the capture sound for a hotkey capture only when enabled", async () => {
     const result = {
       status: "ok" as const,
-      data: { mode: "window", title: "W", path: "/w.png", width: 10, height: 10 }
+      data: { mode: "window", title: "W", path: "/w.png", width: 10, height: 10 },
     };
     commandsMock.captureActiveWindow.mockResolvedValue(result);
 
@@ -451,11 +463,11 @@ describe("requestCapture", () => {
   // end in the status line: an error result, and an IPC call that rejects.
   it.each([
     ["returns an error", () => Promise.resolve({ status: "error" as const, error: "busy" })],
-    ["rejects", () => Promise.reject(new Error("ipc down"))]
+    ["rejects", () => Promise.reject(new Error("ipc down"))],
   ])("reports a failed copy to the clipboard when the command %s", async (_name, outcome) => {
     commandsMock.captureActiveWindow.mockResolvedValue({
       status: "ok",
-      data: { mode: "window", title: "Notes", path: "/w.png", width: 10, height: 10 }
+      data: { mode: "window", title: "Notes", path: "/w.png", width: 10, height: 10 },
     });
     commandsMock.copyImageToClipboard.mockImplementationOnce(outcome);
     const o = new CaptureOrchestration();
@@ -550,13 +562,13 @@ describe("fallback shortcuts", () => {
     o.captureModes = modes;
     o.settingsStore.appliedSettings = {
       ...o.settingsStore.appliedSettings,
-      shortcutOverrides: { region: [] }
+      shortcutOverrides: { region: [] },
     };
     o.settingsStore.effectiveAccelerators = { region: [], window: [], screen: [] };
     const event = keyEvent({
       code: "Digit4",
       ...commandOrControl(o),
-      shiftKey: true
+      shiftKey: true,
     });
 
     expect(o.handleFallbackShortcut(event)).toBe(false);
@@ -568,17 +580,17 @@ describe("fallback shortcuts", () => {
     o.captureModes = modes;
     o.settingsStore.appliedSettings = {
       ...o.settingsStore.appliedSettings,
-      shortcutOverrides: { region: ["CommandOrControl+Shift+R"] }
+      shortcutOverrides: { region: ["CommandOrControl+Shift+R"] },
     };
     o.settingsStore.effectiveAccelerators = {
       region: ["CommandOrControl+Shift+R"],
       window: [],
-      screen: []
+      screen: [],
     };
     const event = keyEvent({
       code: "KeyR",
       ...commandOrControl(o),
-      shiftKey: true
+      shiftKey: true,
     });
 
     expect(o.handleFallbackShortcut(event)).toBe(true);
@@ -590,7 +602,7 @@ describe("fallback shortcuts", () => {
   // required key missing. The per-modifier table is in shortcutRecording.test.ts.
   it.each([
     ["the other of Ctrl and Meta held as well", { ctrlKey: true, metaKey: true }],
-    ["neither Ctrl nor Meta held", { ctrlKey: false, metaKey: false }]
+    ["neither Ctrl nor Meta held", { ctrlKey: false, metaKey: false }],
   ])("does not fire the fallback with %s", (_name, modifiers) => {
     const o = new CaptureOrchestration();
     o.captureModes = modes;
@@ -687,7 +699,7 @@ describe("failedShortcuts derived", () => {
   it("hides failures once the user dismisses the banner", () => {
     const o = new CaptureOrchestration();
     o.settingsStore.shortcutStatusByKey = {
-      "Cmd+Shift+4:region": status("Cmd+Shift+4", "region", "failed")
+      "Cmd+Shift+4:region": status("Cmd+Shift+4", "region", "failed"),
     };
     expect(o.failedShortcuts.length).toBe(1);
     o.dismissShortcutConflicts();

@@ -35,7 +35,7 @@ import {
   type CutSeamAnnotation,
   type ShapeAnnotation,
   type ShapeKind,
-  type TextAnnotation
+  type TextAnnotation,
 } from "./annotations";
 
 function cutSeam(patch: Partial<CutSeamAnnotation> = {}): CutSeamAnnotation {
@@ -50,7 +50,7 @@ function cutSeam(patch: Partial<CutSeamAnnotation> = {}): CutSeamAnnotation {
     width: 2,
     amplitude: 6,
     period: 20,
-    ...patch
+    ...patch,
   };
 }
 
@@ -121,7 +121,7 @@ const ellipse = (fill: boolean): ShapeAnnotation => ({
   color: "#000000",
   width: 2,
   fill,
-  fillOpacity: 0.2
+  fillOpacity: 0.2,
 });
 
 describe("shapeHitTest (ellipse)", () => {
@@ -146,7 +146,7 @@ const polyShape = (shape: ShapeKind, fill: boolean): ShapeAnnotation => ({
   color: "#000000",
   width: 2,
   fill,
-  fillOpacity: 0.2
+  fillOpacity: 0.2,
 });
 
 describe("shapeOutlinePoints", () => {
@@ -160,7 +160,7 @@ describe("shapeOutlinePoints", () => {
     expect(shapeOutlinePoints("triangle", { x: 0, y: 0, width: 100, height: 80 })).toEqual([
       { x: 50, y: 0 },
       { x: 100, y: 80 },
-      { x: 0, y: 80 }
+      { x: 0, y: 80 },
     ]);
   });
 
@@ -169,7 +169,7 @@ describe("shapeOutlinePoints", () => {
       { x: 50, y: 0 },
       { x: 100, y: 40 },
       { x: 50, y: 80 },
-      { x: 0, y: 40 }
+      { x: 0, y: 40 },
     ]);
   });
 });
@@ -252,7 +252,7 @@ describe("annotationBounds", () => {
       color: "#000000",
       fontSize: 24,
       background: true,
-      backgroundOpacity: 0.72
+      backgroundOpacity: 0.72,
     };
     const bounds = annotationBounds(text);
     expect(bounds.x).toBe(10);
@@ -270,7 +270,7 @@ describe("annotationBounds", () => {
       color: "#000000",
       fontSize: 24,
       background: true,
-      backgroundOpacity: 1
+      backgroundOpacity: 1,
     };
     // measuredWidth is the real glyph width; bounds = measuredWidth + padding.
     const measured = annotationBounds({ ...base, measuredWidth: 200 });
@@ -287,7 +287,7 @@ describe("annotationBounds", () => {
       x: 34,
       y: 0,
       width: 12,
-      height: 80
+      height: 80,
     });
   });
 });
@@ -295,8 +295,12 @@ describe("annotationBounds", () => {
 describe("annotationHitTest", () => {
   it("can select the visible part of an arrowhead after its shaft has been cropped away", () => {
     const arrow: ArrowAnnotation = {
-      kind: "arrow", id: 1, start: { x: 10, y: 50 }, end: { x: 150, y: 50 },
-      color: "#000", width: 20
+      kind: "arrow",
+      id: 1,
+      start: { x: 10, y: 50 },
+      end: { x: 150, y: 50 },
+      color: "#000",
+      width: 20,
     };
     const [cropped] = cropAnnotations([arrow], 71, 66, 4, 3);
     expect(annotationHitTest(cropped, { x: 1, y: 1 }, 7)).toBe(true);
@@ -306,8 +310,15 @@ describe("annotationHitTest", () => {
 
   it("selects the rendered curve of a sparse pen stroke and misses its unpainted corner", () => {
     const pen: Annotation = {
-      kind: "pen", id: 1, color: "#000", width: 2,
-      points: [{ x: 0, y: 0 }, { x: 100, y: 0 }, { x: 100, y: 100 }]
+      kind: "pen",
+      id: 1,
+      color: "#000",
+      width: 2,
+      points: [
+        { x: 0, y: 0 },
+        { x: 100, y: 0 },
+        { x: 100, y: 100 },
+      ],
     };
     expect(annotationHitTest(pen, { x: 75, y: 12.5 }, 7)).toBe(true);
     expect(annotationHitTest(pen, { x: 100, y: 0 }, 7)).toBe(false);
@@ -319,7 +330,7 @@ describe("annotationHitTest", () => {
       id: 3,
       rect: { x: 0, y: 0, width: 20, height: 20 },
       color: "#ffff00",
-      opacity: 0.35
+      opacity: 0.35,
     };
     expect(annotationHitTest(highlight, { x: -2, y: 10 }, 4)).toBe(true);
     expect(annotationHitTest(highlight, { x: -10, y: 10 }, 4)).toBe(false);
@@ -336,13 +347,19 @@ describe("translateAnnotation", () => {
     const pen: Annotation = {
       kind: "pen",
       id: 4,
-      points: [{ x: 0, y: 0 }, { x: 10, y: 10 }],
+      points: [
+        { x: 0, y: 0 },
+        { x: 10, y: 10 },
+      ],
       color: "#000000",
-      width: 4
+      width: 4,
     };
     const moved = translateAnnotation(pen, 5, -3);
     expect(moved).toMatchObject({
-      points: [{ x: 5, y: -3 }, { x: 15, y: 7 }]
+      points: [
+        { x: 5, y: -3 },
+        { x: 15, y: 7 },
+      ],
     });
   });
 
@@ -356,11 +373,11 @@ describe("translateAnnotation", () => {
   it("moves cut seam position and start on the relevant axes", () => {
     expect(translateAnnotation(cutSeam(), 5, -3)).toMatchObject({
       position: 37,
-      start: 5
+      start: 5,
     });
     expect(translateAnnotation(cutSeam({ orientation: "vertical" }), 5, -3)).toMatchObject({
       position: 45,
-      start: -3
+      start: -3,
     });
   });
 });
@@ -370,41 +387,57 @@ describe("cutSeamPoints", () => {
     expect(cutSeamPoints(cutSeam({ span: 40, period: 20, position: 30, amplitude: 5 }))).toEqual([
       { x: 0, y: 25 },
       { x: 20, y: 35 },
-      { x: 40, y: 25 }
+      { x: 40, y: 25 },
     ]);
   });
 
   it("builds vertical sawtooth points", () => {
     expect(
-      cutSeamPoints(cutSeam({ orientation: "vertical", span: 40, period: 20, position: 30, amplitude: 5 }))
+      cutSeamPoints(
+        cutSeam({ orientation: "vertical", span: 40, period: 20, position: 30, amplitude: 5 }),
+      ),
     ).toEqual([
       { x: 25, y: 0 },
       { x: 35, y: 20 },
-      { x: 25, y: 40 }
+      { x: 25, y: 40 },
     ]);
   });
 });
 
 describe("rectsIntersect", () => {
   it("returns true for overlapping and contained rects", () => {
-    expect(rectsIntersect({ x: 0, y: 0, width: 10, height: 10 }, { x: 5, y: 5, width: 10, height: 10 })).toBe(true);
-    expect(rectsIntersect({ x: 0, y: 0, width: 20, height: 20 }, { x: 5, y: 5, width: 5, height: 5 })).toBe(true);
+    expect(
+      rectsIntersect({ x: 0, y: 0, width: 10, height: 10 }, { x: 5, y: 5, width: 10, height: 10 }),
+    ).toBe(true);
+    expect(
+      rectsIntersect({ x: 0, y: 0, width: 20, height: 20 }, { x: 5, y: 5, width: 5, height: 5 }),
+    ).toBe(true);
   });
 
   it("returns false for disjoint rects and touching edges", () => {
-    expect(rectsIntersect({ x: 0, y: 0, width: 10, height: 10 }, { x: 11, y: 0, width: 10, height: 10 })).toBe(false);
-    expect(rectsIntersect({ x: 0, y: 0, width: 10, height: 10 }, { x: 10, y: 0, width: 10, height: 10 })).toBe(false);
+    expect(
+      rectsIntersect({ x: 0, y: 0, width: 10, height: 10 }, { x: 11, y: 0, width: 10, height: 10 }),
+    ).toBe(false);
+    expect(
+      rectsIntersect({ x: 0, y: 0, width: 10, height: 10 }, { x: 10, y: 0, width: 10, height: 10 }),
+    ).toBe(false);
   });
 });
 
 describe("cropAnnotations", () => {
   it("retains an outline, arrowhead or seam casing when only its paint overlaps the crop", () => {
     const shape: Annotation = {
-      ...polyShape("rectangle", false), rect: { x: 10, y: 10, width: 30, height: 30 }, width: 20
+      ...polyShape("rectangle", false),
+      rect: { x: 10, y: 10, width: 30, height: 30 },
+      width: 20,
     };
     const arrow: Annotation = {
-      kind: "arrow", id: 2, start: { x: 10, y: 50 }, end: { x: 150, y: 50 },
-      width: 20, color: "#000"
+      kind: "arrow",
+      id: 2,
+      start: { x: 10, y: 50 },
+      end: { x: 150, y: 50 },
+      width: 20,
+      color: "#000",
     };
     const seam = cutSeam({ id: 3, start: 10, span: 40, period: 20, position: 50, amplitude: 6 });
     expect(cropAnnotations([shape], 42, 15, 7, 20)).toHaveLength(1);
@@ -415,8 +448,24 @@ describe("cropAnnotations", () => {
 
   it("keeps every annotation kind inside the crop and translates coordinates", () => {
     const annotations: Annotation[] = [
-      { kind: "pen", id: 1, points: [{ x: 20, y: 30 }, { x: 25, y: 35 }], color: "#000", width: 2 },
-      { kind: "arrow", id: 2, start: { x: 30, y: 40 }, end: { x: 45, y: 55 }, color: "#000", width: 3 },
+      {
+        kind: "pen",
+        id: 1,
+        points: [
+          { x: 20, y: 30 },
+          { x: 25, y: 35 },
+        ],
+        color: "#000",
+        width: 2,
+      },
+      {
+        kind: "arrow",
+        id: 2,
+        start: { x: 30, y: 40 },
+        end: { x: 45, y: 55 },
+        color: "#000",
+        width: 3,
+      },
       {
         kind: "shape",
         id: 3,
@@ -425,14 +474,14 @@ describe("cropAnnotations", () => {
         color: "#000",
         width: 2,
         fill: false,
-        fillOpacity: 0.2
+        fillOpacity: 0.2,
       },
       {
         kind: "highlight",
         id: 4,
         rect: { x: 65, y: 70, width: 10, height: 10 },
         color: "#ff0",
-        opacity: 0.3
+        opacity: 0.3,
       },
       { kind: "blur", id: 5, rect: { x: 75, y: 80, width: 10, height: 10 }, radius: 8 },
       {
@@ -443,17 +492,23 @@ describe("cropAnnotations", () => {
         color: "#000",
         fontSize: 16,
         background: false,
-        backgroundOpacity: 1
-      }
+        backgroundOpacity: 1,
+      },
     ];
 
     expect(cropAnnotations(annotations, 10, 20, 100, 100)).toEqual([
-      { ...annotations[0], points: [{ x: 10, y: 10 }, { x: 15, y: 15 }] },
+      {
+        ...annotations[0],
+        points: [
+          { x: 10, y: 10 },
+          { x: 15, y: 15 },
+        ],
+      },
       { ...annotations[1], start: { x: 20, y: 20 }, end: { x: 35, y: 35 } },
       { ...annotations[2], rect: { x: 40, y: 40, width: 20, height: 10 } },
       { ...annotations[3], rect: { x: 55, y: 50, width: 10, height: 10 } },
       { ...annotations[4], rect: { x: 65, y: 60, width: 10, height: 10 } },
-      { ...annotations[5], position: { x: 75, y: 70 } }
+      { ...annotations[5], position: { x: 75, y: 70 } },
     ]);
   });
 
@@ -466,14 +521,14 @@ describe("cropAnnotations", () => {
       color: "#000",
       width: 2,
       fill: false,
-      fillOpacity: 0.2
+      fillOpacity: 0.2,
     };
     const straddling: Annotation = {
       kind: "highlight",
       id: 11,
       rect: { x: 5, y: 12, width: 10, height: 10 },
       color: "#ff0",
-      opacity: 0.3
+      opacity: 0.3,
     };
     const inside: Annotation = {
       kind: "text",
@@ -483,7 +538,7 @@ describe("cropAnnotations", () => {
       color: "#000",
       fontSize: 12,
       background: false,
-      backgroundOpacity: 1
+      backgroundOpacity: 1,
     };
 
     const cropped = cropAnnotations([outside, straddling, inside], 10, 10, 30, 30);
@@ -497,33 +552,76 @@ describe("cropAnnotations", () => {
 describe("cutoutAnnotations", () => {
   it("preserves an arrow whose shaft is fully inside the cut band but whose head crosses it", () => {
     const arrow: ArrowAnnotation = {
-      kind: "arrow", id: 1, start: { x: 10, y: 50 }, end: { x: 150, y: 50 },
-      color: "#000", width: 20
+      kind: "arrow",
+      id: 1,
+      start: { x: 10, y: 50 },
+      end: { x: 150, y: 50 },
+      color: "#000",
+      width: 20,
     };
     expect(cutoutAnnotations([arrow], "horizontal", 40, 20, 200, 80)).toEqual([arrow]);
     expect(cutoutAnnotations([arrow], "horizontal", 20, 60, 200, 40)).toEqual([]);
   });
 
   it("keeps above annotations, shifts below annotations, and drops fully removed annotations", () => {
-    const above: Annotation = { ...ellipse(false), id: 1, rect: { x: 10, y: 10, width: 20, height: 10 } };
-    const removed: Annotation = { ...ellipse(false), id: 2, rect: { x: 10, y: 45, width: 20, height: 10 } };
-    const below: Annotation = { ...ellipse(false), id: 3, rect: { x: 10, y: 80, width: 20, height: 10 } };
-    const straddlingTop: Annotation = { ...ellipse(false), id: 4, rect: { x: 10, y: 35, width: 20, height: 20 } };
+    const above: Annotation = {
+      ...ellipse(false),
+      id: 1,
+      rect: { x: 10, y: 10, width: 20, height: 10 },
+    };
+    const removed: Annotation = {
+      ...ellipse(false),
+      id: 2,
+      rect: { x: 10, y: 45, width: 20, height: 10 },
+    };
+    const below: Annotation = {
+      ...ellipse(false),
+      id: 3,
+      rect: { x: 10, y: 80, width: 20, height: 10 },
+    };
+    const straddlingTop: Annotation = {
+      ...ellipse(false),
+      id: 4,
+      rect: { x: 10, y: 35, width: 20, height: 20 },
+    };
 
-    const result = cutoutAnnotations([above, removed, below, straddlingTop], "horizontal", 40, 20, 100, 80);
+    const result = cutoutAnnotations(
+      [above, removed, below, straddlingTop],
+      "horizontal",
+      40,
+      20,
+      100,
+      80,
+    );
 
     expect(result).toEqual([
       above,
       { ...below, rect: { x: 10, y: 60, width: 20, height: 10 } },
-      straddlingTop
+      straddlingTop,
     ]);
   });
 
   it("handles vertical cuts symmetrically and filters survivors outside the new bounds", () => {
-    const left: Annotation = { ...ellipse(false), id: 1, rect: { x: 10, y: 10, width: 10, height: 10 } };
-    const removed: Annotation = { ...ellipse(false), id: 2, rect: { x: 45, y: 10, width: 10, height: 10 } };
-    const right: Annotation = { ...ellipse(false), id: 3, rect: { x: 80, y: 10, width: 10, height: 10 } };
-    const outsideAfterShift: Annotation = { ...ellipse(false), id: 4, rect: { x: 120, y: 10, width: 10, height: 10 } };
+    const left: Annotation = {
+      ...ellipse(false),
+      id: 1,
+      rect: { x: 10, y: 10, width: 10, height: 10 },
+    };
+    const removed: Annotation = {
+      ...ellipse(false),
+      id: 2,
+      rect: { x: 45, y: 10, width: 10, height: 10 },
+    };
+    const right: Annotation = {
+      ...ellipse(false),
+      id: 3,
+      rect: { x: 80, y: 10, width: 10, height: 10 },
+    };
+    const outsideAfterShift: Annotation = {
+      ...ellipse(false),
+      id: 4,
+      rect: { x: 120, y: 10, width: 10, height: 10 },
+    };
 
     const result = cutoutAnnotations(
       [left, removed, right, outsideAfterShift],
@@ -531,7 +629,7 @@ describe("cutoutAnnotations", () => {
       40,
       20,
       80,
-      100
+      100,
     );
 
     expect(result).toEqual([left, { ...right, rect: { x: 60, y: 10, width: 10, height: 10 } }]);
@@ -540,28 +638,112 @@ describe("cutoutAnnotations", () => {
 
 describe("annotationsInVisualHitOrder", () => {
   it("orders text, middle, highlight, blur, then cut (newest-first within a layer)", () => {
-    const blur: Annotation = { kind: "blur", id: 1, rect: { x: 0, y: 0, width: 1, height: 1 }, radius: 10 };
-    const highlight: Annotation = { kind: "highlight", id: 2, rect: { x: 0, y: 0, width: 1, height: 1 }, color: "#ff0", opacity: 0.3 };
-    const pen1: Annotation = { kind: "pen", id: 3, points: [{ x: 0, y: 0 }], color: "#000", width: 2 };
-    const text: Annotation = { kind: "text", id: 4, position: { x: 0, y: 0 }, text: "x", color: "#000", fontSize: 12, background: false, backgroundOpacity: 1 };
-    const pen2: Annotation = { kind: "pen", id: 5, points: [{ x: 0, y: 0 }], color: "#000", width: 2 };
+    const blur: Annotation = {
+      kind: "blur",
+      id: 1,
+      rect: { x: 0, y: 0, width: 1, height: 1 },
+      radius: 10,
+    };
+    const highlight: Annotation = {
+      kind: "highlight",
+      id: 2,
+      rect: { x: 0, y: 0, width: 1, height: 1 },
+      color: "#ff0",
+      opacity: 0.3,
+    };
+    const pen1: Annotation = {
+      kind: "pen",
+      id: 3,
+      points: [{ x: 0, y: 0 }],
+      color: "#000",
+      width: 2,
+    };
+    const text: Annotation = {
+      kind: "text",
+      id: 4,
+      position: { x: 0, y: 0 },
+      text: "x",
+      color: "#000",
+      fontSize: 12,
+      background: false,
+      backgroundOpacity: 1,
+    };
+    const pen2: Annotation = {
+      kind: "pen",
+      id: 5,
+      points: [{ x: 0, y: 0 }],
+      color: "#000",
+      width: 2,
+    };
     const cut: Annotation = cutSeam({ id: 6 });
 
-    const order = annotationsInVisualHitOrder([blur, highlight, pen1, text, cut, pen2]).map((a) => a.id);
+    const order = annotationsInVisualHitOrder([blur, highlight, pen1, text, cut, pen2]).map(
+      (a) => a.id,
+    );
     expect(order).toEqual([4, 5, 3, 2, 1, 6]);
   });
 });
 
 describe("annotationLayer", () => {
   it("returns the fixed stacking layer for each annotation kind", () => {
-    expect(annotationLayer({ kind: "blur", id: 1, rect: { x: 0, y: 0, width: 1, height: 1 }, radius: 10 })).toBe("blur");
-    expect(annotationLayer({ kind: "highlight", id: 2, rect: { x: 0, y: 0, width: 1, height: 1 }, color: "#ff0", opacity: 0.3 })).toBe("highlight");
-    expect(annotationLayer({ kind: "pen", id: 3, points: [{ x: 0, y: 0 }], color: "#000", width: 2 })).toBe("middle");
-    expect(annotationLayer({ kind: "arrow", id: 4, start: { x: 0, y: 0 }, end: { x: 1, y: 1 }, color: "#000", width: 2 })).toBe("middle");
-    expect(annotationLayer({ kind: "shape", id: 5, shape: "rectangle", rect: { x: 0, y: 0, width: 1, height: 1 }, color: "#000", width: 2, fill: false, fillOpacity: 0.2 })).toBe("middle");
-    expect(annotationLayer({ kind: "text", id: 6, position: { x: 0, y: 0 }, text: "x", color: "#000", fontSize: 12, background: false, backgroundOpacity: 1 })).toBe("text");
+    expect(
+      annotationLayer({
+        kind: "blur",
+        id: 1,
+        rect: { x: 0, y: 0, width: 1, height: 1 },
+        radius: 10,
+      }),
+    ).toBe("blur");
+    expect(
+      annotationLayer({
+        kind: "highlight",
+        id: 2,
+        rect: { x: 0, y: 0, width: 1, height: 1 },
+        color: "#ff0",
+        opacity: 0.3,
+      }),
+    ).toBe("highlight");
+    expect(
+      annotationLayer({ kind: "pen", id: 3, points: [{ x: 0, y: 0 }], color: "#000", width: 2 }),
+    ).toBe("middle");
+    expect(
+      annotationLayer({
+        kind: "arrow",
+        id: 4,
+        start: { x: 0, y: 0 },
+        end: { x: 1, y: 1 },
+        color: "#000",
+        width: 2,
+      }),
+    ).toBe("middle");
+    expect(
+      annotationLayer({
+        kind: "shape",
+        id: 5,
+        shape: "rectangle",
+        rect: { x: 0, y: 0, width: 1, height: 1 },
+        color: "#000",
+        width: 2,
+        fill: false,
+        fillOpacity: 0.2,
+      }),
+    ).toBe("middle");
+    expect(
+      annotationLayer({
+        kind: "text",
+        id: 6,
+        position: { x: 0, y: 0 },
+        text: "x",
+        color: "#000",
+        fontSize: 12,
+        background: false,
+        backgroundOpacity: 1,
+      }),
+    ).toBe("text");
     expect(annotationLayer(cutSeam({ id: 7 }))).toBe("cut");
-    expect(annotationLayer({ kind: "erase", id: 8, points: [{ x: 0, y: 0 }], width: 10, color: null })).toBe("erase");
+    expect(
+      annotationLayer({ kind: "erase", id: 8, points: [{ x: 0, y: 0 }], width: 10, color: null }),
+    ).toBe("erase");
   });
 });
 
@@ -571,14 +753,19 @@ describe("erase strokes", () => {
     id: 9,
     points: [
       { x: 10, y: 10 },
-      { x: 30, y: 10 }
+      { x: 30, y: 10 },
     ],
     width: 8,
-    color: null
+    color: null,
   };
 
   it("paints first (bottom of the stack) and hit-tests last (top-to-bottom)", () => {
-    const blur: Annotation = { kind: "blur", id: 1, rect: { x: 0, y: 0, width: 1, height: 1 }, radius: 10 };
+    const blur: Annotation = {
+      kind: "blur",
+      id: 1,
+      rect: { x: 0, y: 0, width: 1, height: 1 },
+      radius: 10,
+    };
     const cut: Annotation = cutSeam({ id: 2 });
 
     expect(annotationsInPaintOrder([blur, cut, erase]).map((a) => a.id)).toEqual([9, 2, 1]);
@@ -600,22 +787,56 @@ describe("erase strokes", () => {
       kind: "erase",
       points: [
         { x: 15, y: 7 },
-        { x: 35, y: 7 }
-      ]
+        { x: 35, y: 7 },
+      ],
     });
   });
 });
 
 describe("annotationsInPaintOrder", () => {
   it("orders cut, blur, highlight, middle, then text while preserving array order within layers", () => {
-    const blur: Annotation = { kind: "blur", id: 1, rect: { x: 0, y: 0, width: 1, height: 1 }, radius: 10 };
-    const highlight: Annotation = { kind: "highlight", id: 2, rect: { x: 0, y: 0, width: 1, height: 1 }, color: "#ff0", opacity: 0.3 };
-    const pen1: Annotation = { kind: "pen", id: 3, points: [{ x: 0, y: 0 }], color: "#000", width: 2 };
-    const text: Annotation = { kind: "text", id: 4, position: { x: 0, y: 0 }, text: "x", color: "#000", fontSize: 12, background: false, backgroundOpacity: 1 };
-    const pen2: Annotation = { kind: "pen", id: 5, points: [{ x: 0, y: 0 }], color: "#000", width: 2 };
+    const blur: Annotation = {
+      kind: "blur",
+      id: 1,
+      rect: { x: 0, y: 0, width: 1, height: 1 },
+      radius: 10,
+    };
+    const highlight: Annotation = {
+      kind: "highlight",
+      id: 2,
+      rect: { x: 0, y: 0, width: 1, height: 1 },
+      color: "#ff0",
+      opacity: 0.3,
+    };
+    const pen1: Annotation = {
+      kind: "pen",
+      id: 3,
+      points: [{ x: 0, y: 0 }],
+      color: "#000",
+      width: 2,
+    };
+    const text: Annotation = {
+      kind: "text",
+      id: 4,
+      position: { x: 0, y: 0 },
+      text: "x",
+      color: "#000",
+      fontSize: 12,
+      background: false,
+      backgroundOpacity: 1,
+    };
+    const pen2: Annotation = {
+      kind: "pen",
+      id: 5,
+      points: [{ x: 0, y: 0 }],
+      color: "#000",
+      width: 2,
+    };
     const cut: Annotation = cutSeam({ id: 6 });
 
-    const order = annotationsInPaintOrder([pen1, text, blur, cut, pen2, highlight]).map((a) => a.id);
+    const order = annotationsInPaintOrder([pen1, text, blur, cut, pen2, highlight]).map(
+      (a) => a.id,
+    );
     expect(order).toEqual([6, 1, 2, 3, 5, 4]);
   });
 });
@@ -624,26 +845,31 @@ describe("annotationsInPaintOrder", () => {
 // serializeAnnotations writes. Named per kind so a dropped entry names itself
 // in the failure output.
 const VALID_ANNOTATIONS: Record<Annotation["kind"], Annotation> = {
-  image: { kind: "image", id: 90, rect: { x: 10, y: 20, width: 30, height: 40 }, dataUrl: "data:image/png;base64,AAAA" },
+  image: {
+    kind: "image",
+    id: 90,
+    rect: { x: 10, y: 20, width: 30, height: 40 },
+    dataUrl: "data:image/png;base64,AAAA",
+  },
   pen: {
     kind: "pen",
     id: 1,
     points: [
       { x: 1, y: 2 },
-      { x: 3, y: 4 }
+      { x: 3, y: 4 },
     ],
     color: "#ff0000",
-    width: 3
+    width: 3,
   },
   erase: {
     kind: "erase",
     id: 2,
     points: [
       { x: 5, y: 6 },
-      { x: 7, y: 8 }
+      { x: 7, y: 8 },
     ],
     width: 24,
-    color: null
+    color: null,
   },
   arrow: {
     kind: "arrow",
@@ -651,7 +877,7 @@ const VALID_ANNOTATIONS: Record<Annotation["kind"], Annotation> = {
     start: { x: 0, y: 0 },
     end: { x: 10, y: 10 },
     color: "#00ff00",
-    width: 2
+    width: 2,
   },
   shape: {
     kind: "shape",
@@ -661,7 +887,7 @@ const VALID_ANNOTATIONS: Record<Annotation["kind"], Annotation> = {
     color: "#0000ff",
     width: 2,
     fill: true,
-    fillOpacity: 0.2
+    fillOpacity: 0.2,
   },
   text: {
     kind: "text",
@@ -672,22 +898,22 @@ const VALID_ANNOTATIONS: Record<Annotation["kind"], Annotation> = {
     fontSize: 20,
     background: true,
     backgroundOpacity: 0.72,
-    measuredWidth: 48
+    measuredWidth: 48,
   },
   highlight: {
     kind: "highlight",
     id: 6,
     rect: { x: 2, y: 3, width: 20, height: 10 },
     color: "#f0b429",
-    opacity: 0.35
+    opacity: 0.35,
   },
   blur: {
     kind: "blur",
     id: 7,
     rect: { x: 4, y: 5, width: 12, height: 12 },
-    radius: 6
+    radius: 6,
   },
-  cut: cutSeam({ id: 8 })
+  cut: cutSeam({ id: 8 }),
 };
 
 function deserializeOne(entry: unknown): Annotation[] {
@@ -695,22 +921,30 @@ function deserializeOne(entry: unknown): Annotation[] {
 }
 
 describe("deserializeAnnotations", () => {
-  it.each([false, true])("restores independently editable marks after ID damage (stamped=%s)", (stamped) => {
-    const entries = [
-      { ...VALID_ANNOTATIONS.pen, id: 4 },
-      { ...VALID_ANNOTATIONS.text, id: 4 },
-      { ...VALID_ANNOTATIONS.arrow, id: 7 }
-    ];
-    const restored = deserializeAnnotations(serializeAnnotations(entries, stamped ? "base.png" : null));
-    expect(restored.map(a => a.kind)).toEqual(["pen", "text", "arrow"]);
-    expect(restored.filter(a => a.id !== restored[0].id).map(a => a.kind)).toEqual(["text", "arrow"]);
-    const next = nextAnnotationIdFor(restored);
-    expect(new Set([...restored.map(a => a.id), next, next + 1]).size).toBe(5);
-    expect(Number.isSafeInteger(next + 1)).toBe(true);
-    const unsafe = deserializeOne({ ...VALID_ANNOTATIONS.arrow, id: 1e30 });
-    expect(unsafe).toHaveLength(1);
-    expect(Number.isSafeInteger(nextAnnotationIdFor(unsafe) + 1)).toBe(true);
-  });
+  it.each([false, true])(
+    "restores independently editable marks after ID damage (stamped=%s)",
+    (stamped) => {
+      const entries = [
+        { ...VALID_ANNOTATIONS.pen, id: 4 },
+        { ...VALID_ANNOTATIONS.text, id: 4 },
+        { ...VALID_ANNOTATIONS.arrow, id: 7 },
+      ];
+      const restored = deserializeAnnotations(
+        serializeAnnotations(entries, stamped ? "base.png" : null),
+      );
+      expect(restored.map((a) => a.kind)).toEqual(["pen", "text", "arrow"]);
+      expect(restored.filter((a) => a.id !== restored[0].id).map((a) => a.kind)).toEqual([
+        "text",
+        "arrow",
+      ]);
+      const next = nextAnnotationIdFor(restored);
+      expect(new Set([...restored.map((a) => a.id), next, next + 1]).size).toBe(5);
+      expect(Number.isSafeInteger(next + 1)).toBe(true);
+      const unsafe = deserializeOne({ ...VALID_ANNOTATIONS.arrow, id: 1e30 });
+      expect(unsafe).toHaveLength(1);
+      expect(Number.isSafeInteger(nextAnnotationIdFor(unsafe) + 1)).toBe(true);
+    },
+  );
 
   it("drops a seam that exceeds the vertex budget and still restores its neighbours", () => {
     const bad = cutSeam({ span: 65_537, period: 1 });
@@ -729,7 +963,8 @@ describe("deserializeAnnotations", () => {
   });
 
   it("keeps a text annotation that was never measured", () => {
-    const { measuredWidth: _measuredWidth, ...unmeasured } = VALID_ANNOTATIONS.text as TextAnnotation;
+    const { measuredWidth: _measuredWidth, ...unmeasured } =
+      VALID_ANNOTATIONS.text as TextAnnotation;
 
     expect(deserializeOne(unmeasured)).toEqual([unmeasured]);
   });
@@ -745,9 +980,15 @@ describe("deserializeAnnotations", () => {
 
   it("restores neighboring annotations when an unknown kind names an Object property", () => {
     const layer = [
-      VALID_ANNOTATIONS.pen, { id: 20, kind: "constructor" }, { id: 21, kind: "__proto__" }, VALID_ANNOTATIONS.text
+      VALID_ANNOTATIONS.pen,
+      { id: 20, kind: "constructor" },
+      { id: 21, kind: "__proto__" },
+      VALID_ANNOTATIONS.text,
     ];
-    expect(deserializeAnnotations(JSON.stringify(layer))).toEqual([VALID_ANNOTATIONS.pen, VALID_ANNOTATIONS.text]);
+    expect(deserializeAnnotations(JSON.stringify(layer))).toEqual([
+      VALID_ANNOTATIONS.pen,
+      VALID_ANNOTATIONS.text,
+    ]);
   });
 
   // The reported case: a known kind and a numeric id were the whole check, so
@@ -768,13 +1009,13 @@ describe("deserializeAnnotations", () => {
     // `ctx.ellipse` throws on a negative radius, failing every export.
     [
       "shape with a negative width",
-      { ...VALID_ANNOTATIONS.shape, rect: { x: 0, y: 0, width: -10, height: 10 } }
+      { ...VALID_ANNOTATIONS.shape, rect: { x: 0, y: 0, width: -10, height: 10 } },
     ],
     [
       "shape with a negative height",
-      { ...VALID_ANNOTATIONS.shape, rect: { x: 0, y: 0, width: 10, height: -10 } }
+      { ...VALID_ANNOTATIONS.shape, rect: { x: 0, y: 0, width: 10, height: -10 } },
     ],
-    ["pen with a half point",{ ...VALID_ANNOTATIONS.pen, points: [{ x: 1 }] }],
+    ["pen with a half point", { ...VALID_ANNOTATIONS.pen, points: [{ x: 1 }] }],
     ["pen with a null coordinate", { ...VALID_ANNOTATIONS.pen, points: [{ x: 1, y: null }] }],
     ["pen with a string width", { ...VALID_ANNOTATIONS.pen, width: "3" }],
     ["erase with points as an object", { ...VALID_ANNOTATIONS.erase, points: { x: 1, y: 2 } }],
@@ -785,7 +1026,7 @@ describe("deserializeAnnotations", () => {
     ["shape with an unknown shape", { ...VALID_ANNOTATIONS.shape, shape: "hexagon" }],
     [
       "shape with a rect missing height",
-      { ...VALID_ANNOTATIONS.shape, rect: { x: 0, y: 0, width: 10 } }
+      { ...VALID_ANNOTATIONS.shape, rect: { x: 0, y: 0, width: 10 } },
     ],
     ["shape with a string fill flag", { ...VALID_ANNOTATIONS.shape, fill: "true" }],
     ["text with a numeric body", { ...VALID_ANNOTATIONS.text, text: 42 }],
@@ -798,7 +1039,7 @@ describe("deserializeAnnotations", () => {
     // A zero period would make cutSeamPoints derive an infinite tooth count and
     // hang the render rather than merely draw the seam wrong.
     ["cut with a zero period", { ...cutSeam({ id: 8 }), period: 0 }],
-    ["cut with a null span", { ...cutSeam({ id: 8 }), span: null }]
+    ["cut with a null span", { ...cutSeam({ id: 8 }), span: null }],
   ])("drops %s", (_label, entry) => {
     expect(deserializeOne(entry)).toEqual([]);
   });
@@ -807,7 +1048,9 @@ describe("deserializeAnnotations", () => {
   // 1e999 parses to Infinity, which then poisons every bound derived from it.
   it("drops entries whose numbers overflow to infinity", () => {
     expect(
-      deserializeAnnotations('[{"kind":"blur","id":1,"rect":{"x":0,"y":0,"width":1e999,"height":10},"radius":4}]')
+      deserializeAnnotations(
+        '[{"kind":"blur","id":1,"rect":{"x":0,"y":0,"width":1e999,"height":10},"radius":4}]',
+      ),
     ).toEqual([]);
     // Two points, so the stroke is valid in everything but its id and the id
     // check is what drops it. The same stroke with a finite id is the control.
@@ -825,7 +1068,7 @@ describe("deserializeAnnotations", () => {
       { kind: "shape", id: 91, shape: "rectangle", rect: { x: 0, y: 0, width: 5 } },
       valid[1],
       null,
-      valid[2]
+      valid[2],
     ];
 
     expect(deserializeAnnotations(JSON.stringify(mixed))).toEqual(valid);
@@ -846,7 +1089,7 @@ describe("annotation layer base stamp", () => {
 
     expect(deserializeAnnotationLayer(json)).toEqual({
       annotations: layer,
-      baseFile: "base-1700000000000-4.png"
+      baseFile: "base-1700000000000-4.png",
     });
   });
 
@@ -866,7 +1109,7 @@ describe("annotation layer base stamp", () => {
     expect(stored.baseFile).toBeNull();
     expect(annotationLayerForBase(stored, "base-99-1.png")).toEqual({
       annotations: layer,
-      droppedFrom: null
+      droppedFrom: null,
     });
   });
 
@@ -875,7 +1118,7 @@ describe("annotation layer base stamp", () => {
 
     expect(annotationLayerForBase(stored, "base-99-1.png")).toEqual({
       annotations: layer,
-      droppedFrom: null
+      droppedFrom: null,
     });
   });
 
@@ -884,7 +1127,7 @@ describe("annotation layer base stamp", () => {
 
     expect(annotationLayerForBase(stored, "base-99-1.png")).toEqual({
       annotations: [],
-      droppedFrom: "base.png"
+      droppedFrom: "base.png",
     });
   });
 
@@ -894,12 +1137,12 @@ describe("annotation layer base stamp", () => {
   it("validates the entries inside a stamped envelope", () => {
     const json = JSON.stringify({
       baseFile: "base.png",
-      annotations: [VALID_ANNOTATIONS.pen, { kind: "pen", id: 90 }, null]
+      annotations: [VALID_ANNOTATIONS.pen, { kind: "pen", id: 90 }, null],
     });
 
     expect(deserializeAnnotationLayer(json)).toEqual({
       annotations: [VALID_ANNOTATIONS.pen],
-      baseFile: "base.png"
+      baseFile: "base.png",
     });
   });
 
@@ -912,7 +1155,7 @@ describe("annotation layer base stamp", () => {
   it("yields an empty layer for an object that is not an envelope at all", () => {
     expect(deserializeAnnotationLayer('{"baseFile":"base.png"}')).toEqual({
       annotations: [],
-      baseFile: null
+      baseFile: null,
     });
     expect(deserializeAnnotationLayer("not json")).toEqual({ annotations: [], baseFile: null });
   });
@@ -925,7 +1168,7 @@ describe("bent arrow", () => {
     start: { x: 0, y: 0 },
     end: { x: 100, y: 0 },
     color: "#000000",
-    width: 4
+    width: 4,
   };
   const bent: ArrowAnnotation = { ...straight, id: 2, bend: { x: 50, y: 30 } };
 
@@ -958,13 +1201,16 @@ describe("bent arrow", () => {
     expect(translateAnnotation(bent, 5, -5)).toMatchObject({
       start: { x: 5, y: -5 },
       end: { x: 105, y: -5 },
-      bend: { x: 55, y: 25 }
+      bend: { x: 55, y: 25 },
     });
     expect(translateAnnotation(straight, 5, -5)).not.toHaveProperty("bend");
   });
 
   it("is read back from a saved layer", () => {
-    expect(deserializeAnnotations(serializeAnnotations([bent, straight]))).toEqual([bent, straight]);
+    expect(deserializeAnnotations(serializeAnnotations([bent, straight]))).toEqual([
+      bent,
+      straight,
+    ]);
   });
 });
 
@@ -973,12 +1219,30 @@ describe("snapToAngleStep", () => {
   const start = { x: 100, y: 100 };
 
   it.each([
-    [{ x: 160, y: 108 }, { x: 160, y: 100 }],
-    [{ x: 93, y: 40 }, { x: 100, y: 40 }],
-    [{ x: 40, y: 104 }, { x: 40, y: 100 }],
-    [{ x: 150, y: 140 }, { x: 145, y: 145 }],
-    [{ x: 60, y: 135 }, { x: 62, y: 138 }],
-    [{ x: 52, y: 60 }, { x: 56, y: 56 }]
+    [
+      { x: 160, y: 108 },
+      { x: 160, y: 100 },
+    ],
+    [
+      { x: 93, y: 40 },
+      { x: 100, y: 40 },
+    ],
+    [
+      { x: 40, y: 104 },
+      { x: 40, y: 100 },
+    ],
+    [
+      { x: 150, y: 140 },
+      { x: 145, y: 145 },
+    ],
+    [
+      { x: 60, y: 135 },
+      { x: 62, y: 138 },
+    ],
+    [
+      { x: 52, y: 60 },
+      { x: 56, y: 56 },
+    ],
   ])("locks %o to the nearest 45-degree step", (end, expected) => {
     expect(snapToAngleStep(start, end, size)).toEqual(expected);
   });
@@ -990,7 +1254,10 @@ describe("snapToAngleStep", () => {
 
   it("shortens along the locked direction instead of leaving the image", () => {
     expect(snapToAngleStep({ x: 180, y: 20 }, { x: 200, y: 0 }, size)).toEqual({ x: 200, y: 0 });
-    expect(snapToAngleStep({ x: 190, y: 100 }, { x: 200, y: 115 }, size)).toEqual({ x: 200, y: 110 });
+    expect(snapToAngleStep({ x: 190, y: 100 }, { x: 200, y: 115 }, size)).toEqual({
+      x: 200,
+      y: 110,
+    });
   });
 
   it("returns the start for a zero-length drag", () => {
@@ -1002,12 +1269,32 @@ describe("squareFromPoints", () => {
   const size = { width: 200, height: 200 };
 
   it("uses the longer drag distance for both sides, in every direction", () => {
-    expect(squareFromPoints({ x: 50, y: 50 }, { x: 90, y: 60 }, size)).toEqual({ x: 50, y: 50, width: 40, height: 40 });
-    expect(squareFromPoints({ x: 50, y: 50 }, { x: 40, y: 20 }, size)).toEqual({ x: 20, y: 20, width: 30, height: 30 });
-    expect(squareFromPoints({ x: 50, y: 50 }, { x: 30, y: 60 }, size)).toEqual({ x: 30, y: 50, width: 20, height: 20 });
+    expect(squareFromPoints({ x: 50, y: 50 }, { x: 90, y: 60 }, size)).toEqual({
+      x: 50,
+      y: 50,
+      width: 40,
+      height: 40,
+    });
+    expect(squareFromPoints({ x: 50, y: 50 }, { x: 40, y: 20 }, size)).toEqual({
+      x: 20,
+      y: 20,
+      width: 30,
+      height: 30,
+    });
+    expect(squareFromPoints({ x: 50, y: 50 }, { x: 30, y: 60 }, size)).toEqual({
+      x: 30,
+      y: 50,
+      width: 20,
+      height: 20,
+    });
   });
 
   it("shrinks the square to fit the image", () => {
-    expect(squareFromPoints({ x: 180, y: 50 }, { x: 200, y: 150 }, size)).toEqual({ x: 180, y: 50, width: 20, height: 20 });
+    expect(squareFromPoints({ x: 180, y: 50 }, { x: 200, y: 150 }, size)).toEqual({
+      x: 180,
+      y: 50,
+      width: 20,
+      height: 20,
+    });
   });
 });

@@ -30,7 +30,7 @@
   function pointFromEvent(event: PointerEvent): Point {
     return {
       x: event.clientX,
-      y: event.clientY
+      y: event.clientY,
     };
   }
 
@@ -82,7 +82,7 @@
     try {
       const result = await commands.finishRegionSelection({
         ...selection,
-        scaleFactor: window.devicePixelRatio
+        scaleFactor: window.devicePixelRatio,
       });
       if (result.status === "error") selectionPending = false;
     } catch {
@@ -130,7 +130,11 @@
       class="selection"
       style={`left: ${selection.x}px; top: ${selection.y}px; width: ${selection.width}px; height: ${selection.height}px;`}
     >
-      <span>{Math.round(selection.width * window.devicePixelRatio)} × {Math.round(selection.height * window.devicePixelRatio)}</span>
+      <span>
+        {Math.round(selection.width * window.devicePixelRatio)} × {Math.round(
+          selection.height * window.devicePixelRatio,
+        )}
+      </span>
     </div>
   {/if}
 </main>
@@ -179,6 +183,8 @@
     color: #ffffff;
     background: #1c7c6d;
     border-radius: 6px;
-    font: 12px/1.2 system-ui, sans-serif;
+    font:
+      12px/1.2 system-ui,
+      sans-serif;
   }
 </style>

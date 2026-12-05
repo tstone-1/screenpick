@@ -6,7 +6,7 @@ import {
   acceleratorMatches,
   clearsShortcutRow,
   codeFromKeyToken,
-  keyTokenFromCode
+  keyTokenFromCode,
 } from "./shortcutRecording";
 
 type KeyEventLike = Pick<KeyboardEvent, "code" | "ctrlKey" | "metaKey" | "altKey" | "shiftKey">;
@@ -50,8 +50,8 @@ describe("acceleratorMatches", () => {
       acceleratorMatches(
         ev("KeyW", { ctrlKey: true, shiftKey: true }),
         "CommandOrControl+Shift+W",
-        false
-      )
+        false,
+      ),
     ).toBe(true);
   });
 
@@ -60,8 +60,8 @@ describe("acceleratorMatches", () => {
       acceleratorMatches(
         ev("KeyW", { ctrlKey: true, metaKey: true, shiftKey: true }),
         "CommandOrControl+Shift+W",
-        false
-      )
+        false,
+      ),
     ).toBe(false);
   });
 });
@@ -76,7 +76,7 @@ describe("acceleratorMatches, one modifier at a time", () => {
     { flag: "shiftKey", withIt: "Control+Super+Alt+Shift+W", withoutIt: "Control+Super+Alt+W" },
     { flag: "altKey", withIt: "Control+Super+Alt+Shift+W", withoutIt: "Control+Super+Shift+W" },
     { flag: "ctrlKey", withIt: "Control+Super+Alt+Shift+W", withoutIt: "Super+Alt+Shift+W" },
-    { flag: "metaKey", withIt: "Control+Super+Alt+Shift+W", withoutIt: "Control+Alt+Shift+W" }
+    { flag: "metaKey", withIt: "Control+Super+Alt+Shift+W", withoutIt: "Control+Alt+Shift+W" },
   ] as const;
 
   it.each(rows)("$flag pressed but not in the accelerator does not match", ({ withoutIt }) => {
@@ -98,28 +98,31 @@ describe("acceleratorMatches, one modifier at a time", () => {
 describe("acceleratorFromKeyboardEvent", () => {
   it("emits the spelled-out default style on Windows/Linux", () => {
     expect(acceleratorFromKeyboardEvent(ev("KeyW", { ctrlKey: true, shiftKey: true }), false)).toBe(
-      "CommandOrControl+Shift+W"
+      "CommandOrControl+Shift+W",
     );
-    expect(acceleratorFromKeyboardEvent(ev("Digit4", { ctrlKey: true, shiftKey: true }), false)).toBe(
-      "CommandOrControl+Shift+4"
-    );
+    expect(
+      acceleratorFromKeyboardEvent(ev("Digit4", { ctrlKey: true, shiftKey: true }), false),
+    ).toBe("CommandOrControl+Shift+4");
   });
 
   it("orders modifiers primary, Alt, Shift", () => {
     expect(
-      acceleratorFromKeyboardEvent(ev("KeyW", { ctrlKey: true, altKey: true, shiftKey: true }), false)
+      acceleratorFromKeyboardEvent(
+        ev("KeyW", { ctrlKey: true, altKey: true, shiftKey: true }),
+        false,
+      ),
     ).toBe("CommandOrControl+Alt+Shift+W");
   });
 
   it("supports Alt+PrintScreen", () => {
     expect(acceleratorFromKeyboardEvent(ev("PrintScreen", { altKey: true }), false)).toBe(
-      "Alt+PrintScreen"
+      "Alt+PrintScreen",
     );
   });
 
   it("maps Cmd to CommandOrControl and Ctrl to Control on macOS", () => {
     expect(acceleratorFromKeyboardEvent(ev("KeyS", { metaKey: true, shiftKey: true }), true)).toBe(
-      "CommandOrControl+Shift+S"
+      "CommandOrControl+Shift+S",
     );
     expect(acceleratorFromKeyboardEvent(ev("KeyS", { ctrlKey: true }), true)).toBe("Control+S");
   });
@@ -146,13 +149,32 @@ describe("acceleratorFromKeyboardEvent", () => {
   });
 
   it.each([
-    "Comma", "Period", "Slash", "Minus", "Equal", "Semicolon", "Quote", "Backquote",
-    "Backslash", "BracketLeft", "BracketRight", "ArrowUp", "ArrowDown", "ArrowLeft",
-    "ArrowRight", "Home", "End", "PageUp", "PageDown", "Insert", "Delete", "Tab"
+    "Comma",
+    "Period",
+    "Slash",
+    "Minus",
+    "Equal",
+    "Semicolon",
+    "Quote",
+    "Backquote",
+    "Backslash",
+    "BracketLeft",
+    "BracketRight",
+    "ArrowUp",
+    "ArrowDown",
+    "ArrowLeft",
+    "ArrowRight",
+    "Home",
+    "End",
+    "PageUp",
+    "PageDown",
+    "Insert",
+    "Delete",
+    "Tab",
   ])("rejects a bare %s but accepts it with a modifier", (code) => {
     expect(acceleratorFromKeyboardEvent(ev(code), false)).toBeNull();
     expect(acceleratorFromKeyboardEvent(ev(code, { ctrlKey: true }), false)).toBe(
-      `CommandOrControl+${code}`
+      `CommandOrControl+${code}`,
     );
   });
 
@@ -178,13 +200,13 @@ describe("clearsShortcutRow", () => {
     (flag) => {
       expect(clearsShortcutRow(keyEv("Delete", { [flag]: true }))).toBe(false);
       expect(clearsShortcutRow(keyEv("Backspace", { [flag]: true }))).toBe(false);
-    }
+    },
   );
 
   it("records Ctrl+Delete as a chord", () => {
     expect(clearsShortcutRow(keyEv("Delete", { ctrlKey: true }))).toBe(false);
     expect(acceleratorFromKeyboardEvent(ev("Delete", { ctrlKey: true }), false)).toBe(
-      "CommandOrControl+Delete"
+      "CommandOrControl+Delete",
     );
   });
 
@@ -197,13 +219,13 @@ describe("clearsShortcutRow", () => {
 describe("acceleratorKey", () => {
   it("collapses modifier order so the same chord compares equal", () => {
     expect(acceleratorKey("CommandOrControl+Alt+Shift+4", true)).toBe(
-      acceleratorKey("CommandOrControl+Shift+Alt+4", true)
+      acceleratorKey("CommandOrControl+Shift+Alt+4", true),
     );
   });
 
   it("collapses modifier aliases and key case", () => {
     expect(acceleratorKey("CmdOrCtrl+Option+w", true)).toBe(
-      acceleratorKey("CommandOrControl+Alt+W", true)
+      acceleratorKey("CommandOrControl+Alt+W", true),
     );
   });
 
@@ -211,23 +233,23 @@ describe("acceleratorKey", () => {
     // On macOS the primary modifier IS Command, so the two spellings are one
     // chord; on Windows CommandOrControl is Control, and they are two.
     expect(acceleratorKey("CommandOrControl+Shift+W", true)).toBe(
-      acceleratorKey("Command+Shift+W", true)
+      acceleratorKey("Command+Shift+W", true),
     );
     expect(acceleratorKey("CommandOrControl+Shift+W", false)).not.toBe(
-      acceleratorKey("Command+Shift+W", false)
+      acceleratorKey("Command+Shift+W", false),
     );
   });
 
   it("keeps genuinely different chords apart", () => {
     // Both directions: a missing modifier and an extra one.
     expect(acceleratorKey("CommandOrControl+Shift+W", true)).not.toBe(
-      acceleratorKey("CommandOrControl+W", true)
+      acceleratorKey("CommandOrControl+W", true),
     );
     expect(acceleratorKey("CommandOrControl+Shift+4", true)).not.toBe(
-      acceleratorKey("CommandOrControl+Shift+Alt+4", true)
+      acceleratorKey("CommandOrControl+Shift+Alt+4", true),
     );
     expect(acceleratorKey("CommandOrControl+Shift+W", true)).not.toBe(
-      acceleratorKey("CommandOrControl+Shift+S", true)
+      acceleratorKey("CommandOrControl+Shift+S", true),
     );
   });
 

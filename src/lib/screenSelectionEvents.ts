@@ -18,7 +18,7 @@ export function emitScreenTargetChanged(payload: ScreenTargetChanged): Promise<v
 
 // Resolves to the unlisten function.
 export function listenForScreenTargetChanged(
-  handler: (payload: ScreenTargetChanged) => void
+  handler: (payload: ScreenTargetChanged) => void,
 ): Promise<() => void> {
   return listen<ScreenTargetChanged>(screenTargetChangedEvent, (event) => handler(event.payload));
 }

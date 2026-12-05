@@ -21,7 +21,7 @@ import {
   storedAnnotationEntryCount,
   serializeAnnotations,
   type Annotation,
-  type CropRect
+  type CropRect,
 } from "./annotations";
 
 // N9: cropCapture/cutoutCapture/copyImageToClipboard/revealInDir are pure
@@ -31,7 +31,7 @@ const {
   createDocument: createDocumentIpc,
   deleteDocument: deleteDocumentIpc,
   listDocuments: listDocumentsIpc,
-  replaceDocumentBase: replaceDocumentBaseIpc
+  replaceDocumentBase: replaceDocumentBaseIpc,
 } = commands;
 
 export type { CaptureResult };
@@ -122,7 +122,7 @@ export function rebasedCapture(previous: RecentCapture, next: CaptureResult): Re
     documentId: previous.documentId,
     currentPath: previous.currentPath,
     dirty: previous.dirty,
-    thumbnailRevision: previous.thumbnailRevision
+    thumbnailRevision: previous.thumbnailRevision,
   };
 }
 
@@ -137,10 +137,7 @@ export function rebasedCapture(previous: RecentCapture, next: CaptureResult): Re
 // `max(updatedAt, previous + 1)` keeps the timestamp's meaning on the normal
 // path while guaranteeing the value STRICTLY increases on every save, so the
 // URL provably changes whenever the bytes do.
-function nextThumbnailRevision(
-  previous: number | undefined,
-  record: DocumentRecord
-): number {
+function nextThumbnailRevision(previous: number | undefined, record: DocumentRecord): number {
   const floor = (previous ?? 0) + 1;
   const stamp = record.updatedAt ?? 0;
   return stamp > floor ? stamp : floor;
@@ -180,7 +177,7 @@ export function recentThumbnailUrl(capture: RecentCapture): string {
 // EditorState's #persistCurrentDocument wrapper (patches its own `document`/
 // `currentCapture` fields with the same rule).
 export function recentCapturePatchForRecord(
-  record: DocumentRecord
+  record: DocumentRecord,
 ): (capture: RecentCapture) => RecentCapture {
   return (capture) =>
     capture.documentId === record.id
@@ -191,7 +188,7 @@ export function recentCapturePatchForRecord(
           // The save just rewrote current.png in place; bump the thumbnail's
           // cache key so the strip repaints from the new bytes rather than the
           // webview's copy of the previous render (see nextThumbnailRevision).
-          thumbnailRevision: nextThumbnailRevision(capture.thumbnailRevision, record)
+          thumbnailRevision: nextThumbnailRevision(capture.thumbnailRevision, record),
         }
       : capture;
 }
@@ -217,7 +214,7 @@ export function restoredAnnotationLayer(record: DocumentRecord): {
 } {
   return annotationLayerForBase(
     deserializeAnnotationLayer(record.annotations),
-    baseFileNameOf(record.basePath)
+    baseFileNameOf(record.basePath),
   );
 }
 
@@ -323,7 +320,7 @@ export class DocumentStore {
   annotationsForCapture(
     capture: RecentCapture,
     openDocument: EditorView | null,
-    openAnnotations: Annotation[]
+    openAnnotations: Annotation[],
   ): Annotation[] {
     if (openDocument && workspaceKeyFor(openDocument.capture) === workspaceKeyFor(capture)) {
       return openAnnotations;
@@ -344,7 +341,7 @@ export class DocumentStore {
   isDocumentDirty(
     capture: RecentCapture,
     openWorkspaceKey: string | undefined,
-    openAnnotationsLength: number
+    openAnnotationsLength: number,
   ): boolean {
     if (capture.dirty || this.hasIncompleteRestore(capture)) return true;
     if (workspaceKeyFor(capture) === openWorkspaceKey) {
@@ -371,7 +368,7 @@ export class DocumentStore {
   pushRecent(
     capture: RecentCapture,
     openCapture: RecentCapture | null,
-    currentCapture: RecentCapture | null
+    currentCapture: RecentCapture | null,
   ): void {
     const rest = capture.documentId
       ? this.recentCaptures.filter((entry) => entry.documentId !== capture.documentId)
@@ -394,15 +391,15 @@ export class DocumentStore {
             ...capture,
             currentPath: entry.currentPath,
             dirty: entry.dirty,
-            thumbnailRevision: entry.thumbnailRevision
+            thumbnailRevision: entry.thumbnailRevision,
           }
-        : entry
+        : entry,
     );
   }
 
   removeFromRecents(capture: RecentCapture): void {
     this.recentCaptures = this.recentCaptures.filter(
-      (entry) => workspaceKeyFor(entry) !== workspaceKeyFor(capture)
+      (entry) => workspaceKeyFor(entry) !== workspaceKeyFor(capture),
     );
   }
 
@@ -472,9 +469,11 @@ export class DocumentStore {
   // upgrade its own `document`/`currentCapture` fields with the same closures.
   upgradeRecentCapture(
     matches: (capture: RecentCapture) => boolean,
-    upgrade: (capture: RecentCapture) => RecentCapture
+    upgrade: (capture: RecentCapture) => RecentCapture,
   ): void {
-    this.recentCaptures = this.recentCaptures.map((capture) => (matches(capture) ? upgrade(capture) : capture));
+    this.recentCaptures = this.recentCaptures.map((capture) =>
+      matches(capture) ? upgrade(capture) : capture,
+    );
   }
 
   applyRecordToRecent(record: DocumentRecord): void {
@@ -513,7 +512,7 @@ export class DocumentStore {
       // Seed the thumbnail cache key from the record's own write timestamp, so
       // a document restored at launch is keyed to the bytes actually on disk
       // (a stale cache entry from a previous run is keyed to an older save).
-      thumbnailRevision: nextThumbnailRevision(undefined, record)
+      thumbnailRevision: nextThumbnailRevision(undefined, record),
     };
   }
 
@@ -531,7 +530,7 @@ export class DocumentStore {
         capture.mode,
         capture.title,
         capture.width,
-        capture.height
+        capture.height,
       );
       if (result.status !== "ok") {
         // Without an identity the capture can never be saved — no annotation
@@ -555,7 +554,7 @@ export class DocumentStore {
   // layers are seeded here, applied on first open).
   async loadPersistedDocuments(
     openCapture: RecentCapture | null,
-    currentCapture: RecentCapture | null
+    currentCapture: RecentCapture | null,
   ): Promise<void> {
     try {
       const result = await listDocumentsIpc();
@@ -575,14 +574,18 @@ export class DocumentStore {
         const stored = storedAnnotationEntryCount(record.annotations);
         // A missing or quarantined sidecar can also arrive from Rust as []
         // while the manifest still records that this document was annotated.
-        if (droppedFrom !== null || stored !== annotations.length || (record.dirty && stored === 0)) {
+        if (
+          droppedFrom !== null ||
+          stored !== annotations.length ||
+          (record.dirty && stored === 0)
+        ) {
           this.#incompleteRestores.add(record.id);
         }
         if (droppedFrom !== null) {
           logError(
             `Discarded the annotation layer of document ${record.id}: it was saved against base raster ` +
               `${droppedFrom}, but the document now holds ${baseFileNameOf(record.basePath)}. ` +
-              "The screenshot itself is intact; its annotations could not be placed and were dropped."
+              "The screenshot itself is intact; its annotations could not be placed and were dropped.",
           );
         } else {
           // A layer that cannot be read, or entries that fail validation,
@@ -591,12 +594,12 @@ export class DocumentStore {
           if (stored === null) {
             logError(
               `The annotation layer of document ${record.id} could not be read ` +
-                `(${record.annotations.length} characters); it was restored without annotations.`
+                `(${record.annotations.length} characters); it was restored without annotations.`,
             );
           } else if (stored > annotations.length) {
             logError(
               `Document ${record.id}: ${stored - annotations.length} of ${stored} stored annotations ` +
-                "were invalid and were not restored."
+                "were invalid and were not restored.",
             );
           }
         }
@@ -615,7 +618,7 @@ export class DocumentStore {
       // since nothing on disk is newer than a capture still being ingested.
       const recordKeys = new Set(records.map((record) => record.id));
       const inMemoryOnly = this.recentCaptures.filter(
-        (entry) => !entry.documentId || !recordKeys.has(entry.documentId)
+        (entry) => !entry.documentId || !recordKeys.has(entry.documentId),
       );
       this.recentCaptures = [...inMemoryOnly, ...recordDerived];
       // Apply the clean-document retention policy to the restored strip (the
@@ -654,12 +657,12 @@ export class DocumentStore {
   async persistDocument(
     capture: RecentCapture,
     annotations: Annotation[],
-    options: { replaceBase?: boolean; reuseRender?: boolean } = {}
+    options: { replaceBase?: boolean; reuseRender?: boolean } = {},
   ): Promise<DocumentRecord | null> {
     const id = capture.documentId;
     if (!id) return null;
     return this.#enqueuePersist(id, () =>
-      this.#persistDocumentNow(id, capture, annotations, options)
+      this.#persistDocumentNow(id, capture, annotations, options),
     );
   }
 
@@ -682,13 +685,13 @@ export class DocumentStore {
   // instead: the newest call runs last, so disk ends on the newest state.
   #enqueuePersist(
     id: string,
-    task: () => Promise<DocumentRecord | null>
+    task: () => Promise<DocumentRecord | null>,
   ): Promise<DocumentRecord | null> {
     const previous = this.#persistQueues.get(id) ?? Promise.resolve();
     const run = previous.then(task, task);
     const tail = run.then(
       () => undefined,
-      () => undefined
+      () => undefined,
     );
     this.#persistQueues.set(id, tail);
     void tail.then(() => {
@@ -719,7 +722,7 @@ export class DocumentStore {
     id: string,
     capture: RecentCapture,
     annotations: Annotation[],
-    options: { replaceBase?: boolean; reuseRender?: boolean }
+    options: { replaceBase?: boolean; reuseRender?: boolean },
   ): Promise<DocumentRecord | null> {
     const dirty = annotations.length > 0;
     const needsRebase = options.replaceBase || this.#lastPersistedBasePath.get(id) !== capture.path;
@@ -731,8 +734,12 @@ export class DocumentStore {
     let baseFile = this.#documentBaseFile.get(id) ?? null;
     try {
       const previous = this.#savedRenders.get(id);
-      if (options.reuseRender && !needsRebase && previous &&
-          previous.annotations === serializeAnnotations(annotations, baseFile)) {
+      if (
+        options.reuseRender &&
+        !needsRebase &&
+        previous &&
+        previous.annotations === serializeAnnotations(annotations, baseFile)
+      ) {
         return previous;
       }
       // Either file can have changed even if a later part of the save fails.
@@ -743,17 +750,14 @@ export class DocumentStore {
           capture.path,
           capture.title,
           capture.width,
-          capture.height
+          capture.height,
         );
         if (based.status !== "ok") {
           // Logged, not just shown: this failure aborts the save before
           // save_document is ever reached, and it repeats on every subsequent
           // save because #lastPersistedBasePath is left untouched — so the
           // document silently stops persisting for the rest of the session.
-          logError(
-            `replace_document_base failed (id=${id}, path=${capture.path}):`,
-            based.error
-          );
+          logError(`replace_document_base failed (id=${id}, path=${capture.path}):`, based.error);
           this.persistError = based.error || "Could not save this screenshot's changes.";
           return null;
         }
@@ -765,7 +769,7 @@ export class DocumentStore {
         id,
         serializeAnnotations(annotations, baseFile),
         bytes,
-        dirty
+        dirty,
       );
       if (saved.status !== "ok") {
         logError(`save_document failed (id=${id}):`, saved.error);

@@ -7,7 +7,7 @@ import {
   smoothedStrokePoints,
   strokePath,
   textStyle,
-  type ArrowGeometry
+  type ArrowGeometry,
 } from "./annotationRendering";
 import type {
   ArrowAnnotation,
@@ -16,7 +16,7 @@ import type {
   HighlightAnnotation,
   PenStroke,
   ShapeAnnotation,
-  TextAnnotation
+  TextAnnotation,
 } from "./annotations";
 
 // Minimal canvas 2D context double that records which drawing primitives were
@@ -52,7 +52,7 @@ function recordingContext() {
     measureText: (text: string) => {
       calls.push("measureText");
       return { width: text.length * 10 } as TextMetrics;
-    }
+    },
   };
   return ctx;
 }
@@ -75,10 +75,10 @@ describe("strokePath", () => {
       points: [
         { x: 1, y: 2 },
         { x: 3, y: 4 },
-        { x: 5, y: 6 }
+        { x: 5, y: 6 },
       ],
       color: "#000000",
-      width: 4
+      width: 4,
     };
 
     // Points on one line stay where they are; the middle one becomes the
@@ -92,10 +92,10 @@ describe("strokePath", () => {
       id: 1,
       points: [
         { x: 1, y: 2 },
-        { x: 3, y: 4 }
+        { x: 3, y: 4 },
       ],
       color: "#000000",
-      width: 4
+      width: 4,
     };
 
     expect(strokePath(stroke)).toBe("M 1 2 L 3 4");
@@ -127,7 +127,7 @@ describe("smoothedStrokePoints", () => {
       { x: 0, y: 0 },
       { x: 60, y: 0 },
       { x: 60, y: 60 },
-      { x: 0, y: 60 }
+      { x: 0, y: 60 },
     ];
 
     expect(smoothedStrokePoints(fast)).toEqual(fast);
@@ -138,7 +138,7 @@ describe("smoothedStrokePoints", () => {
   it("changes a dense stroke only near the place that is not smooth", () => {
     const corner = [
       ...Array.from({ length: 41 }, (_, i) => ({ x: i, y: 0 })),
-      ...Array.from({ length: 40 }, (_, i) => ({ x: 40, y: i + 1 }))
+      ...Array.from({ length: 40 }, (_, i) => ({ x: 40, y: i + 1 })),
     ];
     const smoothed = smoothedStrokePoints(corner);
 
@@ -165,7 +165,7 @@ describe("smoothedStrokePoints", () => {
       moveTo: (x: number, y: number) => drawn.push(`M ${x} ${y}`),
       lineTo: (x: number, y: number) => drawn.push(`L ${x} ${y}`),
       quadraticCurveTo: (cx: number, cy: number, x: number, y: number) =>
-        drawn.push(`Q ${cx} ${cy} ${x} ${y}`)
+        drawn.push(`Q ${cx} ${cy} ${x} ${y}`),
     };
 
     drawAnnotation(ctx as unknown as CanvasRenderingContext2D, stroke);
@@ -182,7 +182,7 @@ describe("arrowGeometry", () => {
     start: { x: 0, y: 0 },
     end: { x: endX, y: 0 },
     color: "#000000",
-    width
+    width,
   });
 
   it("omits line and head for a zero-length arrow", () => {
@@ -192,7 +192,7 @@ describe("arrowGeometry", () => {
       shaft: "",
       head: "",
       headPoints: null,
-      hasLine: false
+      hasLine: false,
     });
   });
 
@@ -257,7 +257,7 @@ describe("arrowGeometry", () => {
       expect(geometry.hasLine).toBe(true);
       expect(geometry.control).not.toBeNull();
       expect(geometry.shaft).toBe(
-        `M 0 0 Q ${geometry.control?.x} ${geometry.control?.y} ${geometry.base.x} ${geometry.base.y}`
+        `M 0 0 Q ${geometry.control?.x} ${geometry.control?.y} ${geometry.base.x} ${geometry.base.y}`,
       );
     });
 
@@ -297,18 +297,18 @@ describe("textStyle", () => {
     color: "#112233",
     fontSize: 24,
     background,
-    backgroundOpacity: 0.5
+    backgroundOpacity: 0.5,
   });
 
   it("scales position and font size by zoom", () => {
     expect(textStyle(text(false), 2)).toBe(
-      "left: 20px; top: 40px; font-size: 48px; color: #112233;"
+      "left: 20px; top: 40px; font-size: 48px; color: #112233;",
     );
   });
 
   it("adds scaled background box styling", () => {
     expect(textStyle(text(true), 2)).toBe(
-      "left: 20px; top: 40px; font-size: 48px; color: #112233; padding: 4px 12px; border-radius: 8px; background-color: rgba(255, 255, 255, 0.5);"
+      "left: 20px; top: 40px; font-size: 48px; color: #112233; padding: 4px 12px; border-radius: 8px; background-color: rgba(255, 255, 255, 0.5);",
     );
   });
 });
@@ -321,10 +321,10 @@ describe("drawAnnotation (export dispatch)", () => {
       id: 1,
       points: [
         { x: 0, y: 0 },
-        { x: 5, y: 5 }
+        { x: 5, y: 5 },
       ],
       color: "#000000",
-      width: 4
+      width: 4,
     };
     drawAnnotation(asContext(ctx), pen);
     expect(ctx.calls).toContain("lineTo");
@@ -338,7 +338,7 @@ describe("drawAnnotation (export dispatch)", () => {
       id: 2,
       rect: { x: 0, y: 0, width: 10, height: 10 },
       color: "#ffff00",
-      opacity: 0.35
+      opacity: 0.35,
     };
     drawAnnotation(asContext(ctx), highlight);
     expect(ctx.calls).toContain("fillRect");
@@ -353,7 +353,7 @@ describe("drawAnnotation (export dispatch)", () => {
       color: "#222222",
       width: 2,
       fill: false,
-      fillOpacity: 0.2
+      fillOpacity: 0.2,
     };
     const outline = recordingContext();
     drawAnnotation(asContext(outline), base);
@@ -374,7 +374,7 @@ describe("drawAnnotation (export dispatch)", () => {
       start: { x: 0, y: 0 },
       end: { x: 100, y: 0 },
       color: "#d73535",
-      width: 4
+      width: 4,
     };
     drawAnnotation(asContext(ctx), arrow);
     expect(ctx.calls).toContain("fill");
@@ -389,7 +389,7 @@ describe("drawAnnotation (export dispatch)", () => {
       color: "#000000",
       fontSize: 24,
       background: true,
-      backgroundOpacity: 1
+      backgroundOpacity: 1,
     };
     const painted = recordingContext();
     drawAnnotation(asContext(painted), text);
@@ -407,7 +407,7 @@ describe("drawAnnotation (export dispatch)", () => {
       kind: "blur",
       id: 6,
       rect: { x: 0, y: 0, width: 0, height: 20 },
-      radius: 10
+      radius: 10,
     };
     drawAnnotation(asContext(ctx), blur);
     expect(ctx.calls).toHaveLength(0);
@@ -420,16 +420,16 @@ describe("drawAnnotation (export dispatch)", () => {
       id: 7,
       points: [
         { x: 0, y: 0 },
-        { x: 20, y: 0 }
+        { x: 20, y: 0 },
       ],
       width: 10,
-      color: null
+      color: null,
     };
     drawAnnotation(asContext(ctx), erase);
     expect(ctx.calls).toContain("stroke");
     // restore() is a no-op in the double, so the assigned mode persists.
     expect((ctx as unknown as { globalCompositeOperation?: string }).globalCompositeOperation).toBe(
-      "destination-out"
+      "destination-out",
     );
   });
 
@@ -440,15 +440,15 @@ describe("drawAnnotation (export dispatch)", () => {
       id: 8,
       points: [
         { x: 0, y: 0 },
-        { x: 20, y: 0 }
+        { x: 20, y: 0 },
       ],
       width: 10,
-      color: "#000000"
+      color: "#000000",
     };
     drawAnnotation(asContext(ctx), erase);
     expect(ctx.calls).toContain("stroke");
     expect(
-      (ctx as unknown as { globalCompositeOperation?: string }).globalCompositeOperation
+      (ctx as unknown as { globalCompositeOperation?: string }).globalCompositeOperation,
     ).toBeUndefined();
     expect((ctx as unknown as { strokeStyle?: string }).strokeStyle).toBe("#000000");
   });
@@ -460,7 +460,7 @@ describe("drawAnnotation (export dispatch)", () => {
       id: 9,
       points: [{ x: 5, y: 5 }],
       width: 12,
-      color: null
+      color: null,
     };
     drawAnnotation(asContext(ctx), erase);
     expect(ctx.calls).toContain("arc");

@@ -8,11 +8,11 @@ vi.mock("./bindings", () => ({ commands: {} }));
 vi.mock("./editorCommands", () => ({
   copyPngBytesToClipboard: vi.fn(),
   toAssetUrl: (path: string) => path,
-  loadImage: vi.fn()
+  loadImage: vi.fn(),
 }));
 vi.mock("./annotationRendering", async (original) => ({
   ...(await original<typeof import("./annotationRendering")>()),
-  renderSelectionPng: vi.fn()
+  renderSelectionPng: vi.fn(),
 }));
 const { EditorState } = await import("./editor.svelte");
 const { renderSelectionPng } = await import("./annotationRendering");
@@ -24,7 +24,14 @@ const LARGE = "data:image/png;base64," + "AAAA".repeat(2 * 1024 * 1024);
 
 function setup() {
   const state = new EditorState();
-  state.openCapture({ mode: "region", title: "Synthetic", path: "/synthetic.png", assetUrl: "asset://synthetic.png", width: 200, height: 150 });
+  state.openCapture({
+    mode: "region",
+    title: "Synthetic",
+    path: "/synthetic.png",
+    assetUrl: "asset://synthetic.png",
+    width: 200,
+    height: 150,
+  });
   state.activeTool = "region";
   state.regionRect = { ...rect };
   return state;
@@ -80,7 +87,9 @@ describe("copying a large selection", () => {
     expect(selection.length).toBeLessThan(7 * 1024 * 1024);
     vi.mocked(renderSelectionPng).mockResolvedValue(selection);
     const state = setup();
-    state.annotations = [{ kind: "image", id: 1, rect: { x: 100, y: 100, width: 20, height: 20 }, dataUrl: existing }];
+    state.annotations = [
+      { kind: "image", id: 1, rect: { x: 100, y: 100, width: 20, height: 20 }, dataUrl: existing },
+    ];
 
     expect(await state.copyRegion(true)).toContain("too large to cut");
 
@@ -97,7 +106,7 @@ describe("copying a large selection", () => {
     const sizeWithoutCover = (existing: string) =>
       JSON.stringify([
         { kind: "image", id: 1, rect: existingRect, dataUrl: existing },
-        { kind: "image", id: 2, rect, dataUrl: selection }
+        { kind: "image", id: 2, rect, dataUrl: selection },
       ]).length;
     const existing = "A".repeat(limit - 40 - sizeWithoutCover(""));
     // Control: without the cover, selection and existing image fit together.

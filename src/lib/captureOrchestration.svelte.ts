@@ -7,12 +7,7 @@
 // settingsState.svelte.ts, composed as `settingsStore` below the way
 // `EditorState` composes `DocumentStore` — see that file's seam comment for
 // what divides the two and why the capture side keeps `captureModes`.
-import {
-  commands,
-  events,
-  type CaptureMode,
-  type CaptureResult
-} from "./bindings";
+import { commands, events, type CaptureMode, type CaptureResult } from "./bindings";
 import type { Result } from "./commandResult";
 import { editor } from "./editor.svelte";
 import { playCaptureSound } from "./captureSound";
@@ -71,7 +66,7 @@ const captureDispatch: Record<KnownCaptureModeId, CaptureModeDispatch> = {
   region: {
     activity: () => "Region selection active.",
     start: async () => ({ kind: "pending", result: await commands.startRegionSelection() }),
-    cancel: () => commands.cancelRegionSelection()
+    cancel: () => commands.cancelRegionSelection(),
   },
   window: {
     // From a global shortcut, capture the active (foreground) window directly
@@ -83,7 +78,7 @@ const captureDispatch: Record<KnownCaptureModeId, CaptureModeDispatch> = {
       source === "shortcut"
         ? { kind: "completed", result: await commands.captureActiveWindow() }
         : { kind: "pending", result: await commands.startWindowSelection() },
-    cancel: () => commands.cancelWindowSelection()
+    cancel: () => commands.cancelWindowSelection(),
   },
   screen: {
     // From a global shortcut, capture the display under the cursor directly
@@ -99,16 +94,16 @@ const captureDispatch: Record<KnownCaptureModeId, CaptureModeDispatch> = {
       result:
         source === "shortcut"
           ? await commands.captureScreenUnderCursor()
-          : await commands.startScreenSelection()
+          : await commands.startScreenSelection(),
     }),
-    cancel: () => commands.cancelScreenSelection()
+    cancel: () => commands.cancelScreenSelection(),
   },
   "screen-pick": {
     // Dedicated "choose a display" path (its own hotkey + in-app fallback):
     // always opens the picker overlays.
     activity: () => "Screen selection active.",
     start: async () => ({ kind: "pending", result: await commands.startScreenSelection() }),
-    cancel: () => commands.cancelScreenSelection()
+    cancel: () => commands.cancelScreenSelection(),
   },
   qr: {
     // The region overlay, decoding instead of saving. It ends with
@@ -116,8 +111,8 @@ const captureDispatch: Record<KnownCaptureModeId, CaptureModeDispatch> = {
     // it is cancelled like any region selection.
     activity: () => "Drag around a QR code.",
     start: async () => ({ kind: "pending", result: await commands.startQrScan() }),
-    cancel: () => commands.cancelRegionSelection()
-  }
+    cancel: () => commands.cancelRegionSelection(),
+  },
 };
 
 function isKnownCaptureModeId(modeId: string): modeId is KnownCaptureModeId {
@@ -139,7 +134,7 @@ export class CaptureOrchestration {
   screenRecordingGranted = $state(true);
   screenRecordingNoticeDismissed = $state(false);
   showScreenRecordingNotice = $derived(
-    this.isMac && !this.screenRecordingGranted && !this.screenRecordingNoticeDismissed
+    this.isMac && !this.screenRecordingGranted && !this.screenRecordingNoticeDismissed,
   );
   settingsPanelOpen = $state(false);
 
@@ -153,7 +148,7 @@ export class CaptureOrchestration {
   failedShortcuts = $derived(
     this.dismissedConflicts
       ? []
-      : Object.values(this.settingsStore.shortcutStatusByKey).filter((s) => s.state === "failed")
+      : Object.values(this.settingsStore.shortcutStatusByKey).filter((s) => s.state === "failed"),
   );
 
   // Source of the in-flight capture, so completion handling can tell a hotkey
@@ -224,10 +219,12 @@ export class CaptureOrchestration {
   activeAccelerator(mode: CaptureMode): string | null {
     const registrations = this.settingsStore.registrations;
     const registered = registrations.find(
-      (entry) => entry.mode === mode.id && entry.state === "registered"
+      (entry) => entry.mode === mode.id && entry.state === "registered",
     );
     if (registered) return registered.accelerator;
-    return !this.settingsStore.shortcutStatusesLoaded && registrations.length === 0 ? (mode.accelerators[0] ?? null) : null;
+    return !this.settingsStore.shortcutStatusesLoaded && registrations.length === 0
+      ? (mode.accelerators[0] ?? null)
+      : null;
   }
 
   async quitApp() {
@@ -429,30 +426,40 @@ export class CaptureOrchestration {
       } catch (error) {
         if (!signal.aborted) {
           statusLine.set(
-            error instanceof Error ? error.message : "Could not read login startup state."
+            error instanceof Error ? error.message : "Could not read login startup state.",
           );
         }
       }
 
       // Completion and cancel must already have listeners before a button,
       // fallback, global hotkey or CLI request can start a capture.
-      await attach(events.captureCompleted.listen((event) => {
-        this.#ingestCompletedCapture(event.payload);
-      }));
-      await attach(events.captureCancelled.listen((event) => {
-        statusLine.set(event.payload);
-        this.#setCapturePending(false);
-      }));
-      await attach(events.qrScanCompleted.listen((event) => {
-        this.#setCapturePending(false);
-        qrReader.show(event.payload);
-      }));
-      await attach(events.shortcutRegistration.listen((event) => {
-        this.settingsStore.applyRegistrationEvent(event.payload);
-      }));
-      await attach(events.captureShortcut.listen((event) => {
-        void this.requestCapture(event.payload, "shortcut");
-      }));
+      await attach(
+        events.captureCompleted.listen((event) => {
+          this.#ingestCompletedCapture(event.payload);
+        }),
+      );
+      await attach(
+        events.captureCancelled.listen((event) => {
+          statusLine.set(event.payload);
+          this.#setCapturePending(false);
+        }),
+      );
+      await attach(
+        events.qrScanCompleted.listen((event) => {
+          this.#setCapturePending(false);
+          qrReader.show(event.payload);
+        }),
+      );
+      await attach(
+        events.shortcutRegistration.listen((event) => {
+          this.settingsStore.applyRegistrationEvent(event.payload);
+        }),
+      );
+      await attach(
+        events.captureShortcut.listen((event) => {
+          void this.requestCapture(event.payload, "shortcut");
+        }),
+      );
 
       this.captureModes = modes;
       if (modes[0] && !modes.some((mode) => mode.id === this.activeCapture)) {
@@ -464,9 +471,7 @@ export class CaptureOrchestration {
       detach();
       if (!signal.aborted) {
         this.settingsStore.shortcutStatus = "Shortcut listener failed";
-        statusLine.set(
-          error instanceof Error ? error.message : "Unable to listen for shortcuts."
-        );
+        statusLine.set(error instanceof Error ? error.message : "Unable to listen for shortcuts.");
       }
     }
   }
@@ -498,7 +503,7 @@ export class CaptureOrchestration {
   #isRegisteredAccelerator(accelerator: string, mode: string): boolean {
     return this.settingsStore.registrations.some(
       (entry) =>
-        entry.mode === mode && entry.accelerator === accelerator && entry.state === "registered"
+        entry.mode === mode && entry.accelerator === accelerator && entry.state === "registered",
     );
   }
 

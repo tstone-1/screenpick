@@ -5,7 +5,7 @@
   import {
     finishWindowPointSelection,
     windowRectAtPoint,
-    type StrictWindowBounds
+    type StrictWindowBounds,
   } from "#lib/windowPickerCommands.ts";
 
   // Two flags, as in the other three overlays: a confirm in flight and a

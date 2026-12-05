@@ -29,7 +29,12 @@ function formatDetail(detail: unknown): string {
       return " [unserializable value]";
     }
   }
-  if (typeof detail === "string" || typeof detail === "number" || typeof detail === "boolean" || typeof detail === "bigint") {
+  if (
+    typeof detail === "string" ||
+    typeof detail === "number" ||
+    typeof detail === "boolean" ||
+    typeof detail === "bigint"
+  ) {
     return ` ${String(detail)}`;
   }
   return ` [${typeof detail}]`;

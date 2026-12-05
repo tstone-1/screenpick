@@ -19,7 +19,7 @@ import {
   type HighlightAnnotation,
   type PenStroke,
   type ShapeAnnotation,
-  type TextAnnotation
+  type TextAnnotation,
 } from "./annotations";
 import { loadImage } from "./editorCommands";
 // Type-only: erased at compile time, so this adds no runtime import and cannot
@@ -62,7 +62,9 @@ export function textStyle(text: TextAnnotation, zoom: number): string {
   const radius = TEXT_BACKGROUND_RADIUS * zoom;
   const boxStyle = `padding: ${paddingY}px ${paddingX}px; border-radius: ${radius}px;`;
   const background = colorWithAlpha(TEXT_BACKGROUND_BASE_COLOR, text.backgroundOpacity);
-  return background ? `${base} ${boxStyle} background-color: ${background};` : `${base} ${boxStyle}`;
+  return background
+    ? `${base} ${boxStyle} background-color: ${background};`
+    : `${base} ${boxStyle}`;
 }
 
 export function strokePath(stroke: PenStroke): string {
@@ -78,7 +80,7 @@ export function strokePath(stroke: PenStroke): string {
 
 export async function renderFlattenedPng(
   capture: RecentCapture,
-  annotations: Annotation[]
+  annotations: Annotation[],
 ): Promise<Uint8Array> {
   return canvasToPngBytes(await renderFlattenedCanvas(capture, annotations));
 }
@@ -86,7 +88,7 @@ export async function renderFlattenedPng(
 export async function renderSelectionPng(
   capture: RecentCapture,
   annotations: Annotation[],
-  rect: CropRect
+  rect: CropRect,
 ): Promise<string> {
   const source = await renderFlattenedCanvas(capture, annotations);
   const canvas = document.createElement("canvas");
@@ -100,7 +102,7 @@ export async function renderSelectionPng(
 
 async function renderFlattenedCanvas(
   capture: RecentCapture,
-  annotations: Annotation[]
+  annotations: Annotation[],
 ): Promise<HTMLCanvasElement> {
   const image = await loadImage(capture.assetUrl);
 
@@ -165,7 +167,7 @@ export function drawAnnotation(ctx: CanvasRenderingContext2D, annotation: Annota
     default: {
       const _exhaustive: never = annotation;
       throw new Error(
-        `Unknown annotation kind: ${(_exhaustive as { kind?: string }).kind ?? "unknown"}`
+        `Unknown annotation kind: ${(_exhaustive as { kind?: string }).kind ?? "unknown"}`,
       );
     }
   }
@@ -249,7 +251,7 @@ function drawArrow(ctx: CanvasRenderingContext2D, arrow: ArrowAnnotation) {
         geometry.control.x,
         geometry.control.y,
         geometry.base.x,
-        geometry.base.y
+        geometry.base.y,
       );
     } else {
       ctx.lineTo(geometry.base.x, geometry.base.y);
@@ -284,7 +286,14 @@ function drawText(ctx: CanvasRenderingContext2D, text: TextAnnotation) {
     const background = colorWithAlpha(TEXT_BACKGROUND_BASE_COLOR, text.backgroundOpacity);
     if (background) {
       ctx.fillStyle = background;
-      roundedRect(ctx, text.position.x, text.position.y, rectWidth, rectHeight, TEXT_BACKGROUND_RADIUS);
+      roundedRect(
+        ctx,
+        text.position.x,
+        text.position.y,
+        rectWidth,
+        rectHeight,
+        TEXT_BACKGROUND_RADIUS,
+      );
       ctx.fill();
     }
   }
@@ -380,7 +389,7 @@ async function ensureTextFontsReady(annotations: Annotation[]) {
   const sizes = new Set(
     annotations
       .filter((annotation): annotation is TextAnnotation => annotation.kind === "text")
-      .map((annotation) => annotation.fontSize)
+      .map((annotation) => annotation.fontSize),
   );
   await Promise.all([...sizes].map((size) => fonts.load(`${size}px ${TEXT_FONT_FAMILY}`)));
 }
@@ -406,7 +415,7 @@ function roundedRect(
   y: number,
   width: number,
   height: number,
-  radius: number
+  radius: number,
 ) {
   const limitedRadius = Math.min(radius, width / 2, height / 2);
   ctx.beginPath();

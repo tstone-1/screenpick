@@ -28,7 +28,7 @@ const commandsMock = vi.hoisted(() => ({
   deleteDocument: vi.fn(),
   listDocuments: vi.fn(),
   copyImageToClipboard: vi.fn(),
-  revealInDir: vi.fn()
+  revealInDir: vi.fn(),
 }));
 
 vi.mock("./bindings", () => ({ commands: commandsMock }));
@@ -39,14 +39,14 @@ vi.mock("./editorCommands", () => ({
   pickPngSavePath: vi.fn(),
   saveDocument: vi.fn(),
   savePngBytes: vi.fn(),
-  toAssetUrl: (path: string) => `asset://${path}`
+  toAssetUrl: (path: string) => `asset://${path}`,
 }));
 
 const logWarnMock = vi.hoisted(() => vi.fn());
 vi.mock("./diagnosticsLog", () => ({
   logWarn: logWarnMock,
   logError: vi.fn(),
-  logInfo: vi.fn()
+  logInfo: vi.fn(),
 }));
 
 vi.mock("./annotationRendering", async (importOriginal) => {
@@ -65,7 +65,7 @@ function capture(path: string): RecentCapture {
     path,
     width: 200,
     height: 100,
-    assetUrl: `asset://${path}`
+    assetUrl: `asset://${path}`,
   };
 }
 
@@ -82,7 +82,7 @@ function record(id: string, patch: Record<string, unknown> = {}) {
     basePath: `store/${id}/base.png`,
     currentPath: `store/${id}/current.png`,
     annotations: "[]",
-    ...patch
+    ...patch,
   };
 }
 
@@ -159,11 +159,11 @@ describe("document identity survives Svelte's state proxies", () => {
     commandsMock.createDocument.mockResolvedValue({ status: "ok", data: record("doc-3") });
     commandsMock.replaceDocumentBase.mockResolvedValue({
       status: "ok",
-      data: record("doc-3", { basePath: "store/doc-3/base.png" })
+      data: record("doc-3", { basePath: "store/doc-3/base.png" }),
     });
     saveDocumentMock.mockResolvedValue({
       status: "ok",
-      data: record("doc-3", { dirty: true })
+      data: record("doc-3", { dirty: true }),
     } as never);
     const editor = new EditorState();
 
@@ -178,8 +178,8 @@ describe("document identity survives Svelte's state proxies", () => {
         title: "Some Window",
         path: "shot-3-cropped.png",
         width: 50,
-        height: 40
-      }
+        height: 40,
+      },
     });
     await editor.applyCrop();
     // applyCrop's persist (replaceBase=true) is fire-and-forget.
@@ -190,7 +190,7 @@ describe("document identity survives Svelte's state proxies", () => {
       "shot-3-cropped.png",
       expect.any(String),
       50,
-      40
+      40,
     );
     expect(saveDocumentMock.mock.calls[0]?.[0]).toBe("doc-3");
     expect(logWarnMock).not.toHaveBeenCalled();
@@ -229,14 +229,14 @@ describe("work started before create_document resolves", () => {
       (sourcePath: string) =>
         new Promise((resolve) => {
           resolvers.set(sourcePath, resolve);
-        })
+        }),
     );
     return {
       release(sourcePath: string, id: string) {
         const resolve = resolvers.get(sourcePath);
         if (!resolve) throw new Error(`no create in flight for ${sourcePath}`);
         resolve({ status: "ok", data: record(id, { basePath: `store/${id}/base.png` }) });
-      }
+      },
     };
   }
 
@@ -254,16 +254,16 @@ describe("work started before create_document resolves", () => {
         title: "Some Window",
         path: "shot-6-cropped.png",
         width: 50,
-        height: 40
-      }
+        height: 40,
+      },
     });
     commandsMock.replaceDocumentBase.mockImplementation(async () => ({
       status: "ok",
-      data: record("doc-6", { basePath: "store/doc-6/base.png" })
+      data: record("doc-6", { basePath: "store/doc-6/base.png" }),
     }));
     saveDocumentMock.mockResolvedValue({
       status: "ok",
-      data: record("doc-6", { dirty: true })
+      data: record("doc-6", { dirty: true }),
     } as never);
     const editor = new EditorState();
 
@@ -284,7 +284,7 @@ describe("work started before create_document resolves", () => {
       "shot-6-cropped.png",
       expect.any(String),
       50,
-      40
+      40,
     );
     expect(logWarnMock).not.toHaveBeenCalled();
   });
@@ -297,7 +297,7 @@ describe("work started before create_document resolves", () => {
     const creates = deferredCreates();
     saveDocumentMock.mockResolvedValue({
       status: "ok",
-      data: record("doc-7", { dirty: true })
+      data: record("doc-7", { dirty: true }),
     } as never);
     const editor = new EditorState();
 
@@ -308,11 +308,11 @@ describe("work started before create_document resolves", () => {
         id: 1,
         points: [
           { x: 1, y: 1 },
-          { x: 5, y: 5 }
+          { x: 5, y: 5 },
         ],
         color: "#ff0000",
-        width: 3
-      }
+        width: 3,
+      },
     ];
 
     const flushing = editor.flushPendingSave();
@@ -335,16 +335,16 @@ describe("work started before create_document resolves", () => {
         title: "Some Window",
         path: "shot-9-cropped.png",
         width: 50,
-        height: 40
-      }
+        height: 40,
+      },
     });
     commandsMock.replaceDocumentBase.mockImplementation(async () => ({
       status: "ok",
-      data: record("doc-9", { basePath: "store/doc-9/base.png" })
+      data: record("doc-9", { basePath: "store/doc-9/base.png" }),
     }));
     saveDocumentMock.mockResolvedValue({
       status: "ok",
-      data: record("doc-9", { dirty: true })
+      data: record("doc-9", { dirty: true }),
     } as never);
     const editor = new EditorState();
 
@@ -367,11 +367,16 @@ describe("asynchronous persistence invariants", () => {
     vi.resetAllMocks();
     vi.useFakeTimers();
     commandsMock.replaceDocumentBase.mockImplementation(async (id: string) => ({
-      status: "ok", data: record(id)
+      status: "ok",
+      data: record(id),
     }));
-    saveDocumentMock.mockImplementation(async (id: string) => ({
-      status: "ok", data: record(id)
-    }) as never);
+    saveDocumentMock.mockImplementation(
+      async (id: string) =>
+        ({
+          status: "ok",
+          data: record(id),
+        }) as never,
+    );
   });
 
   afterEach(() => vi.useRealTimers());
@@ -382,16 +387,24 @@ describe("asynchronous persistence invariants", () => {
 
   function note(editor: InstanceType<typeof EditorState>) {
     editor.textDraft = {
-      kind: "text", id: 1, position: { x: 5, y: 5 }, text: "must survive",
-      color: "#ff0000", fontSize: 16, background: false, backgroundOpacity: 0.5
+      kind: "text",
+      id: 1,
+      position: { x: 5, y: 5 },
+      text: "must survive",
+      color: "#ff0000",
+      fontSize: 16,
+      background: false,
+      backgroundOpacity: 0.5,
     };
     editor.commitTextDraft();
   }
 
   function expectSaved(id: string) {
-    expect(saveDocumentMock.mock.calls.some(
-      call => call[0] === id && call[1].includes("must survive")
-    )).toBe(true);
+    expect(
+      saveDocumentMock.mock.calls.some(
+        (call) => call[0] === id && call[1].includes("must survive"),
+      ),
+    ).toBe(true);
   }
 
   async function create(editor: InstanceType<typeof EditorState>, path: string, id: string) {
@@ -402,7 +415,12 @@ describe("asynchronous persistence invariants", () => {
 
   function deferredCreate() {
     let release!: (result: unknown) => void;
-    commandsMock.createDocument.mockImplementation(() => new Promise(resolve => { release = resolve; }));
+    commandsMock.createDocument.mockImplementation(
+      () =>
+        new Promise((resolve) => {
+          release = resolve;
+        }),
+    );
     return (id: string) => release({ status: "ok", data: record(id) });
   }
 
@@ -414,64 +432,90 @@ describe("asynchronous persistence invariants", () => {
     expectSaved("control");
   });
 
-  it.each([false, true])("switching during debounce persists the outgoing document (pending create: %s)", async (pending) => {
-    const editor = new EditorState();
-    const release = deferredCreate();
-    if (pending) editor.ingestCompleted(capture("first.png"));
-    else await create(editor, "first.png", "first");
-    note(editor);
-    editor.openCapture({ ...capture("second.png"), documentId: "second" });
-    const flushing = editor.flushPendingSave();
-    if (pending) release("first");
-    await flushing;
-    await vi.advanceTimersByTimeAsync(1000);
-    expectSaved("first");
-    expect(saveDocumentMock.mock.calls.some(call => call[0] === "second")).toBe(false);
-  });
+  it.each([false, true])(
+    "switching during debounce persists the outgoing document (pending create: %s)",
+    async (pending) => {
+      const editor = new EditorState();
+      const release = deferredCreate();
+      if (pending) editor.ingestCompleted(capture("first.png"));
+      else await create(editor, "first.png", "first");
+      note(editor);
+      editor.openCapture({ ...capture("second.png"), documentId: "second" });
+      const flushing = editor.flushPendingSave();
+      if (pending) release("first");
+      await flushing;
+      await vi.advanceTimersByTimeAsync(1000);
+      expectSaved("first");
+      expect(saveDocumentMock.mock.calls.some((call) => call[0] === "second")).toBe(false);
+    },
+  );
 
-  it.each(["crop", "cut"] as const)("finishing a %s after switching never changes the new document", async (tool) => {
-    const editor = new EditorState();
-    await create(editor, "first.png", "first");
-    let release!: (result: unknown) => void;
-    const command = tool === "crop" ? commandsMock.cropCapture : commandsMock.cutoutCapture;
-    command.mockImplementation(() => new Promise(resolve => { release = resolve; }));
-    editor.cropRect = { x: 0, y: 0, width: 50, height: 40 };
-    editor.cutBand = { x: 0, y: 10, width: 200, height: 40 };
-    const finishing = tool === "crop" ? editor.applyCrop() : editor.applyCut();
-    editor.openCapture({ ...capture("second.png"), documentId: "second" });
-    const before = JSON.stringify({ annotations: editor.annotations, history: editor.historyPast });
-    release({ status: "ok", data: { ...capture("first-transformed.png"), width: 50, height: 40 } });
-    await finishing;
-    await turns();
-    expect(commandsMock.replaceDocumentBase).not.toHaveBeenCalled();
-    expect(editor.document?.capture.path).toBe("second.png");
-    expect(JSON.stringify({ annotations: editor.annotations, history: editor.historyPast })).toBe(before);
-  });
+  it.each(["crop", "cut"] as const)(
+    "finishing a %s after switching never changes the new document",
+    async (tool) => {
+      const editor = new EditorState();
+      await create(editor, "first.png", "first");
+      let release!: (result: unknown) => void;
+      const command = tool === "crop" ? commandsMock.cropCapture : commandsMock.cutoutCapture;
+      command.mockImplementation(
+        () =>
+          new Promise((resolve) => {
+            release = resolve;
+          }),
+      );
+      editor.cropRect = { x: 0, y: 0, width: 50, height: 40 };
+      editor.cutBand = { x: 0, y: 10, width: 200, height: 40 };
+      const finishing = tool === "crop" ? editor.applyCrop() : editor.applyCut();
+      editor.openCapture({ ...capture("second.png"), documentId: "second" });
+      const before = JSON.stringify({
+        annotations: editor.annotations,
+        history: editor.historyPast,
+      });
+      release({
+        status: "ok",
+        data: { ...capture("first-transformed.png"), width: 50, height: 40 },
+      });
+      await finishing;
+      await turns();
+      expect(commandsMock.replaceDocumentBase).not.toHaveBeenCalled();
+      expect(editor.document?.capture.path).toBe("second.png");
+      expect(JSON.stringify({ annotations: editor.annotations, history: editor.historyPast })).toBe(
+        before,
+      );
+    },
+  );
 
-  it.each(["crop", "cut"] as const)("discards a %s if the user edits while creation is still pending", async (tool) => {
-    const editor = new EditorState();
-    const release = deferredCreate();
-    editor.ingestCompleted(capture("early.png"));
-    const command = tool === "crop" ? commandsMock.cropCapture : commandsMock.cutoutCapture;
-    command.mockResolvedValue({
-      status: "ok", data: { ...capture("early-transformed.png"), width: 50, height: 40 }
-    });
-    editor.cropRect = { x: 0, y: 0, width: 50, height: 40 };
-    editor.cutBand = { x: 0, y: 10, width: 200, height: 40 };
-    const finishing = tool === "crop" ? editor.applyCrop() : editor.applyCut();
-    await turns(); // The IPC finished; now blocked on creation.
-    note(editor);
-    release("early");
-    await finishing;
-    await editor.flushPendingSave();
-    expect(editor.document?.capture.path).toBe("early.png");
-    expect(commandsMock.replaceDocumentBase).not.toHaveBeenCalled();
-    expectSaved("early");
-  });
+  it.each(["crop", "cut"] as const)(
+    "discards a %s if the user edits while creation is still pending",
+    async (tool) => {
+      const editor = new EditorState();
+      const release = deferredCreate();
+      editor.ingestCompleted(capture("early.png"));
+      const command = tool === "crop" ? commandsMock.cropCapture : commandsMock.cutoutCapture;
+      command.mockResolvedValue({
+        status: "ok",
+        data: { ...capture("early-transformed.png"), width: 50, height: 40 },
+      });
+      editor.cropRect = { x: 0, y: 0, width: 50, height: 40 };
+      editor.cutBand = { x: 0, y: 10, width: 200, height: 40 };
+      const finishing = tool === "crop" ? editor.applyCrop() : editor.applyCut();
+      await turns(); // The IPC finished; now blocked on creation.
+      note(editor);
+      release("early");
+      await finishing;
+      await editor.flushPendingSave();
+      expect(editor.document?.capture.path).toBe("early.png");
+      expect(commandsMock.replaceDocumentBase).not.toHaveBeenCalled();
+      expectSaved("early");
+    },
+  );
 
   const selectionChanges = [
-    ["crop", "cancel"], ["crop", "redraw"],
-    ["cut", "cancel"], ["cut", "redraw"], ["cut", "axis"]
+    ["crop", "cancel"],
+    ["crop", "redraw"],
+    ["cut", "cancel"],
+    ["cut", "redraw"],
+    ["cut", "axis"],
   ] as const;
   describe.each(["ipc", "identity"] as const)("changes while waiting for %s", (waitingFor) => {
     it.each(selectionChanges)("discards the pending %s after %s", async (tool, change) => {
@@ -486,11 +530,16 @@ describe("asynchronous persistence invariants", () => {
       editor.imageFrame = {
         setPointerCapture: vi.fn(),
         releasePointerCapture: vi.fn(),
-        getBoundingClientRect: () => ({ left: 0, top: 0 })
+        getBoundingClientRect: () => ({ left: 0, top: 0 }),
       } as unknown as HTMLDivElement;
-      const pointer = (x: number) => ({
-        button: 0, clientX: x, clientY: x, pointerId: 1, preventDefault: vi.fn()
-      }) as unknown as PointerEvent;
+      const pointer = (x: number) =>
+        ({
+          button: 0,
+          clientX: x,
+          clientY: x,
+          pointerId: 1,
+          preventDefault: vi.fn(),
+        }) as unknown as PointerEvent;
       const draw = () => {
         void editor.tools[tool].onPointerDown?.(pointer(10));
         editor.tools[tool].onPointerUp?.(pointer(40));
@@ -498,7 +547,12 @@ describe("asynchronous persistence invariants", () => {
       draw();
       let release!: (result: unknown) => void;
       const command = tool === "crop" ? commandsMock.cropCapture : commandsMock.cutoutCapture;
-      command.mockImplementationOnce(() => new Promise(resolve => { release = resolve; }));
+      command.mockImplementationOnce(
+        () =>
+          new Promise((resolve) => {
+            release = resolve;
+          }),
+      );
       const result = { status: "ok", data: capture("transformed.png") };
       const applying = tool === "crop" ? editor.applyCrop() : editor.applyCut();
       if (waitingFor === "identity") {
@@ -506,7 +560,8 @@ describe("asynchronous persistence invariants", () => {
         await turns();
       }
 
-      if (change === "redraw") draw(); // Even redrawing the same coordinates replaces the request.
+      if (change === "redraw")
+        draw(); // Even redrawing the same coordinates replaces the request.
       else if (change === "axis") editor.cutAxis = "vertical";
       else if (tool === "crop") editor.cancelCrop();
       else editor.cancelCut();
@@ -520,25 +575,36 @@ describe("asynchronous persistence invariants", () => {
     });
   });
 
-  it.each(["crop", "cut"] as const)("undo while a %s is pending discards its stale result", async (tool) => {
-    const editor = new EditorState();
-    await create(editor, "first.png", "first");
-    note(editor); // Gives undo something to step back over.
-    let release!: (result: unknown) => void;
-    const command = tool === "crop" ? commandsMock.cropCapture : commandsMock.cutoutCapture;
-    command.mockImplementation(() => new Promise(resolve => { release = resolve; }));
-    editor.cropRect = { x: 0, y: 0, width: 50, height: 40 };
-    editor.cutBand = { x: 0, y: 10, width: 200, height: 40 };
-    const finishing = tool === "crop" ? editor.applyCrop() : editor.applyCut();
-    editor.undo();
-    expect(editor.annotations).toHaveLength(0);
-    release({ status: "ok", data: { ...capture("first-transformed.png"), width: 50, height: 40 } });
-    await finishing;
-    await turns();
-    expect(commandsMock.replaceDocumentBase).not.toHaveBeenCalled();
-    expect(editor.document?.capture.path).toBe("first.png");
-    expect(editor.annotations).toHaveLength(0);
-  });
+  it.each(["crop", "cut"] as const)(
+    "undo while a %s is pending discards its stale result",
+    async (tool) => {
+      const editor = new EditorState();
+      await create(editor, "first.png", "first");
+      note(editor); // Gives undo something to step back over.
+      let release!: (result: unknown) => void;
+      const command = tool === "crop" ? commandsMock.cropCapture : commandsMock.cutoutCapture;
+      command.mockImplementation(
+        () =>
+          new Promise((resolve) => {
+            release = resolve;
+          }),
+      );
+      editor.cropRect = { x: 0, y: 0, width: 50, height: 40 };
+      editor.cutBand = { x: 0, y: 10, width: 200, height: 40 };
+      const finishing = tool === "crop" ? editor.applyCrop() : editor.applyCut();
+      editor.undo();
+      expect(editor.annotations).toHaveLength(0);
+      release({
+        status: "ok",
+        data: { ...capture("first-transformed.png"), width: 50, height: 40 },
+      });
+      await finishing;
+      await turns();
+      expect(commandsMock.replaceDocumentBase).not.toHaveBeenCalled();
+      expect(editor.document?.capture.path).toBe("first.png");
+      expect(editor.annotations).toHaveLength(0);
+    },
+  );
 
   // N6: a capture closed while its create_document is in flight has no
   // documentId to delete by, so the record that arrives afterwards must be
@@ -597,32 +663,40 @@ describe("asynchronous persistence invariants", () => {
     expect(commandsMock.deleteDocument).not.toHaveBeenCalled();
   });
 
-  it.each(["crop", "cut"] as const)("undo after early %s retains identity and saves subsequent edits", async (tool) => {
-    const editor = new EditorState();
-    const release = deferredCreate();
-    editor.ingestCompleted(capture("early.png"));
-    const command = tool === "crop" ? commandsMock.cropCapture : commandsMock.cutoutCapture;
-    command.mockResolvedValue({
-      status: "ok", data: { ...capture("early-transformed.png"), width: 50, height: 40 }
-    });
-    editor.cropRect = { x: 0, y: 0, width: 50, height: 40 };
-    editor.cutBand = { x: 0, y: 10, width: 200, height: 40 };
-    const finishing = tool === "crop" ? editor.applyCrop() : editor.applyCut();
-    release("early");
-    await finishing;
-    await turns();
-    expect(editor.document?.capture.documentId).toBe("early");
-    expect(editor.document?.capture.path).toBe("early-transformed.png");
-    editor.undo();
-    expect(editor.document?.capture.documentId).toBe("early");
-    expect(editor.document?.capture.path).toBe("early.png");
-    note(editor);
-    await editor.flushPendingSave();
-    expectSaved("early");
-    expect(commandsMock.replaceDocumentBase).toHaveBeenLastCalledWith(
-      "early", "early.png", expect.any(String), 200, 100
-    );
-  });
+  it.each(["crop", "cut"] as const)(
+    "undo after early %s retains identity and saves subsequent edits",
+    async (tool) => {
+      const editor = new EditorState();
+      const release = deferredCreate();
+      editor.ingestCompleted(capture("early.png"));
+      const command = tool === "crop" ? commandsMock.cropCapture : commandsMock.cutoutCapture;
+      command.mockResolvedValue({
+        status: "ok",
+        data: { ...capture("early-transformed.png"), width: 50, height: 40 },
+      });
+      editor.cropRect = { x: 0, y: 0, width: 50, height: 40 };
+      editor.cutBand = { x: 0, y: 10, width: 200, height: 40 };
+      const finishing = tool === "crop" ? editor.applyCrop() : editor.applyCut();
+      release("early");
+      await finishing;
+      await turns();
+      expect(editor.document?.capture.documentId).toBe("early");
+      expect(editor.document?.capture.path).toBe("early-transformed.png");
+      editor.undo();
+      expect(editor.document?.capture.documentId).toBe("early");
+      expect(editor.document?.capture.path).toBe("early.png");
+      note(editor);
+      await editor.flushPendingSave();
+      expectSaved("early");
+      expect(commandsMock.replaceDocumentBase).toHaveBeenLastCalledWith(
+        "early",
+        "early.png",
+        expect.any(String),
+        200,
+        100,
+      );
+    },
+  );
 
   it("reopening a workspace cached during create retains identity and can save", async () => {
     const editor = new EditorState();
@@ -651,12 +725,17 @@ describe("a gesture that outlasts the save debounce", () => {
     vi.resetAllMocks();
     vi.useFakeTimers();
     commandsMock.replaceDocumentBase.mockImplementation(async (id: string) => ({
-      status: "ok", data: record(id)
+      status: "ok",
+      data: record(id),
     }));
     commandsMock.deleteDocument.mockResolvedValue({ status: "ok", data: null });
-    saveDocumentMock.mockImplementation(async (id: string) => ({
-      status: "ok", data: record(id)
-    }) as never);
+    saveDocumentMock.mockImplementation(
+      async (id: string) =>
+        ({
+          status: "ok",
+          data: record(id),
+        }) as never,
+    );
   });
 
   afterEach(() => vi.useRealTimers());
@@ -676,13 +755,27 @@ describe("a gesture that outlasts the save debounce", () => {
       releasePointerCapture: vi.fn(),
       hasPointerCapture: () => false,
       getBoundingClientRect: () => ({
-        left: 0, top: 0, right: 200, bottom: 100, width: 200, height: 100, x: 0, y: 0, toJSON: () => ({})
-      })
+        left: 0,
+        top: 0,
+        right: 200,
+        bottom: 100,
+        width: 200,
+        height: 100,
+        x: 0,
+        y: 0,
+        toJSON: () => ({}),
+      }),
     } as unknown as HTMLDivElement;
   }
 
   function pointer(clientX: number, clientY: number): PointerEvent {
-    return { button: 0, clientX, clientY, pointerId: 1, preventDefault: vi.fn() } as unknown as PointerEvent;
+    return {
+      button: 0,
+      clientX,
+      clientY,
+      pointerId: 1,
+      preventDefault: vi.fn(),
+    } as unknown as PointerEvent;
   }
 
   // A filled 40x40 shape; placing it selects it and arms the Select tool.
@@ -819,20 +912,23 @@ describe("a gesture that outlasts the save debounce", () => {
     expect(lastSavedLayer("mid")).toContain('"x":50');
   });
 
-  it.each(["cancel", "clearSelection"] as const)("a long drag ended by %s still saves its last position", async (how) => {
-    const editor = new EditorState();
-    await create(editor, "cancelled.png", "cancelled");
-    placeShape(editor);
-    await editor.flushPendingSave();
-    editor.startSelectionDrag(pointer(40, 40));
-    editor.updateSelectionDrag(pointer(50, 40));
-    await vi.advanceTimersByTimeAsync(600);
-    editor.updateSelectionDrag(pointer(70, 40));
-    if (how === "cancel") editor.cancelSelectionDrag();
-    else editor.clearSelection();
-    await editor.flushPendingSave();
-    expect(lastSavedLayer("cancelled")).toContain('"x":50');
-  });
+  it.each(["cancel", "clearSelection"] as const)(
+    "a long drag ended by %s still saves its last position",
+    async (how) => {
+      const editor = new EditorState();
+      await create(editor, "cancelled.png", "cancelled");
+      placeShape(editor);
+      await editor.flushPendingSave();
+      editor.startSelectionDrag(pointer(40, 40));
+      editor.updateSelectionDrag(pointer(50, 40));
+      await vi.advanceTimersByTimeAsync(600);
+      editor.updateSelectionDrag(pointer(70, 40));
+      if (how === "cancel") editor.cancelSelectionDrag();
+      else editor.clearSelection();
+      await editor.flushPendingSave();
+      expect(lastSavedLayer("cancelled")).toContain('"x":50');
+    },
+  );
 
   it("a long erase gesture ended by cancel still saves its removals", async () => {
     const editor = new EditorState();

@@ -19,17 +19,17 @@ import { screenTargetChangedEvent } from "./screenSelectionEvents";
 
 const commandsMock = vi.hoisted(() => ({
   finishScreenSelection: vi.fn(),
-  cancelScreenSelection: vi.fn()
+  cancelScreenSelection: vi.fn(),
 }));
 
 const emitMock = vi.hoisted(() => vi.fn());
 
 vi.mock("./bindings", () => ({
-  commands: commandsMock
+  commands: commandsMock,
 }));
 
 vi.mock("@tauri-apps/api/event", () => ({
-  emit: emitMock
+  emit: emitMock,
 }));
 
 import ScreenOverlayPage from "../routes/screen-overlay/+page.svelte";
@@ -49,7 +49,9 @@ function mountOverlay(search: string) {
 }
 
 function pressEscape() {
-  window.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true }));
+  window.dispatchEvent(
+    new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true }),
+  );
 }
 
 describe("screen overlay", () => {
@@ -77,7 +79,10 @@ describe("screen overlay", () => {
     await vi.waitFor(() => expect(commandsMock.finishScreenSelection).toHaveBeenCalledTimes(1));
 
     // Without this the picker row stays highlighted behind the capture.
-    expect(emitMock).toHaveBeenCalledWith(screenTargetChangedEvent, { monitorId: 3, hovered: false });
+    expect(emitMock).toHaveBeenCalledWith(screenTargetChangedEvent, {
+      monitorId: 3,
+      hovered: false,
+    });
   });
 
   it("emits the hover state so the picker can highlight the matching display", async () => {
@@ -85,12 +90,18 @@ describe("screen overlay", () => {
 
     button.dispatchEvent(new MouseEvent("pointerenter", { bubbles: false }));
     await vi.waitFor(() =>
-      expect(emitMock).toHaveBeenCalledWith(screenTargetChangedEvent, { monitorId: 2, hovered: true })
+      expect(emitMock).toHaveBeenCalledWith(screenTargetChangedEvent, {
+        monitorId: 2,
+        hovered: true,
+      }),
     );
 
     button.dispatchEvent(new MouseEvent("pointerleave", { bubbles: false }));
     await vi.waitFor(() =>
-      expect(emitMock).toHaveBeenCalledWith(screenTargetChangedEvent, { monitorId: 2, hovered: false })
+      expect(emitMock).toHaveBeenCalledWith(screenTargetChangedEvent, {
+        monitorId: 2,
+        hovered: false,
+      }),
     );
   });
 
@@ -162,7 +173,7 @@ describe("screen overlay", () => {
 
   it.each([
     ["the backend refuses", () => Promise.resolve({ status: "error", error: "session ended" })],
-    ["the call throws", () => Promise.reject(new Error("ipc down"))]
+    ["the call throws", () => Promise.reject(new Error("ipc down"))],
   ])("takes a second click after a confirm that failed because %s", async (_name, outcome) => {
     const { button } = mountOverlay("?monitorId=1");
     commandsMock.finishScreenSelection.mockImplementationOnce(outcome);
@@ -177,7 +188,7 @@ describe("screen overlay", () => {
 
   it.each([
     ["the backend refuses", () => Promise.resolve({ status: "error", error: "session ended" })],
-    ["the call throws", () => Promise.reject(new Error("ipc down"))]
+    ["the call throws", () => Promise.reject(new Error("ipc down"))],
   ])("accepts Escape again after a cancel that failed because %s", async (_name, outcome) => {
     const { button } = mountOverlay("?monitorId=1");
     commandsMock.cancelScreenSelection.mockImplementationOnce(outcome);
@@ -199,7 +210,7 @@ describe("screen overlay", () => {
     ["whitespace", "?monitorId=%20%20"],
     ["fractional", "?monitorId=1.5"],
     ["negative", "?monitorId=-1"],
-    ["trailing garbage", "?monitorId=2x"]
+    ["trailing garbage", "?monitorId=2x"],
   ];
 
   for (const [label, search] of rejectedParams) {

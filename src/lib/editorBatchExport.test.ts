@@ -25,7 +25,7 @@ vi.mock("./editorCommands", () => ({
   savePngBytes: vi.fn(),
   savePngBytesNew: vi.fn(),
   startFileDrag: vi.fn(),
-  toAssetUrl: (path: string) => `asset://${path}`
+  toAssetUrl: (path: string) => `asset://${path}`,
 }));
 
 vi.mock("./annotationRendering", () => ({
@@ -33,7 +33,7 @@ vi.mock("./annotationRendering", () => ({
   measureTextWidth: vi.fn(() => 0),
   renderFlattenedPng: vi.fn(),
   strokePath: vi.fn(() => ""),
-  textStyle: vi.fn(() => "")
+  textStyle: vi.fn(() => ""),
 }));
 
 const { EditorState } = await import("./editor.svelte");
@@ -51,7 +51,7 @@ function capture(path: string, title = path): RecentCapture {
     path,
     width: 100,
     height: 100,
-    assetUrl: `asset://${path}`
+    assetUrl: `asset://${path}`,
   };
 }
 
@@ -84,7 +84,7 @@ describe("batch export", () => {
 
     const message = await state.exportRecentCaptures([
       capture("/a.png", "Shot"),
-      capture("/b.png", "Shot")
+      capture("/b.png", "Shot"),
     ]);
 
     expect(written.has("/out/shot.png")).toBe(true);
@@ -121,7 +121,7 @@ describe("batch export", () => {
 
     await state.exportRecentCaptures([
       capture("/a.png", "Region: 1280x720 <draft>"),
-      capture("/b.png", "Other")
+      capture("/b.png", "Other"),
     ]);
 
     const names = [...written].map((path) => path.replace("/out/", ""));
@@ -133,15 +133,13 @@ describe("batch export", () => {
     const state = new EditorState();
     pickDirectoryMock.mockResolvedValue("/out");
     savePngBytesNewMock.mockImplementation(async (dest: string) =>
-      dest.includes("bad")
-        ? { status: "error", error: "disk full" }
-        : { status: "ok", data: true }
+      dest.includes("bad") ? { status: "error", error: "disk full" } : { status: "ok", data: true },
     );
 
     const message = await state.exportRecentCaptures([
       capture("/a.png", "good-1"),
       capture("/b.png", "bad"),
-      capture("/c.png", "good-2")
+      capture("/c.png", "good-2"),
     ]);
 
     expect(message).toBe("Saved 2 of 3 images; 1 failed (disk full).");
@@ -153,7 +151,7 @@ describe("batch export", () => {
 
     const message = await state.exportRecentCaptures([
       capture("/a.png", "a"),
-      capture("/b.png", "b")
+      capture("/b.png", "b"),
     ]);
 
     expect(message).toBeNull();
@@ -171,7 +169,11 @@ describe("drag-out", () => {
 
   it("drags clean in-memory captures as a group", async () => {
     const state = new EditorState();
-    await state.dragCaptures([capture("/a.png"), capture("/b.png")], PREVIEW, new AbortController().signal);
+    await state.dragCaptures(
+      [capture("/a.png"), capture("/b.png")],
+      PREVIEW,
+      new AbortController().signal,
+    );
     expect(startFileDragMock).toHaveBeenCalledWith(["/a.png", "/b.png"], PREVIEW);
   });
 

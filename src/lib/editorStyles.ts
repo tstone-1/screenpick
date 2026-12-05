@@ -15,7 +15,7 @@ export function cropStyle(rect: CropRect, zoom: number): string {
 export function eraserStyle(
   pointer: { x: number; y: number } | null,
   radius: number,
-  zoom: number
+  zoom: number,
 ): string {
   if (!pointer) return "";
   const r = radius * zoom;

@@ -1,11 +1,6 @@
 import { commands, events } from "./bindings";
 import { logError, logWarn } from "./diagnosticsLog";
-import {
-  checkForUpdates,
-  openReleasesPage,
-  relaunch,
-  type PendingUpdate
-} from "./updaterCommands";
+import { checkForUpdates, openReleasesPage, relaunch, type PendingUpdate } from "./updaterCommands";
 
 // Where the release lives when the in-app path fails. Shown as the escape hatch
 // on every error state: a user whose install location isn't writable (running
@@ -54,7 +49,7 @@ export class UpdateState {
       (this.phase.kind === "available" ||
         this.phase.kind === "downloading" ||
         this.phase.kind === "installing" ||
-        this.phase.kind === "error")
+        this.phase.kind === "error"),
   );
 
   // True while a check or install is in flight, so the settings button can
@@ -62,7 +57,7 @@ export class UpdateState {
   busy = $derived(
     this.phase.kind === "checking" ||
       this.phase.kind === "downloading" ||
-      this.phase.kind === "installing"
+      this.phase.kind === "installing",
   );
 
   // Best-effort: the version line in settings simply stays blank if this fails,
@@ -167,7 +162,7 @@ export class UpdateState {
       logError("Update check failed", error);
       this.phase = {
         kind: "error",
-        message: "Couldn't check for updates. Check your connection and try again."
+        message: "Couldn't check for updates. Check your connection and try again.",
       };
     }
   }
@@ -222,7 +217,7 @@ export class UpdateState {
       logError("Update install failed", error);
       this.phase = {
         kind: "error",
-        message: `Couldn't install ${update.version}. Download it manually instead.`
+        message: `Couldn't install ${update.version}. Download it manually instead.`,
       };
     } finally {
       await this.#closeUpdate(update);

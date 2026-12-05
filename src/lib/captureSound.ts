@@ -6,7 +6,9 @@ let audioCtx: AudioContext | null = null;
 
 function context(): AudioContext | null {
   if (typeof window === "undefined") return null;
-  const Ctor = window.AudioContext ?? (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+  const Ctor =
+    window.AudioContext ??
+    (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
   if (!Ctor) return null;
   if (!audioCtx) {
     try {
@@ -36,7 +38,7 @@ export function playCaptureSound(): void {
   const start = ctx.currentTime + 0.001;
   const tones = [
     { freq: 660, at: 0, dur: 0.08 },
-    { freq: 990, at: 0.07, dur: 0.11 }
+    { freq: 990, at: 0.07, dur: 0.11 },
   ];
 
   for (const tone of tones) {

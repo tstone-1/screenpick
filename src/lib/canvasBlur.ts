@@ -1,8 +1,13 @@
 // Three separable box passes approximate the Gaussian used by CSS blur().
 // The sliding sum makes each pass linear in the pixel count at every radius.
 function blurLines(
-  source: Uint8ClampedArray, dest: Uint8ClampedArray, lines: number, length: number,
-  lineStride: number, step: number, radius: number
+  source: Uint8ClampedArray,
+  dest: Uint8ClampedArray,
+  lines: number,
+  length: number,
+  lineStride: number,
+  step: number,
+  radius: number,
 ) {
   const diameter = 2 * radius + 1;
   for (let line = 0; line < lines; line++) {
@@ -13,8 +18,9 @@ function blurLines(
       for (let x = 1; x <= Math.min(radius, length - 1); x++) sum += source[first + x * step];
       for (let x = 0; x < length; x++) {
         dest[first + x * step] = sum / diameter;
-        sum += source[Math.min(last, first + (x + radius + 1) * step)]
-          - source[Math.max(first, first + (x - radius) * step)];
+        sum +=
+          source[Math.min(last, first + (x + radius + 1) * step)] -
+          source[Math.max(first, first + (x - radius) * step)];
       }
     }
   }

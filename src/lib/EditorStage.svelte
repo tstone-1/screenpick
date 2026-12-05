@@ -10,7 +10,7 @@
     type EraseStroke,
     type HighlightAnnotation,
     type PenStroke,
-    type ShapeAnnotation
+    type ShapeAnnotation,
   } from "#lib/editor.svelte.ts";
   import {
     annotationsInPaintOrder,
@@ -18,21 +18,24 @@
     cutSeamPoints,
     polygonShapePoints,
     CUT_SEAM_CASING_COLOR,
-    CUT_SEAM_CASING_EXTRA_WIDTH
+    CUT_SEAM_CASING_EXTRA_WIDTH,
   } from "#lib/annotations.ts";
-  import {
-    cropStyle,
-    eraserStyle,
-    samplePreviewStyle,
-    selectionStyle
-  } from "#lib/editorStyles.ts";
+  import { cropStyle, eraserStyle, samplePreviewStyle, selectionStyle } from "#lib/editorStyles.ts";
   import { suppressMiddleClickAutoscroll, targetIsEditable } from "#lib/domUtils.ts";
 
-  const groups = $derived(annotationGroups([
-    ...editor.annotations,
-    editor.eraseAreaDraft, editor.blurDraft, editor.highlightDraft,
-    editor.penDraft, editor.arrowDraft, editor.shapeDraft
-  ].filter((a): a is Annotation => a !== null)));
+  const groups = $derived(
+    annotationGroups(
+      [
+        ...editor.annotations,
+        editor.eraseAreaDraft,
+        editor.blurDraft,
+        editor.highlightDraft,
+        editor.penDraft,
+        editor.arrowDraft,
+        editor.shapeDraft,
+      ].filter((a): a is Annotation => a !== null),
+    ),
+  );
 
   function erasePath(points: { x: number; y: number }[]): string {
     const [first, ...rest] = points;
@@ -256,227 +259,276 @@
           alt={editor.document.capture.title}
         />
         {#each groups as group, groupIndex (groupIndex)}
-          {@const svgAnnotations = annotationsInPaintOrder(group).filter((a) => a.kind !== "text" && a.kind !== "cut" && a.kind !== "erase")}
+          {@const svgAnnotations = annotationsInPaintOrder(group).filter(
+            (a) => a.kind !== "text" && a.kind !== "cut" && a.kind !== "erase",
+          )}
           {@const cutAnnotations = group.filter((a): a is CutSeamAnnotation => a.kind === "cut")}
           {@const eraseAnnotations = group.filter((a): a is EraseStroke => a.kind === "erase")}
           <div class="composite-group">
-          {#each group as image (image.id)}
-            {#if image.kind === "image"}
-              {#if image.dataUrl !== null}
-                <img class="pasted-section" src={image.dataUrl} alt="Pasted section" draggable="false" style={cropStyle(image.rect, editor.document.zoom)} />
+            {#each group as image (image.id)}
+              {#if image.kind === "image"}
+                {#if image.dataUrl !== null}
+                  <img
+                    class="pasted-section"
+                    src={image.dataUrl}
+                    alt="Pasted section"
+                    draggable="false"
+                    style={cropStyle(image.rect, editor.document.zoom)}
+                  />
+                {:else}
+                  <div class="cut-source" style={cropStyle(image.rect, editor.document.zoom)}></div>
+                {/if}
+              {/if}
+            {/each}
+            {#snippet renderErase(erase: EraseStroke)}
+              {@const paint = erase.color ?? `url(#${checkerPatternId})`}
+              {#if erase.points.length < 2}
+                <circle
+                  cx={erase.points[0].x}
+                  cy={erase.points[0].y}
+                  r={erase.width / 2}
+                  fill={paint}
+                />
               {:else}
-                <div class="cut-source" style={cropStyle(image.rect, editor.document.zoom)}></div>
+                <path
+                  d={erasePath(erase.points)}
+                  fill="none"
+                  stroke={paint}
+                  stroke-width={erase.width}
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                />
               {/if}
+            {/snippet}
+            {#if eraseAnnotations.length > 0}
+              <svg
+                class="erase-layer"
+                viewBox={`0 0 ${editor.document.capture.width} ${editor.document.capture.height}`}
+                aria-hidden="true"
+              >
+                <defs>
+                  <pattern
+                    id={checkerPatternId}
+                    width="12"
+                    height="12"
+                    patternUnits="userSpaceOnUse"
+                  >
+                    <rect width="12" height="12" fill="#ffffff" />
+                    <rect width="6" height="6" fill="#c9ced6" />
+                    <rect x="6" y="6" width="6" height="6" fill="#c9ced6" />
+                  </pattern>
+                </defs>
+                {#each eraseAnnotations as erase (erase.id)}
+                  {@render renderErase(erase)}
+                {/each}
+              </svg>
             {/if}
-          {/each}
-        {#snippet renderErase(erase: EraseStroke)}
-          {@const paint = erase.color ?? `url(#${checkerPatternId})`}
-          {#if erase.points.length < 2}
-            <circle cx={erase.points[0].x} cy={erase.points[0].y} r={erase.width / 2} fill={paint} />
-          {:else}
-            <path
-              d={erasePath(erase.points)}
-              fill="none"
-              stroke={paint}
-              stroke-width={erase.width}
-              stroke-linecap="round"
-              stroke-linejoin="round"
-            />
-          {/if}
-        {/snippet}
-        {#if eraseAnnotations.length > 0}
-          <svg
-            class="erase-layer"
-            viewBox={`0 0 ${editor.document.capture.width} ${editor.document.capture.height}`}
-            aria-hidden="true"
-          >
-            <defs>
-              <pattern id={checkerPatternId} width="12" height="12" patternUnits="userSpaceOnUse">
-                <rect width="12" height="12" fill="#ffffff" />
-                <rect width="6" height="6" fill="#c9ced6" />
-                <rect x="6" y="6" width="6" height="6" fill="#c9ced6" />
-              </pattern>
-            </defs>
-            {#each eraseAnnotations as erase (erase.id)}
-              {@render renderErase(erase)}
-            {/each}
-          </svg>
-        {/if}
-        {#snippet renderCutSeam(seam: CutSeamAnnotation)}
-          {@const points = cutSeamPoints(seam)
-            .map((p) => `${p.x},${p.y}`)
-            .join(" ")}
-          <polyline
-            {points}
-            stroke={CUT_SEAM_CASING_COLOR}
-            stroke-width={seam.width + CUT_SEAM_CASING_EXTRA_WIDTH}
-            fill="none"
-            stroke-linejoin="round"
-          />
-          <polyline {points} stroke={seam.color} stroke-width={seam.width} fill="none" stroke-linejoin="round" />
-        {/snippet}
-        {#if cutAnnotations.length > 0}
-          <svg
-            class="cut-seam-layer"
-            viewBox={`0 0 ${editor.document.capture.width} ${editor.document.capture.height}`}
-            aria-hidden="true"
-          >
-            {#each cutAnnotations as seam (seam.id)}
-              {@render renderCutSeam(seam)}
-            {/each}
-          </svg>
-        {/if}
-        {#if group.some((a) => a.kind === "blur")}
-          <div class="blur-layer">
-            {#each group as annotation (annotation.id)}
-              {#if annotation.kind === "blur"}
-                <div
-                  class="blur-rect"
-                  class:draft={annotation.id === editor.blurDraft?.id}
-                  style={`left:${annotation.rect.x * editor.document.zoom}px;top:${annotation.rect.y * editor.document.zoom}px;width:${annotation.rect.width * editor.document.zoom}px;height:${annotation.rect.height * editor.document.zoom}px;backdrop-filter:blur(${annotation.radius * editor.document.zoom}px);`}
-                ></div>
-              {/if}
-            {/each}
-          </div>
-        {/if}
-        {#snippet renderPen(stroke: PenStroke)}
-          <path d={editor.strokePath(stroke)} stroke={stroke.color} stroke-width={stroke.width} />
-        {/snippet}
-        {#snippet renderArrow(arrow: ArrowAnnotation)}
-          {@const geom = editor.arrowGeometry(arrow)}
-          {#if geom.hasLine}
-            <path class="arrow-shaft" d={geom.shaft} stroke={arrow.color} stroke-width={arrow.width} />
-          {/if}
-          <polygon points={geom.head} fill={arrow.color} />
-        {/snippet}
-        {#snippet renderShape(shape: ShapeAnnotation)}
-          {@const fillColor = shape.fill ? shape.color : "transparent"}
-          {@const fillOpacity = shape.fill ? shape.fillOpacity : 0}
-          {#if shape.shape === "rectangle"}
-            <rect
-              x={shape.rect.x}
-              y={shape.rect.y}
-              width={shape.rect.width}
-              height={shape.rect.height}
-              stroke={shape.color}
-              stroke-width={shape.width}
-              fill={fillColor}
-              fill-opacity={fillOpacity}
-            />
-          {:else if shape.shape === "ellipse"}
-            <ellipse
-              cx={shape.rect.x + shape.rect.width / 2}
-              cy={shape.rect.y + shape.rect.height / 2}
-              rx={shape.rect.width / 2}
-              ry={shape.rect.height / 2}
-              stroke={shape.color}
-              stroke-width={shape.width}
-              fill={fillColor}
-              fill-opacity={fillOpacity}
-            />
-          {:else}
-            <polygon
-              points={polygonShapePoints(shape.shape, shape.rect)
+            {#snippet renderCutSeam(seam: CutSeamAnnotation)}
+              {@const points = cutSeamPoints(seam)
                 .map((p) => `${p.x},${p.y}`)
                 .join(" ")}
-              stroke={shape.color}
-              stroke-width={shape.width}
-              stroke-linejoin="round"
-              fill={fillColor}
-              fill-opacity={fillOpacity}
-            />
-          {/if}
-        {/snippet}
-        {#snippet renderHighlight(highlight: HighlightAnnotation)}
-          <rect
-            x={highlight.rect.x}
-            y={highlight.rect.y}
-            width={highlight.rect.width}
-            height={highlight.rect.height}
-            fill={highlight.color}
-            fill-opacity={highlight.opacity}
-            stroke="none"
-          />
-        {/snippet}
-        {#snippet renderBlur(blur: BlurAnnotation)}
-          <rect
-            class="blur-outline"
-            x={blur.rect.x}
-            y={blur.rect.y}
-            width={blur.rect.width}
-            height={blur.rect.height}
-            fill="none"
-            stroke="#6b7280"
-            stroke-width="1"
-          />
-        {/snippet}
-        {#if svgAnnotations.length > 0}
-          <svg
-            class="annotation-layer"
-            viewBox={`0 0 ${editor.document.capture.width} ${editor.document.capture.height}`}
-            aria-hidden="true"
-          >
-            {#each svgAnnotations as annotation (annotation.id)}
-              {#if annotation.kind === "blur"}
-                {@render renderBlur(annotation)}
-              {:else if annotation.kind === "highlight"}
-                {@render renderHighlight(annotation)}
-              {:else if annotation.kind === "pen"}
-                {@render renderPen(annotation)}
-              {:else if annotation.kind === "arrow"}
-                {@render renderArrow(annotation)}
-              {:else if annotation.kind === "shape"}
-                {@render renderShape(annotation)}
-              {/if}
-            {/each}
-          </svg>
-        {/if}
-        {#if (groupIndex === groups.length - 1 && editor.textDraft) || group.some((a) => a.kind === "text")}
-          <div class="text-annotation-layer">
-            {#each group as annotation (annotation.id)}
-              {#if annotation.kind === "text"}
-                <div
-                  class="text-annotation"
-                  class:has-background={annotation.background}
-                  style={editor.textStyle(annotation)}
-                >
-                  {annotation.text}
-                </div>
-              {/if}
-            {/each}
-            {#if groupIndex === groups.length - 1 && editor.textDraft}
-              {@const draft = editor.textDraft}
-              <input
-                type="text"
-                class="text-draft-input"
-                class:has-background={draft.background}
-                style={editor.textStyle(draft)}
-                size={Math.max(8, draft.text.length + 2)}
-                value={draft.text}
-                onpointerdown={keepTextDraftFocus}
-                oninput={handleTextInput}
-                onkeydown={handleTextKeydown}
-                onblur={handleTextBlur}
-                use:autofocus
+              <polyline
+                {points}
+                stroke={CUT_SEAM_CASING_COLOR}
+                stroke-width={seam.width + CUT_SEAM_CASING_EXTRA_WIDTH}
+                fill="none"
+                stroke-linejoin="round"
               />
+              <polyline
+                {points}
+                stroke={seam.color}
+                stroke-width={seam.width}
+                fill="none"
+                stroke-linejoin="round"
+              />
+            {/snippet}
+            {#if cutAnnotations.length > 0}
+              <svg
+                class="cut-seam-layer"
+                viewBox={`0 0 ${editor.document.capture.width} ${editor.document.capture.height}`}
+                aria-hidden="true"
+              >
+                {#each cutAnnotations as seam (seam.id)}
+                  {@render renderCutSeam(seam)}
+                {/each}
+              </svg>
             {/if}
-          </div>
-        {/if}
+            {#if group.some((a) => a.kind === "blur")}
+              <div class="blur-layer">
+                {#each group as annotation (annotation.id)}
+                  {#if annotation.kind === "blur"}
+                    <div
+                      class="blur-rect"
+                      class:draft={annotation.id === editor.blurDraft?.id}
+                      style={`left:${annotation.rect.x * editor.document.zoom}px;top:${annotation.rect.y * editor.document.zoom}px;width:${annotation.rect.width * editor.document.zoom}px;height:${annotation.rect.height * editor.document.zoom}px;backdrop-filter:blur(${annotation.radius * editor.document.zoom}px);`}
+                    ></div>
+                  {/if}
+                {/each}
+              </div>
+            {/if}
+            {#snippet renderPen(stroke: PenStroke)}
+              <path
+                d={editor.strokePath(stroke)}
+                stroke={stroke.color}
+                stroke-width={stroke.width}
+              />
+            {/snippet}
+            {#snippet renderArrow(arrow: ArrowAnnotation)}
+              {@const geom = editor.arrowGeometry(arrow)}
+              {#if geom.hasLine}
+                <path
+                  class="arrow-shaft"
+                  d={geom.shaft}
+                  stroke={arrow.color}
+                  stroke-width={arrow.width}
+                />
+              {/if}
+              <polygon points={geom.head} fill={arrow.color} />
+            {/snippet}
+            {#snippet renderShape(shape: ShapeAnnotation)}
+              {@const fillColor = shape.fill ? shape.color : "transparent"}
+              {@const fillOpacity = shape.fill ? shape.fillOpacity : 0}
+              {#if shape.shape === "rectangle"}
+                <rect
+                  x={shape.rect.x}
+                  y={shape.rect.y}
+                  width={shape.rect.width}
+                  height={shape.rect.height}
+                  stroke={shape.color}
+                  stroke-width={shape.width}
+                  fill={fillColor}
+                  fill-opacity={fillOpacity}
+                />
+              {:else if shape.shape === "ellipse"}
+                <ellipse
+                  cx={shape.rect.x + shape.rect.width / 2}
+                  cy={shape.rect.y + shape.rect.height / 2}
+                  rx={shape.rect.width / 2}
+                  ry={shape.rect.height / 2}
+                  stroke={shape.color}
+                  stroke-width={shape.width}
+                  fill={fillColor}
+                  fill-opacity={fillOpacity}
+                />
+              {:else}
+                <polygon
+                  points={polygonShapePoints(shape.shape, shape.rect)
+                    .map((p) => `${p.x},${p.y}`)
+                    .join(" ")}
+                  stroke={shape.color}
+                  stroke-width={shape.width}
+                  stroke-linejoin="round"
+                  fill={fillColor}
+                  fill-opacity={fillOpacity}
+                />
+              {/if}
+            {/snippet}
+            {#snippet renderHighlight(highlight: HighlightAnnotation)}
+              <rect
+                x={highlight.rect.x}
+                y={highlight.rect.y}
+                width={highlight.rect.width}
+                height={highlight.rect.height}
+                fill={highlight.color}
+                fill-opacity={highlight.opacity}
+                stroke="none"
+              />
+            {/snippet}
+            {#snippet renderBlur(blur: BlurAnnotation)}
+              <rect
+                class="blur-outline"
+                x={blur.rect.x}
+                y={blur.rect.y}
+                width={blur.rect.width}
+                height={blur.rect.height}
+                fill="none"
+                stroke="#6b7280"
+                stroke-width="1"
+              />
+            {/snippet}
+            {#if svgAnnotations.length > 0}
+              <svg
+                class="annotation-layer"
+                viewBox={`0 0 ${editor.document.capture.width} ${editor.document.capture.height}`}
+                aria-hidden="true"
+              >
+                {#each svgAnnotations as annotation (annotation.id)}
+                  {#if annotation.kind === "blur"}
+                    {@render renderBlur(annotation)}
+                  {:else if annotation.kind === "highlight"}
+                    {@render renderHighlight(annotation)}
+                  {:else if annotation.kind === "pen"}
+                    {@render renderPen(annotation)}
+                  {:else if annotation.kind === "arrow"}
+                    {@render renderArrow(annotation)}
+                  {:else if annotation.kind === "shape"}
+                    {@render renderShape(annotation)}
+                  {/if}
+                {/each}
+              </svg>
+            {/if}
+            {#if (groupIndex === groups.length - 1 && editor.textDraft) || group.some((a) => a.kind === "text")}
+              <div class="text-annotation-layer">
+                {#each group as annotation (annotation.id)}
+                  {#if annotation.kind === "text"}
+                    <div
+                      class="text-annotation"
+                      class:has-background={annotation.background}
+                      style={editor.textStyle(annotation)}
+                    >
+                      {annotation.text}
+                    </div>
+                  {/if}
+                {/each}
+                {#if groupIndex === groups.length - 1 && editor.textDraft}
+                  {@const draft = editor.textDraft}
+                  <input
+                    type="text"
+                    class="text-draft-input"
+                    class:has-background={draft.background}
+                    style={editor.textStyle(draft)}
+                    size={Math.max(8, draft.text.length + 2)}
+                    value={draft.text}
+                    onpointerdown={keepTextDraftFocus}
+                    oninput={handleTextInput}
+                    onkeydown={handleTextKeydown}
+                    onblur={handleTextBlur}
+                    use:autofocus
+                  />
+                {/if}
+              </div>
+            {/if}
           </div>
         {/each}
         {#if editor.activeTool === "color" && editor.colorSample}
-          <div class="color-sample-preview" style={samplePreviewStyle(editor.colorSample, editor.document.zoom)}>
+          <div
+            class="color-sample-preview"
+            style={samplePreviewStyle(editor.colorSample, editor.document.zoom)}
+          >
             <span style={`background: ${editor.colorSample.color};`}></span>
           </div>
         {/if}
         {#if editor.activeTool === "erase" && editor.eraserPointer}
-          <div class="eraser-preview" style={eraserStyle(editor.eraserPointer, editor.eraserRadius, editor.document.zoom)}></div>
+          <div
+            class="eraser-preview"
+            style={eraserStyle(editor.eraserPointer, editor.eraserRadius, editor.document.zoom)}
+          ></div>
         {/if}
         {#if editor.activeTool === "erase-area" && editor.eraseAreaPointer}
-          <div class="eraser-preview" style={eraserStyle(editor.eraseAreaPointer, editor.eraseAreaWidth / 2, editor.document.zoom)}></div>
+          <div
+            class="eraser-preview"
+            style={eraserStyle(
+              editor.eraseAreaPointer,
+              editor.eraseAreaWidth / 2,
+              editor.document.zoom,
+            )}
+          ></div>
         {/if}
         {#if editor.activeTool === "select" && editor.selectedAnnotationBounds}
-          <div class="selection-outline" style={selectionStyle(editor.selectedAnnotationBounds, editor.document.zoom)}>
+          <div
+            class="selection-outline"
+            style={selectionStyle(editor.selectedAnnotationBounds, editor.document.zoom)}
+          >
             <span></span>
             <span></span>
             <span></span>
@@ -491,7 +543,10 @@
         {/if}
         {#if editor.activeTool === "region" && (editor.regionDraft ?? editor.regionRect)}
           {@const region = (editor.regionDraft ?? editor.regionRect)!}
-          <div class="selection-outline region-selection" style={cropStyle(region, editor.document.zoom)}></div>
+          <div
+            class="selection-outline region-selection"
+            style={cropStyle(region, editor.document.zoom)}
+          ></div>
         {/if}
         {#if visibleCrop && editor.activeTool === "crop"}
           <div class="crop-selection" style={cropStyle(visibleCrop, editor.document.zoom)}>
@@ -508,17 +563,23 @@
                 aria-hidden="true"
               >
                 <polyline
-                  points={editor.cutPreviewSeamPoints(visibleCut, "start")
+                  points={editor
+                    .cutPreviewSeamPoints(visibleCut, "start")
                     .map((p) => `${p.x - visibleCut.x},${p.y - visibleCut.y}`)
                     .join(" ")}
                 />
                 <polyline
-                  points={editor.cutPreviewSeamPoints(visibleCut, "end")
+                  points={editor
+                    .cutPreviewSeamPoints(visibleCut, "end")
                     .map((p) => `${p.x - visibleCut.x},${p.y - visibleCut.y}`)
                     .join(" ")}
                 />
               </svg>
-              <span>{editor.cutAxis === "horizontal" ? Math.round(visibleCut.height) : Math.round(visibleCut.width)}px</span>
+              <span>
+                {editor.cutAxis === "horizontal"
+                  ? Math.round(visibleCut.height)
+                  : Math.round(visibleCut.width)}px
+              </span>
             </div>
           {/if}
         {/if}
@@ -534,12 +595,17 @@
     z-index: 1;
     pointer-events: none;
   }
-  .pasted-section, .cut-source {
+  .pasted-section,
+  .cut-source {
     position: absolute;
     pointer-events: none;
   }
-  .cut-source { background: #ffffff; }
-  .region-selection { border-style: dashed; }
+  .cut-source {
+    background: #ffffff;
+  }
+  .region-selection {
+    border-style: dashed;
+  }
 
   .canvas-stage {
     position: relative;

@@ -37,12 +37,12 @@ describe("version of record", () => {
       "package-lock.json": lock,
       'package-lock.json packages[""].version': lockRootPackageVersion,
       "Cargo.toml": cargo,
-      "tauri.conf.json": tauri
+      "tauri.conf.json": tauri,
     }).toEqual({
       "package-lock.json": pkg,
       'package-lock.json packages[""].version': pkg,
       "Cargo.toml": pkg,
-      "tauri.conf.json": pkg
+      "tauri.conf.json": pkg,
     });
   });
 });

@@ -8,18 +8,18 @@ import type { PendingUpdate } from "./updaterCommands";
 vi.mock("./updaterCommands", () => ({
   checkForUpdates: vi.fn(),
   relaunch: vi.fn(),
-  openReleasesPage: vi.fn()
+  openReleasesPage: vi.fn(),
 }));
 
 // Logging is fire-and-forget over IPC and would reject under jsdom.
 vi.mock("./diagnosticsLog", () => ({
   logError: vi.fn(),
-  logWarn: vi.fn()
+  logWarn: vi.fn(),
 }));
 
 vi.mock("./bindings", () => ({
   commands: { updateTransition: vi.fn() },
-  events: { updateCheckRequested: { listen: vi.fn() } }
+  events: { updateCheckRequested: { listen: vi.fn() } },
 }));
 
 const { checkForUpdates, relaunch, openReleasesPage } = await import("./updaterCommands");
@@ -39,7 +39,7 @@ function pending(version = "26.8.0", overrides: Partial<PendingUpdate> = {}): Pe
     download: vi.fn().mockResolvedValue(undefined),
     install: vi.fn().mockResolvedValue(undefined),
     close: vi.fn().mockResolvedValue(undefined),
-    ...overrides
+    ...overrides,
   };
 }
 
@@ -102,7 +102,7 @@ describe("UpdateState.check", () => {
     checkMock.mockReturnValue(
       new Promise<null>((resolve) => {
         release = resolve;
-      })
+      }),
     );
     const state = new UpdateState();
 
@@ -149,7 +149,7 @@ describe("UpdateState.installAndRestart", () => {
     expect(seen).toEqual([
       { kind: "downloading", version: "26.8.0", downloaded: 0, total: 100 },
       { kind: "downloading", version: "26.8.0", downloaded: 40, total: 100 },
-      { kind: "installing", version: "26.8.0" }
+      { kind: "installing", version: "26.8.0" },
     ]);
     expect(relaunchMock).toHaveBeenCalledTimes(1);
     expect(state.phase).toEqual({ kind: "installing", version: "26.8.0" });
@@ -169,7 +169,7 @@ describe("UpdateState.installAndRestart", () => {
             order.push("flush finished");
             resolve();
           };
-        })
+        }),
     );
     const download = vi.fn<PendingUpdate["download"]>(async () => {
       order.push("download");
@@ -207,7 +207,7 @@ describe("UpdateState.installAndRestart", () => {
     expect(relaunchMock).toHaveBeenCalledTimes(1);
     expect(logWarn).toHaveBeenCalledWith(
       "Could not flush pending work before installing the update",
-      expect.any(Error)
+      expect.any(Error),
     );
   });
 
@@ -260,9 +260,14 @@ describe("UpdateState.installAndRestart", () => {
   });
 
   it("releases the downloaded package after install fails and releases a superseded check", async () => {
-    const failed = pending("1.0.0", { install: vi.fn().mockRejectedValue(new Error("not writable")) });
+    const failed = pending("1.0.0", {
+      install: vi.fn().mockRejectedValue(new Error("not writable")),
+    });
     const replaced = pending("1.0.0");
-    checkMock.mockResolvedValueOnce(failed).mockResolvedValueOnce(replaced).mockResolvedValueOnce(null);
+    checkMock
+      .mockResolvedValueOnce(failed)
+      .mockResolvedValueOnce(replaced)
+      .mockResolvedValueOnce(null);
     const state = new UpdateState();
     await state.check("manual");
     await state.installAndRestart();
@@ -301,21 +306,24 @@ describe("UpdateState.scheduleStartupCheck", () => {
     expect(checkMock).not.toHaveBeenCalled();
   });
 
-  it.each([true, false])("waits for the stored opt-in (%s) even after a slow load", async (enabled) => {
-    vi.useFakeTimers();
-    checkMock.mockResolvedValue(null);
-    const state = new UpdateState();
-    const store = { settingsLoaded: false, settings: { checkForUpdatesOnStartup: true } };
-    expect(state.scheduleStartupCheck(store)).toBeUndefined();
-    await vi.advanceTimersByTimeAsync(2 * STARTUP_CHECK_DELAY_MS);
-    expect(checkMock).not.toHaveBeenCalled();
+  it.each([true, false])(
+    "waits for the stored opt-in (%s) even after a slow load",
+    async (enabled) => {
+      vi.useFakeTimers();
+      checkMock.mockResolvedValue(null);
+      const state = new UpdateState();
+      const store = { settingsLoaded: false, settings: { checkForUpdatesOnStartup: true } };
+      expect(state.scheduleStartupCheck(store)).toBeUndefined();
+      await vi.advanceTimersByTimeAsync(2 * STARTUP_CHECK_DELAY_MS);
+      expect(checkMock).not.toHaveBeenCalled();
 
-    store.settingsLoaded = true;
-    store.settings.checkForUpdatesOnStartup = enabled;
-    state.scheduleStartupCheck(store);
-    await vi.advanceTimersByTimeAsync(STARTUP_CHECK_DELAY_MS);
-    expect(checkMock).toHaveBeenCalledTimes(enabled ? 1 : 0);
-  });
+      store.settingsLoaded = true;
+      store.settings.checkForUpdatesOnStartup = enabled;
+      state.scheduleStartupCheck(store);
+      await vi.advanceTimersByTimeAsync(STARTUP_CHECK_DELAY_MS);
+      expect(checkMock).toHaveBeenCalledTimes(enabled ? 1 : 0);
+    },
+  );
 
   it("checks once the delay elapses when enabled", async () => {
     vi.useFakeTimers();
@@ -367,7 +375,7 @@ describe("UpdateState.listenForTrayChecks", () => {
     listenMock.mockReturnValue(
       new Promise<() => void>((resolve) => {
         resolveListen = resolve;
-      })
+      }),
     );
     const state = new UpdateState();
 
@@ -383,7 +391,7 @@ describe("UpdateState.loadTransition", () => {
     transitionMock.mockResolvedValue({
       previousVersion: "26.7.5",
       currentVersion: "26.8.0",
-      updated: true
+      updated: true,
     });
     const state = new UpdateState();
 
@@ -417,17 +425,25 @@ describe("UpdateState.openReleases", () => {
   });
 
   it.each([
-    ["the command reports an error", () => openReleasesMock.mockResolvedValue({ status: "error", error: "no browser" })],
-    ["the command throws", () => openReleasesMock.mockRejectedValue(new Error("ipc down"))]
+    [
+      "the command reports an error",
+      () => openReleasesMock.mockResolvedValue({ status: "error", error: "no browser" }),
+    ],
+    ["the command throws", () => openReleasesMock.mockRejectedValue(new Error("ipc down"))],
   ])("shows an error with the address when %s", async (_name, arrange) => {
     arrange();
     const state = new UpdateState();
-    state.phase = { kind: "error", message: "Couldn't install 26.8.0. Download it manually instead." };
+    state.phase = {
+      kind: "error",
+      message: "Couldn't install 26.8.0. Download it manually instead.",
+    };
 
     await state.openReleases();
 
     expect(state.phase.kind).toBe("error");
-    expect((state.phase as { message: string }).message).toContain("github.com/tstone-1/screenpick/releases");
+    expect((state.phase as { message: string }).message).toContain(
+      "github.com/tstone-1/screenpick/releases",
+    );
     expect(logError).toHaveBeenCalled();
   });
 

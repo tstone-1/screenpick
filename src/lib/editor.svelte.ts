@@ -41,7 +41,7 @@ import {
   type SampledColor,
   type ShapeAnnotation,
   type ShapeKind,
-  type TextAnnotation
+  type TextAnnotation,
 } from "./annotations";
 import {
   arrowGeometry as buildArrowGeometry,
@@ -49,7 +49,7 @@ import {
   renderSelectionPng,
   strokePath as buildStrokePath,
   textStyle as buildTextStyle,
-  type ArrowGeometry
+  type ArrowGeometry,
 } from "./annotationRendering";
 import {
   DocumentStore,
@@ -60,7 +60,7 @@ import {
   type CaptureWorkspaceState,
   type EditorSnapshot,
   type EditorView,
-  type RecentCapture
+  type RecentCapture,
 } from "./documentStore.svelte";
 import {
   copyCapturePath as copyCapturePathOp,
@@ -68,7 +68,7 @@ import {
   exportRecentCaptures as exportRecentCapturesOp,
   revealCapture as revealCaptureOp,
   saveFlattenedPng,
-  slugifyCaptureTitle
+  slugifyCaptureTitle,
 } from "./editorExport";
 import { errorText } from "./errorText";
 
@@ -86,7 +86,7 @@ export type {
   Point,
   ShapeAnnotation,
   ShapeKind,
-  TextAnnotation
+  TextAnnotation,
 };
 // Re-exported (like slugifyCaptureTitle) so +page.svelte keeps taking its
 // editor surface from this one module rather than reaching into the store.
@@ -192,7 +192,7 @@ export const SHAPE_LABELS: Record<ShapeKind, string> = {
   rectangle: "Rectangle",
   ellipse: "Ellipse",
   triangle: "Triangle",
-  diamond: "Diamond"
+  diamond: "Diamond",
 };
 export const SHAPE_KINDS = Object.keys(SHAPE_LABELS) as ShapeKind[];
 
@@ -352,14 +352,14 @@ export class EditorState {
   canUndo = $derived(this.historyPast.length > 0);
   canRedo = $derived(this.historyFuture.length > 0);
   selectedAnnotation = $derived(
-    this.annotations.find((annotation) => annotation.id === this.selectedAnnotationId) ?? null
+    this.annotations.find((annotation) => annotation.id === this.selectedAnnotationId) ?? null,
   );
   selectedAnnotationBounds = $derived(
-    this.selectedAnnotation ? annotationBounds(this.selectedAnnotation) : null
+    this.selectedAnnotation ? annotationBounds(this.selectedAnnotation) : null,
   );
   // Where the stage draws the bend handle; null unless an arrow is selected.
   selectedArrowBendHandle = $derived(
-    this.selectedAnnotation?.kind === "arrow" ? arrowBendHandle(this.selectedAnnotation) : null
+    this.selectedAnnotation?.kind === "arrow" ? arrowBendHandle(this.selectedAnnotation) : null,
   );
   selectionCanBringForward = $derived.by(() => this.#selectionLayerIndex().forward);
   selectionCanSendBackward = $derived.by(() => this.#selectionLayerIndex().backward);
@@ -503,7 +503,7 @@ export class EditorState {
       fitZoom,
       mode: "fit",
       panX: 0,
-      panY: 0
+      panY: 0,
     };
   }
 
@@ -561,7 +561,7 @@ export class EditorState {
     // arrived belongs to nobody and would reappear at the next launch.
     const stillOpen = this.document?.capture.path === original.path;
     const inRecents = this.#documentStore.recentCaptures.some(
-      (capture) => capture.path === original.path
+      (capture) => capture.path === original.path,
     );
     if (!stillOpen && !inRecents) {
       this.#documentStore.discardDocument({ ...original, documentId: record.id });
@@ -569,7 +569,8 @@ export class EditorState {
     }
     if (!this.#createdIdentities.has(original.path)) {
       this.#createdIdentities.set(original.path, {
-        documentId: record.id, currentPath: record.currentPath
+        documentId: record.id,
+        currentPath: record.currentPath,
       });
     }
     // Match by path, NOT by object identity (`capture === original`, which this
@@ -598,7 +599,7 @@ export class EditorState {
       ...capture,
       documentId: record.id,
       currentPath: record.currentPath,
-      dirty: record.dirty
+      dirty: record.dirty,
     });
 
     this.#documentStore.upgradeRecentCapture(matches, upgrade);
@@ -614,7 +615,7 @@ export class EditorState {
     // next way this can break.
     if (this.document?.capture.path === original.path && !this.document.capture.documentId) {
       logWarn(
-        `document identity not attached to the open capture (id=${record.id}, path=${original.path})`
+        `document identity not attached to the open capture (id=${record.id}, path=${original.path})`,
       );
     }
     if (this.currentCapture && matches(this.currentCapture)) {
@@ -644,7 +645,7 @@ export class EditorState {
   async loadPersistedDocuments(): Promise<void> {
     await this.#documentStore.loadPersistedDocuments(
       this.document?.capture ?? null,
-      this.currentCapture
+      this.currentCapture,
     );
   }
 
@@ -679,8 +680,7 @@ export class EditorState {
       this.selectionDrag?.historyRecorded === true ||
       this.eraserDrag?.historyRecorded === true ||
       this.#selectionEditDirty;
-    const needsSave =
-      this.#saveTimer || gestureMoved || (pendingCreate && annotations.length > 0);
+    const needsSave = this.#saveTimer || gestureMoved || (pendingCreate && annotations.length > 0);
     if (this.#saveTimer) clearTimeout(this.#saveTimer);
     this.#saveTimer = null;
     if (!capture || !needsSave) return;
@@ -712,7 +712,9 @@ export class EditorState {
   }
 
   #withDocumentIdentity(capture: RecentCapture): RecentCapture {
-    return capture.documentId ? capture : { ...capture, ...this.#createdIdentities.get(capture.path) };
+    return capture.documentId
+      ? capture
+      : { ...capture, ...this.#createdIdentities.get(capture.path) };
   }
 
   // Write the current document's annotation layer + a freshly flattened
@@ -721,14 +723,16 @@ export class EditorState {
   // reflect the returned dirty/currentPath back onto `document`/`currentCapture`
   // — the two fields DocumentStore can't reach itself (see the seam comment
   // above class EditorState).
-  async #persistCurrentDocument(options: { replaceBase?: boolean } = {}): Promise<DocumentRecord | null> {
+  async #persistCurrentDocument(
+    options: { replaceBase?: boolean } = {},
+  ): Promise<DocumentRecord | null> {
     return this.#persistCapture(this.document?.capture, this.annotations, options);
   }
 
   async #persistCapture(
     original: RecentCapture | undefined,
     annotations: Annotation[],
-    options: { replaceBase?: boolean; reuseRender?: boolean } = {}
+    options: { replaceBase?: boolean; reuseRender?: boolean } = {},
   ): Promise<DocumentRecord | null> {
     if (original && !original.documentId) await this.#settlePendingCreate(original);
     const capture = original && this.#withDocumentIdentity(original);
@@ -740,7 +744,7 @@ export class EditorState {
       // nothing in the log to say so. Say so.
       if (capture && (annotations.length > 0 || options.replaceBase)) {
         logWarn(
-          `save skipped: capture has no documentId (path=${capture.path}, annotations=${annotations.length}, replaceBase=${options.replaceBase === true})`
+          `save skipped: capture has no documentId (path=${capture.path}, annotations=${annotations.length}, replaceBase=${options.replaceBase === true})`,
         );
       }
       return null;
@@ -782,7 +786,7 @@ export class EditorState {
       zoom: rounded,
       panX: pan.x,
       panY: pan.y,
-      mode: "custom"
+      mode: "custom",
     };
   }
 
@@ -795,7 +799,7 @@ export class EditorState {
       zoom: fitZoom,
       mode: "fit",
       panX: 0,
-      panY: 0
+      panY: 0,
     };
   }
 
@@ -804,7 +808,11 @@ export class EditorState {
   // undo history.
   panBy(dx: number, dy: number) {
     if (!this.document) return;
-    const pan = this.#clampPan(this.document.panX + dx, this.document.panY + dy, this.document.zoom);
+    const pan = this.#clampPan(
+      this.document.panX + dx,
+      this.document.panY + dy,
+      this.document.zoom,
+    );
     this.document = { ...this.document, panX: pan.x, panY: pan.y };
   }
 
@@ -866,7 +874,7 @@ export class EditorState {
       fitZoom,
       zoom,
       panX: pan.x,
-      panY: pan.y
+      panY: pan.y,
     };
   }
 
@@ -952,12 +960,20 @@ export class EditorState {
     return this.#artifactForSnapshot(source, this.#annotationsForCapture(source));
   }
 
-  async #artifactForSnapshot(source: RecentCapture, annotations: Annotation[], reuseRender = false): Promise<string> {
+  async #artifactForSnapshot(
+    source: RecentCapture,
+    annotations: Annotation[],
+    reuseRender = false,
+  ): Promise<string> {
     const saved = await this.#persistCapture(source, annotations, { reuseRender });
     if (saved) return saved.currentPath;
     // A clean in-memory capture already is its flattened PNG. Never substitute
     // it for an edited document, or a stale current.png after a failed save.
-    if (!source.documentId && !this.#withDocumentIdentity(source).documentId && annotations.length === 0) {
+    if (
+      !source.documentId &&
+      !this.#withDocumentIdentity(source).documentId &&
+      annotations.length === 0
+    ) {
       return source.path;
     }
     throw new Error(this.persistError || "Could not save the selected screenshot.");
@@ -978,7 +994,11 @@ export class EditorState {
     return copyToClipboardOp(source, this.#annotationsForCapture(source));
   }
 
-  async dragCaptures(captures: RecentCapture[], preview: string, signal: AbortSignal): Promise<string | null> {
+  async dragCaptures(
+    captures: RecentCapture[],
+    preview: string,
+    signal: AbortSignal,
+  ): Promise<string | null> {
     if (!captures.length) return null;
     try {
       const snapshots = this.#handoffSnapshots(captures);
@@ -1011,7 +1031,8 @@ export class EditorState {
   }
 
   startRegionDrag(event: PointerEvent) {
-    if (!this.document || this.activeTool !== "region" || event.button !== 0 || this.regionPending) return;
+    if (!this.document || this.activeTool !== "region" || event.button !== 0 || this.regionPending)
+      return;
     const start = this.#pointInImage(event);
     if (!start) return;
     event.preventDefault();
@@ -1023,7 +1044,8 @@ export class EditorState {
 
   updateRegionDrag(event: PointerEvent) {
     const point = this.#pointInImage(event);
-    if (this.regionDragStart && point) this.regionDraft = this.#rectFromPoints(this.regionDragStart, point);
+    if (this.regionDragStart && point)
+      this.regionDraft = this.#rectFromPoints(this.regionDragStart, point);
   }
 
   finishRegionDrag(event: PointerEvent) {
@@ -1071,7 +1093,13 @@ export class EditorState {
       // whether the selection alone is small. The paste-back lands next to the
       // cover this cut adds, so the cover counts too.
       const id = this.#nextAnnotationId;
-      if (cut && !this.#imageFits({ kind: "image", id, rect, dataUrl: null }, { kind: "image", id: id + 1, rect, dataUrl })) {
+      if (
+        cut &&
+        !this.#imageFits(
+          { kind: "image", id, rect, dataUrl: null },
+          { kind: "image", id: id + 1, rect, dataUrl },
+        )
+      ) {
         return "Selection copied; it is too large to cut. Select a smaller area.";
       }
       if (cut) {
@@ -1079,8 +1107,14 @@ export class EditorState {
           generation !== this.#regionGeneration ||
           this.document?.capture.path !== capture.path ||
           JSON.stringify(this.annotations) !== before
-        ) return "Selection copied; image changed, so the cut was cancelled.";
-        const cover: ImageAnnotation = { kind: "image", id: this.#nextAnnotationId, rect, dataUrl: null };
+        )
+          return "Selection copied; image changed, so the cut was cancelled.";
+        const cover: ImageAnnotation = {
+          kind: "image",
+          id: this.#nextAnnotationId,
+          rect,
+          dataUrl: null,
+        };
         if (!this.#imageFits(cover)) return "Selection copied; document is too large to cut.";
         this.#recordHistory();
         this.#nextAnnotationId++;
@@ -1096,14 +1130,18 @@ export class EditorState {
   }
 
   #imageFits(...images: ImageAnnotation[]): boolean {
-    return new TextEncoder().encode(JSON.stringify([...this.annotations, ...images])).length < 8 * 1024 * 1024 - 1024;
+    return (
+      new TextEncoder().encode(JSON.stringify([...this.annotations, ...images])).length <
+      8 * 1024 * 1024 - 1024
+    );
   }
 
   pasteRegion(): string | null {
     if (!this.document || !this.regionClipboard || this.regionPending) return null;
     const { rect, dataUrl } = this.regionClipboard;
     const capture = this.document.capture;
-    if (rect.width > capture.width || rect.height > capture.height) return "Selection is larger than this screenshot.";
+    if (rect.width > capture.width || rect.height > capture.height)
+      return "Selection is larger than this screenshot.";
     const image: ImageAnnotation = {
       kind: "image",
       id: this.#nextAnnotationId,
@@ -1111,10 +1149,11 @@ export class EditorState {
       rect: {
         ...rect,
         x: Math.min(rect.x + 16, capture.width - rect.width),
-        y: Math.min(rect.y + 16, capture.height - rect.height)
-      }
+        y: Math.min(rect.y + 16, capture.height - rect.height),
+      },
     };
-    if (!this.#imageFits(image)) return "Document is too large to paste this selection. Select a smaller area.";
+    if (!this.#imageFits(image))
+      return "Document is too large to paste this selection. Select a smaller area.";
     this.#recordHistory();
     this.#nextAnnotationId++;
     this.annotations = [...this.annotations, image];
@@ -1217,17 +1256,11 @@ export class EditorState {
       this.cancelRegion();
       return true;
     }
-    if (
-      this.activeTool === "crop" &&
-      (this.cropRect || this.cropDraft || this.cropDragStart)
-    ) {
+    if (this.activeTool === "crop" && (this.cropRect || this.cropDraft || this.cropDragStart)) {
       this.cancelCrop();
       return true;
     }
-    if (
-      this.activeTool === "cut" &&
-      (this.cutBand || this.cutDraft || this.cutDragStart)
-    ) {
+    if (this.activeTool === "cut" && (this.cutBand || this.cutDraft || this.cutDragStart)) {
       this.cancelCut();
       return true;
     }
@@ -1291,74 +1324,74 @@ export class EditorState {
         onPointerDown: (e) => this.startRegionDrag(e),
         onPointerMove: (e) => this.updateRegionDrag(e),
         onPointerUp: (e) => this.finishRegionDrag(e),
-        onPointerCancel: () => this.cancelRegion()
+        onPointerCancel: () => this.cancelRegion(),
       },
       select: {
         onPointerDown: (e) => this.startSelectionDrag(e),
         onPointerMove: (e) => this.updateSelectionDrag(e),
         onPointerUp: (e) => this.finishSelectionDrag(e),
-        onPointerCancel: () => this.cancelSelectionDrag()
+        onPointerCancel: () => this.cancelSelectionDrag(),
       },
       crop: {
         onPointerDown: (e) => this.startCropDrag(e),
         onPointerMove: (e) => this.updateCropDrag(e),
         onPointerUp: (e) => this.finishCropDrag(e),
-        onPointerCancel: () => this.cancelCrop()
+        onPointerCancel: () => this.cancelCrop(),
       },
       cut: {
         onPointerDown: (e) => this.startCutDrag(e),
         onPointerMove: (e) => this.updateCutDrag(e),
         onPointerUp: (e) => this.finishCutDrag(e),
-        onPointerCancel: () => this.cancelCut()
+        onPointerCancel: () => this.cancelCut(),
       },
       pen: {
         onPointerDown: (e) => this.startPenStroke(e),
         onPointerMove: (e) => this.updatePenStroke(e),
         onPointerUp: (e) => this.finishPenStroke(e),
-        onPointerCancel: () => this.cancelPenStroke()
+        onPointerCancel: () => this.cancelPenStroke(),
       },
       arrow: {
         onPointerDown: (e) => this.startArrowDrag(e),
         onPointerMove: (e) => this.updateArrowDrag(e),
         onPointerUp: (e) => this.finishArrowDrag(e),
-        onPointerCancel: () => this.cancelArrowDrag()
+        onPointerCancel: () => this.cancelArrowDrag(),
       },
       shape: {
         onPointerDown: (e) => this.startShapeDrag(e),
         onPointerMove: (e) => this.updateShapeDrag(e),
         onPointerUp: (e) => this.finishShapeDrag(e),
-        onPointerCancel: () => this.cancelShapeDrag()
+        onPointerCancel: () => this.cancelShapeDrag(),
       },
       highlight: {
         onPointerDown: (e) => this.startHighlightDrag(e),
         onPointerMove: (e) => this.updateHighlightDrag(e),
         onPointerUp: (e) => this.finishHighlightDrag(e),
-        onPointerCancel: () => this.cancelHighlightDrag()
+        onPointerCancel: () => this.cancelHighlightDrag(),
       },
       blur: {
         onPointerDown: (e) => this.startBlurDrag(e),
         onPointerMove: (e) => this.updateBlurDrag(e),
         onPointerUp: (e) => this.finishBlurDrag(e),
-        onPointerCancel: () => this.cancelBlurDrag()
+        onPointerCancel: () => this.cancelBlurDrag(),
       },
       erase: {
         onPointerDown: (e) => this.startErase(e),
         onPointerMove: (e) => this.updateErase(e),
         onPointerUp: (e) => this.finishErase(e),
-        onPointerCancel: () => this.cancelErase()
+        onPointerCancel: () => this.cancelErase(),
       },
       "erase-area": {
         onPointerDown: (e) => this.startEraseArea(e),
         onPointerMove: (e) => this.updateEraseArea(e),
         onPointerUp: (e) => this.finishEraseArea(e),
-        onPointerCancel: () => this.cancelEraseArea()
+        onPointerCancel: () => this.cancelEraseArea(),
       },
       text: {
-        onPointerCancel: () => this.cancelTextDraft()
+        onPointerCancel: () => this.cancelTextDraft(),
       },
       color: {
         onPointerMove: (e) => this.previewColorSample(e),
-        onPointerCancel: () => this.clearColorSample()
+        onPointerCancel: () => this.clearColorSample(),
       },
       hand: {
         onPointerDown: (e) => {
@@ -1366,8 +1399,8 @@ export class EditorState {
         },
         onPointerMove: (e) => this.updatePan(e),
         onPointerUp: () => this.finishPan(),
-        onPointerCancel: () => this.finishPan()
-      }
+        onPointerCancel: () => this.finishPan(),
+      },
     };
   }
 
@@ -1383,7 +1416,7 @@ export class EditorState {
       id: this.#nextAnnotationId++,
       points: [start],
       color: this.penColor,
-      width: this.penWidth
+      width: this.penWidth,
     };
   }
 
@@ -1395,7 +1428,7 @@ export class EditorState {
     if (last && Math.hypot(point.x - last.x, point.y - last.y) < 1) return;
     this.penDraft = {
       ...this.penDraft,
-      points: [...this.penDraft.points, point]
+      points: [...this.penDraft.points, point],
     };
   }
 
@@ -1427,7 +1460,7 @@ export class EditorState {
       start,
       end: start,
       color: this.penColor,
-      width: this.penWidth
+      width: this.penWidth,
     };
   }
 
@@ -1447,7 +1480,7 @@ export class EditorState {
     if (!draft || !end || !capture) return;
     this.arrowDraft = {
       ...draft,
-      end: this.#constrainHeld ? snapToAngleStep(draft.start, end, capture) : end
+      end: this.#constrainHeld ? snapToAngleStep(draft.start, end, capture) : end,
     };
   }
 
@@ -1459,7 +1492,8 @@ export class EditorState {
     if (this.#constrainHeld === held) return;
     this.#constrainHeld = held;
     if (this.arrowDraft && this.activeTool === "arrow") this.#redrawArrowDraft();
-    if (this.shapeDraft && this.activeTool === "shape") this.#redrawRectDraft(this.#shapeRectDrag());
+    if (this.shapeDraft && this.activeTool === "shape")
+      this.#redrawRectDraft(this.#shapeRectDrag());
   }
 
   finishArrowDrag(event: PointerEvent) {
@@ -1511,9 +1545,9 @@ export class EditorState {
         color: this.penColor,
         width: this.penWidth,
         fill: this.shapeFill,
-        fillOpacity: this.shapeFillOpacity
+        fillOpacity: this.shapeFillOpacity,
       }),
-      selectOnPlace: true
+      selectOnPlace: true,
     };
   }
 
@@ -1534,11 +1568,11 @@ export class EditorState {
         id,
         rect: { x: start.x, y: start.y, width: 0, height: 0 },
         color: this.penColor,
-        opacity: this.highlightOpacity
+        opacity: this.highlightOpacity,
       }),
       // Highlighting is a repeat action — auto-selecting after each one would
       // knock the user out of the tool between strokes.
-      selectOnPlace: false
+      selectOnPlace: false,
     };
   }
 
@@ -1558,9 +1592,9 @@ export class EditorState {
         kind: "blur",
         id,
         rect: { x: start.x, y: start.y, width: 0, height: 0 },
-        radius: this.blurRadius
+        radius: this.blurRadius,
       }),
-      selectOnPlace: false
+      selectOnPlace: false,
     };
   }
 
@@ -1697,7 +1731,7 @@ export class EditorState {
       color: this.penColor,
       fontSize: this.textFontSize,
       background: this.textBackground,
-      backgroundOpacity: this.textBackgroundOpacity
+      backgroundOpacity: this.textBackgroundOpacity,
     };
   }
 
@@ -1740,15 +1774,14 @@ export class EditorState {
     if (
       handle &&
       this.selectedAnnotationId !== null &&
-      Math.hypot(point.x - handle.x, point.y - handle.y) <=
-        BEND_HANDLE_GRAB_PX / this.document.zoom
+      Math.hypot(point.x - handle.x, point.y - handle.y) <= BEND_HANDLE_GRAB_PX / this.document.zoom
     ) {
       this.imageFrame?.setPointerCapture(event.pointerId);
       this.selectionDrag = {
         id: this.selectedAnnotationId,
         last: point,
         historyRecorded: false,
-        bend: true
+        bend: true,
       };
       return;
     }
@@ -1770,7 +1803,7 @@ export class EditorState {
     this.selectionDrag = {
       id: hit.id,
       last: point,
-      historyRecorded: false
+      historyRecorded: false,
     };
   }
 
@@ -1809,12 +1842,12 @@ export class EditorState {
       this.#recordHistory();
     }
     this.annotations = this.annotations.map((entry) =>
-      entry.id === drag.id ? translateAnnotation(entry, delta.x, delta.y) : entry
+      entry.id === drag.id ? translateAnnotation(entry, delta.x, delta.y) : entry,
     );
     this.selectionDrag = {
       ...drag,
       last: point,
-      historyRecorded: true
+      historyRecorded: true,
     };
   }
 
@@ -1873,13 +1906,17 @@ export class EditorState {
 
   deleteSelectedAnnotation() {
     if (this.selectedAnnotationId === null) return;
-    const exists = this.annotations.some((annotation) => annotation.id === this.selectedAnnotationId);
+    const exists = this.annotations.some(
+      (annotation) => annotation.id === this.selectedAnnotationId,
+    );
     if (!exists) {
       this.clearSelection();
       return;
     }
     this.#recordHistory();
-    this.annotations = this.annotations.filter((annotation) => annotation.id !== this.selectedAnnotationId);
+    this.annotations = this.annotations.filter(
+      (annotation) => annotation.id !== this.selectedAnnotationId,
+    );
     this.clearSelection();
   }
 
@@ -1892,7 +1929,7 @@ export class EditorState {
     const index = siblings.findIndex((annotation) => annotation.id === target.id);
     return {
       forward: index >= 0 && index < siblings.length - 1,
-      backward: index > 0
+      backward: index > 0,
     };
   }
 
@@ -1914,7 +1951,9 @@ export class EditorState {
 
     const reordered = siblings.slice();
     mutateSiblings(reordered, index);
-    if (reordered.every((annotation, siblingIndex) => annotation.id === siblings[siblingIndex].id)) {
+    if (
+      reordered.every((annotation, siblingIndex) => annotation.id === siblings[siblingIndex].id)
+    ) {
       return;
     }
 
@@ -1983,7 +2022,7 @@ export class EditorState {
     this.annotations = this.annotations.map((annotation) =>
       annotation.id === target.id && annotation.kind === "arrow"
         ? { ...annotation, start: annotation.end, end: annotation.start }
-        : annotation
+        : annotation,
     );
   }
 
@@ -2083,7 +2122,7 @@ export class EditorState {
       id: this.#nextAnnotationId++,
       points: [start],
       width: this.eraseAreaWidth,
-      color: this.eraseAreaTransparent ? null : this.eraseAreaColor
+      color: this.eraseAreaTransparent ? null : this.eraseAreaColor,
     };
   }
 
@@ -2097,7 +2136,7 @@ export class EditorState {
     if (last && Math.hypot(point.x - last.x, point.y - last.y) < 1) return;
     this.eraseAreaDraft = {
       ...this.eraseAreaDraft,
-      points: [...this.eraseAreaDraft.points, point]
+      points: [...this.eraseAreaDraft.points, point],
     };
   }
 
@@ -2176,7 +2215,7 @@ export class EditorState {
       color: CUT_SEAM_COLOR_DEFAULT,
       width: CUT_SEAM_WIDTH_DEFAULT,
       amplitude: CUT_SEAM_AMPLITUDE_DEFAULT,
-      period: CUT_SEAM_PERIOD_DEFAULT
+      period: CUT_SEAM_PERIOD_DEFAULT,
     });
   }
 
@@ -2205,18 +2244,19 @@ export class EditorState {
         cropX,
         cropY,
         Math.round(cropRect.width),
-        Math.round(cropRect.height)
+        Math.round(cropRect.height),
       );
       if (result.status === "error") {
         return result.error || "Crop failed.";
       }
-      if (generation !== this.#documentGeneration) return this.#discardStaleResult("crop", result.data.path);
+      if (generation !== this.#documentGeneration)
+        return this.#discardStaleResult("crop", result.data.path);
       const survivors = cropAnnotations(
         this.annotations,
         cropX,
         cropY,
         result.data.width,
-        result.data.height
+        result.data.height,
       );
       // Deliberately here and not before the IPC above: the crop and the
       // create then overlap instead of queueing, and this is the last moment
@@ -2263,7 +2303,7 @@ export class EditorState {
     return this.#documentStore.isDocumentDirty(
       this.#withDocumentIdentity(capture),
       this.document ? workspaceKeyFor(this.document.capture) : undefined,
-      this.annotations.length
+      this.annotations.length,
     );
   }
 
@@ -2327,7 +2367,7 @@ export class EditorState {
       currentCapture: this.currentCapture,
       cropRect: this.cropRect,
       annotations: this.annotations,
-      nextAnnotationId: this.#nextAnnotationId
+      nextAnnotationId: this.#nextAnnotationId,
     };
   }
 
@@ -2335,7 +2375,8 @@ export class EditorState {
     this.#documentGeneration += 1;
     const live = this.document;
     this.document = snapshot.document && {
-      ...snapshot.document, capture: this.#withDocumentIdentity(snapshot.document.capture)
+      ...snapshot.document,
+      capture: this.#withDocumentIdentity(snapshot.document.capture),
     };
     // Zoom and pan are where the user is looking, not document content, so an
     // undo or redo that stays on the same image leaves them alone. Across a
@@ -2353,10 +2394,11 @@ export class EditorState {
         fitZoom: live.fitZoom,
         mode: live.mode,
         panX: live.panX,
-        panY: live.panY
+        panY: live.panY,
       };
     }
-    this.currentCapture = snapshot.currentCapture && this.#withDocumentIdentity(snapshot.currentCapture);
+    this.currentCapture =
+      snapshot.currentCapture && this.#withDocumentIdentity(snapshot.currentCapture);
     // The strip entry shows the open document's image. A crop or cut put the
     // new image there (#pushRecent); going back across one has to put the old
     // image back, or the strip exports and labels an image the editor no
@@ -2375,7 +2417,7 @@ export class EditorState {
     this.#documentStore.saveWorkspace(this.document.capture, {
       ...this.#snapshot(),
       historyPast: this.historyPast,
-      historyFuture: this.historyFuture
+      historyFuture: this.historyFuture,
     });
     // Flush before the caller switches documents so the outgoing document's
     // pending write isn't cancelled by the next document's reschedule.
@@ -2412,7 +2454,7 @@ export class EditorState {
         start,
         length,
         result.data.width,
-        result.data.height
+        result.data.height,
       );
       const seam: CutSeamAnnotation = {
         kind: "cut",
@@ -2424,7 +2466,7 @@ export class EditorState {
         color: CUT_SEAM_COLOR_DEFAULT,
         width: CUT_SEAM_WIDTH_DEFAULT,
         amplitude: CUT_SEAM_AMPLITUDE_DEFAULT,
-        period: CUT_SEAM_PERIOD_DEFAULT
+        period: CUT_SEAM_PERIOD_DEFAULT,
       };
       const capture = rebasedCapture(this.document.capture, result.data);
       this.historyPast = [...this.historyPast, beforeCut].slice(-HISTORY_LIMIT);
@@ -2462,7 +2504,7 @@ export class EditorState {
     const availableWidth = Math.max(120, this.canvasStage.clientWidth - 112);
     const availableHeight = Math.max(120, this.canvasStage.clientHeight - 112);
     return this.#roundZoom(
-      Math.min(1, availableWidth / capture.width, availableHeight / capture.height)
+      Math.min(1, availableWidth / capture.width, availableHeight / capture.height),
     );
   }
 
@@ -2493,7 +2535,7 @@ export class EditorState {
     const maxY = Math.abs(stageHeight - frameHeight) / 2 + overscrollY;
     return {
       x: this.#clamp(panX, -maxX, maxX),
-      y: this.#clamp(panY, -maxY, maxY)
+      y: this.#clamp(panY, -maxY, maxY),
     };
   }
 
@@ -2516,13 +2558,13 @@ export class EditorState {
       x: this.#clamp(
         Math.round((event.clientX - bounds.left) / this.document.zoom),
         0,
-        this.document.capture.width
+        this.document.capture.width,
       ),
       y: this.#clamp(
         Math.round((event.clientY - bounds.top) / this.document.zoom),
         0,
-        this.document.capture.height
-      )
+        this.document.capture.height,
+      ),
     };
   }
 
@@ -2531,7 +2573,7 @@ export class EditorState {
       x: Math.min(start.x, end.x),
       y: Math.min(start.y, end.y),
       width: Math.abs(end.x - start.x),
-      height: Math.abs(end.y - start.y)
+      height: Math.abs(end.y - start.y),
     };
   }
 
@@ -2543,14 +2585,14 @@ export class EditorState {
         x: 0,
         y: Math.min(start.y, end.y),
         width: capture.width,
-        height: Math.abs(end.y - start.y)
+        height: Math.abs(end.y - start.y),
       };
     }
     return {
       x: Math.min(start.x, end.x),
       y: 0,
       width: Math.abs(end.x - start.x),
-      height: capture.height
+      height: capture.height,
     };
   }
 
@@ -2558,7 +2600,7 @@ export class EditorState {
   // topmost annotation when several overlap, not merely the last one added.
   #annotationAt(
     point: Point,
-    tolerance = Math.max(4, 7 / (this.document?.zoom ?? 1))
+    tolerance = Math.max(4, 7 / (this.document?.zoom ?? 1)),
   ): Annotation | null {
     for (const annotation of annotationsInVisualHitOrder(this.annotations)) {
       if (annotationHitTest(annotation, point, tolerance)) {
@@ -2577,14 +2619,18 @@ export class EditorState {
     const maxDy = Math.max(0, this.document.capture.height - (bounds.y + bounds.height));
     return {
       x: this.#clamp(dx, minDx, maxDx),
-      y: this.#clamp(dy, minDy, maxDy)
+      y: this.#clamp(dy, minDy, maxDy),
     };
   }
 
   async #ensureSampleCanvas(): Promise<SampleCanvas> {
     if (!this.document) throw new Error("No capture loaded.");
     const capture = this.document.capture;
-    if (this.#sampleCanvas && this.#sampleContext && this.#sampleCanvasCapturePath === capture.path) {
+    if (
+      this.#sampleCanvas &&
+      this.#sampleContext &&
+      this.#sampleCanvasCapturePath === capture.path
+    ) {
       return { canvas: this.#sampleCanvas, context: this.#sampleContext };
     }
 
@@ -2624,7 +2670,7 @@ export class EditorState {
   #rememberColor(color: string) {
     this.recentColors = [color, ...this.recentColors.filter((c) => c !== color)].slice(
       0,
-      RECENT_COLOR_LIMIT
+      RECENT_COLOR_LIMIT,
     );
   }
 

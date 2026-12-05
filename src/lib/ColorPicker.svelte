@@ -15,13 +15,7 @@
     ongestureend?: () => void;
   };
 
-  let {
-    label,
-    value,
-    onchange,
-    ongesturestart,
-    ongestureend
-  }: ColorPickerProps = $props();
+  let { label, value, onchange, ongesturestart, ongestureend }: ColorPickerProps = $props();
 
   let hexDraft = $state("");
   const currentColor = $derived(value ?? editor.penColor);
@@ -155,16 +149,7 @@
     border-radius: 50%;
     border: 2px solid #ffffff;
     box-shadow: 0 0 0 1px #ccd3dc;
-    background: conic-gradient(
-      red,
-      #ff8a00,
-      #f0b429,
-      lime,
-      aqua,
-      blue,
-      magenta,
-      red
-    );
+    background: conic-gradient(red, #ff8a00, #f0b429, lime, aqua, blue, magenta, red);
     cursor: pointer;
     overflow: hidden;
   }

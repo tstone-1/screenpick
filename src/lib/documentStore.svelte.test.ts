@@ -14,30 +14,30 @@ const commandsMock = vi.hoisted(() => ({
   createDocument: vi.fn(),
   replaceDocumentBase: vi.fn(),
   deleteDocument: vi.fn().mockResolvedValue({ status: "ok", data: null }),
-  listDocuments: vi.fn()
+  listDocuments: vi.fn(),
 }));
 
 vi.mock("./bindings", () => ({
-  commands: commandsMock
+  commands: commandsMock,
 }));
 
 vi.mock("./editorCommands", () => ({
   saveDocument: vi.fn(),
-  toAssetUrl: (path: string) => `asset://${path}`
+  toAssetUrl: (path: string) => `asset://${path}`,
 }));
 
 // renderFlattenedPng needs a real <canvas>, which this suite's node environment
 // doesn't provide; it is the only export documentStore.svelte.ts takes from
 // this module.
 vi.mock("./annotationRendering", () => ({
-  renderFlattenedPng: vi.fn().mockResolvedValue(new Uint8Array())
+  renderFlattenedPng: vi.fn().mockResolvedValue(new Uint8Array()),
 }));
 
 // The diagnostics log is the recovery signal for a dropped annotation layer
 // (below), so it is mocked to be asserted on rather than to be silenced.
 vi.mock("./diagnosticsLog", () => ({
   logError: vi.fn(),
-  logWarn: vi.fn()
+  logWarn: vi.fn(),
 }));
 
 const {
@@ -45,7 +45,7 @@ const {
   baseFileNameOf,
   recentCapturePatchForRecord,
   recentThumbnailUrl,
-  restoredAnnotationLayer
+  restoredAnnotationLayer,
 } = await import("./documentStore.svelte");
 const { saveDocument } = await import("./editorCommands");
 const { logError } = await import("./diagnosticsLog");
@@ -67,7 +67,7 @@ function capture(overrides: Partial<RecentCapture> & { path: string }): RecentCa
     width: 100,
     height: 100,
     assetUrl: `asset://${overrides.path}`,
-    ...overrides
+    ...overrides,
   };
 }
 
@@ -77,10 +77,10 @@ function penAnnotation(id: number): PenStroke {
     id,
     points: [
       { x: 10, y: 10 },
-      { x: 20, y: 20 }
+      { x: 20, y: 20 },
     ],
     color: "#000000",
-    width: 2
+    width: 2,
   };
 }
 
@@ -96,7 +96,7 @@ function documentRecord(id: string, annotationsJson: string): DocumentRecord {
     dirty: false,
     basePath: `${id}-base.png`,
     currentPath: `${id}-current.png`,
-    annotations: annotationsJson
+    annotations: annotationsJson,
   };
 }
 
@@ -110,7 +110,7 @@ describe("DocumentStore.enforceRetention", () => {
     const store = new DocumentStore();
     const dirtyEntry = capture({ path: "dirty.png", documentId: "dirty-id", dirty: true });
     const cleanEntries = Array.from({ length: 10 }, (_, i) =>
-      capture({ path: `clean${i + 1}.png`, documentId: `clean-${i + 1}` })
+      capture({ path: `clean${i + 1}.png`, documentId: `clean-${i + 1}` }),
     );
     store.recentCaptures = [dirtyEntry, ...cleanEntries];
     // clean-1 is the open document — it must survive despite occupying the
@@ -123,7 +123,7 @@ describe("DocumentStore.enforceRetention", () => {
     const survivingIds = store.recentCaptures.map((c) => c.documentId);
     expect(survivingIds).toEqual([
       "dirty-id",
-      ...cleanEntries.slice(0, CLEAN_DOCUMENT_RETENTION + 1).map((c) => c.documentId)
+      ...cleanEntries.slice(0, CLEAN_DOCUMENT_RETENTION + 1).map((c) => c.documentId),
     ]);
     expect(survivingIds).not.toContain("clean-10");
     expect(deleteDocumentMock).toHaveBeenCalledTimes(1);
@@ -146,7 +146,7 @@ describe("DocumentStore.isDocumentDirty", () => {
     // survives past the cap; docB (an empty seeded layer, i.e. genuinely
     // clean) is evictable.
     const fillers = Array.from({ length: CLEAN_DOCUMENT_RETENTION }, (_, i) =>
-      capture({ path: `filler${i}.png`, documentId: `filler-${i}` })
+      capture({ path: `filler${i}.png`, documentId: `filler-${i}` }),
     );
     store.recentCaptures = [...fillers, docA, docB];
 
@@ -172,7 +172,10 @@ describe("DocumentStore.loadPersistedDocuments", () => {
     await store.loadPersistedDocuments(null, null);
 
     expect(store.persistError).toBe("Could not load your saved screenshots.");
-    expect(logErrorMock).toHaveBeenCalledWith("Failed to load persisted documents:", expect.anything());
+    expect(logErrorMock).toHaveBeenCalledWith(
+      "Failed to load persisted documents:",
+      expect.anything(),
+    );
   });
 
   it("seeds layers before applying retention", async () => {
@@ -183,7 +186,7 @@ describe("DocumentStore.loadPersistedDocuments", () => {
     // false — the seeded layer is what must count), 10 genuinely clean.
     const dirtyRecords = [documentRecord("d1", annotatedJson), documentRecord("d2", annotatedJson)];
     const cleanRecords = Array.from({ length: 10 }, (_, i) =>
-      documentRecord(`clean-${i + 1}`, emptyJson)
+      documentRecord(`clean-${i + 1}`, emptyJson),
     );
     listDocumentsMock.mockResolvedValue({ status: "ok", data: [...dirtyRecords, ...cleanRecords] });
 
@@ -205,7 +208,7 @@ describe("DocumentStore.loadPersistedDocuments", () => {
       "clean-5",
       "clean-6",
       "clean-7",
-      "clean-8"
+      "clean-8",
     ]);
     expect(deleteDocumentMock).toHaveBeenCalledTimes(2);
     expect(deleteDocumentMock).toHaveBeenCalledWith("clean-9");
@@ -256,7 +259,7 @@ describe("DocumentStore.persistDocument", () => {
 
     expect(written).toEqual([
       serializeAnnotations(firstLayer, "doc-1-base.png"),
-      serializeAnnotations(secondLayer, "doc-1-base.png")
+      serializeAnnotations(secondLayer, "doc-1-base.png"),
     ]);
     expect(replaceDocumentBaseMock).not.toHaveBeenCalled();
   });
@@ -313,11 +316,11 @@ describe("annotation layer / base raster pairing", () => {
     store.recentCaptures = [cropped];
     replaceDocumentBaseMock.mockResolvedValue({
       status: "ok",
-      data: recordWithBase("doc-1", "[]", "/docs/doc-1/base-99-1.png")
+      data: recordWithBase("doc-1", "[]", "/docs/doc-1/base-99-1.png"),
     });
     saveDocumentMock.mockImplementation(async (id, annotations) => ({
       status: "ok",
-      data: { ...recordWithBase(id, annotations, "/docs/doc-1/base-99-1.png"), annotations }
+      data: { ...recordWithBase(id, annotations, "/docs/doc-1/base-99-1.png"), annotations },
     }));
 
     const layer = [penAnnotation(1)];
@@ -331,7 +334,7 @@ describe("annotation layer / base raster pairing", () => {
       "doc-1",
       serializeAnnotations(layer, "base-99-1.png"),
       expect.anything(),
-      true
+      true,
     );
   });
 
@@ -344,9 +347,9 @@ describe("annotation layer / base raster pairing", () => {
         recordWithBase(
           "doc-1",
           serializeAnnotations(layer, "base-99-1.png"),
-          "/docs/doc-1/base-99-1.png"
-        )
-      ]
+          "/docs/doc-1/base-99-1.png",
+        ),
+      ],
     });
 
     await store.loadPersistedDocuments(null, null);
@@ -365,9 +368,9 @@ describe("annotation layer / base raster pairing", () => {
         recordWithBase(
           "doc-1",
           serializeAnnotations([penAnnotation(1)], "base.png"),
-          "/docs/doc-1/base-99-1.png"
-        )
-      ]
+          "/docs/doc-1/base-99-1.png",
+        ),
+      ],
     });
 
     await store.loadPersistedDocuments(null, null);
@@ -390,7 +393,7 @@ describe("annotation layer / base raster pairing", () => {
     const layer = [penAnnotation(1)];
     listDocumentsMock.mockResolvedValue({
       status: "ok",
-      data: [recordWithBase("doc-1", JSON.stringify(layer), "/docs/doc-1/base-99-1.png")]
+      data: [recordWithBase("doc-1", JSON.stringify(layer), "/docs/doc-1/base-99-1.png")],
     });
 
     await store.loadPersistedDocuments(null, null);
@@ -405,7 +408,7 @@ describe("annotation layer / base raster pairing", () => {
     const store = new DocumentStore();
     listDocumentsMock.mockResolvedValue({
       status: "ok",
-      data: [recordWithBase("doc-1", "{not json", "/docs/doc-1/base.png")]
+      data: [recordWithBase("doc-1", "{not json", "/docs/doc-1/base.png")],
     });
 
     await store.loadPersistedDocuments(null, null);
@@ -422,7 +425,7 @@ describe("annotation layer / base raster pairing", () => {
     const stored = JSON.stringify([penAnnotation(1), { id: 2, kind: "no-such-kind" }]);
     listDocumentsMock.mockResolvedValue({
       status: "ok",
-      data: [recordWithBase("doc-1", stored, "/docs/doc-1/base.png")]
+      data: [recordWithBase("doc-1", stored, "/docs/doc-1/base.png")],
     });
 
     await store.loadPersistedDocuments(null, null);
@@ -439,8 +442,8 @@ describe("annotation layer / base raster pairing", () => {
       status: "ok",
       data: [
         recordWithBase("doc-1", "[]", "/docs/doc-1/base.png"),
-        recordWithBase("doc-2", serializeAnnotations([], "base.png"), "/docs/doc-2/base.png")
-      ]
+        recordWithBase("doc-2", serializeAnnotations([], "base.png"), "/docs/doc-2/base.png"),
+      ],
     });
 
     await store.loadPersistedDocuments(null, null);
@@ -458,10 +461,10 @@ describe("annotation layer / base raster pairing", () => {
     const layer = [penAnnotation(1)];
     const stamped = serializeAnnotations(layer, "base-99-1.png");
     expect(
-      restoredAnnotationLayer(recordWithBase("doc-1", stamped, "C:\\docs\\doc-1\\base-99-1.png"))
+      restoredAnnotationLayer(recordWithBase("doc-1", stamped, "C:\\docs\\doc-1\\base-99-1.png")),
     ).toEqual({ annotations: layer, droppedFrom: null });
     expect(
-      restoredAnnotationLayer(recordWithBase("doc-1", stamped, "/docs/doc-1/base-99-1.png"))
+      restoredAnnotationLayer(recordWithBase("doc-1", stamped, "/docs/doc-1/base-99-1.png")),
     ).toEqual({ annotations: layer, droppedFrom: null });
   });
 });
@@ -559,7 +562,7 @@ describe("DocumentStore.syncRecentImage", () => {
       documentId: "doc-1",
       currentPath: "doc-1-current-new.png",
       dirty: true,
-      thumbnailRevision: 9
+      thumbnailRevision: 9,
     });
     store.recentCaptures = [entry];
     // An undo snapshot restored the pre-crop capture with the old saved state.
@@ -568,7 +571,7 @@ describe("DocumentStore.syncRecentImage", () => {
       documentId: "doc-1",
       currentPath: "doc-1-current-old.png",
       dirty: false,
-      thumbnailRevision: 1
+      thumbnailRevision: 1,
     });
 
     store.syncRecentImage(restored);
@@ -578,7 +581,7 @@ describe("DocumentStore.syncRecentImage", () => {
       path: "before-crop.png",
       currentPath: "doc-1-current-new.png",
       dirty: true,
-      thumbnailRevision: 9
+      thumbnailRevision: 9,
     });
   });
 });

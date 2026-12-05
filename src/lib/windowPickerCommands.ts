@@ -17,7 +17,10 @@ export function finishWindowPointSelection(x: number, y: number): CommandResult<
   return commands.finishWindowPointSelection(x, y);
 }
 
-export async function windowRectAtPoint(x: number, y: number): CommandResult<StrictWindowBounds | null> {
+export async function windowRectAtPoint(
+  x: number,
+  y: number,
+): CommandResult<StrictWindowBounds | null> {
   if (!Number.isFinite(x) || !Number.isFinite(y)) {
     return { status: "error", error: "Window pointer position is invalid." };
   }
@@ -35,7 +38,12 @@ export async function windowRectAtPoint(x: number, y: number): CommandResult<Str
 
 function strictWindowBounds(bounds: WindowBounds): StrictWindowBounds | null {
   const { x, y, width, height } = bounds;
-  if (!isFiniteNumber(x) || !isFiniteNumber(y) || !isFiniteNumber(width) || !isFiniteNumber(height)) {
+  if (
+    !isFiniteNumber(x) ||
+    !isFiniteNumber(y) ||
+    !isFiniteNumber(width) ||
+    !isFiniteNumber(height)
+  ) {
     return null;
   }
   return { x, y, width, height };

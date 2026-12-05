@@ -15,17 +15,20 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-it.each([false, true])("gives enable instructions when permission is denied (updated=%s)", (updated) => {
-  vi.spyOn(capture, "isMac", "get").mockReturnValue(true);
-  vi.spyOn(capture, "setup").mockReturnValue(() => {});
-  vi.spyOn(editor, "loadPersistedDocuments").mockResolvedValue(undefined);
-  vi.spyOn(update, "loadTransition").mockResolvedValue(undefined);
-  vi.spyOn(update, "scheduleStartupCheck").mockReturnValue(() => {});
-  vi.spyOn(update, "listenForTrayChecks").mockReturnValue(() => {});
-  capture.screenRecordingGranted = false;
-  update.justUpdated = updated;
-  const { getByRole } = render(Page);
-  const notice = getByRole("alert").textContent;
-  expect(notice).toContain("Enable ScreenPick under Privacy & Security");
-  expect(notice?.includes("If ScreenPick is already enabled")).toBe(updated);
-});
+it.each([false, true])(
+  "gives enable instructions when permission is denied (updated=%s)",
+  (updated) => {
+    vi.spyOn(capture, "isMac", "get").mockReturnValue(true);
+    vi.spyOn(capture, "setup").mockReturnValue(() => {});
+    vi.spyOn(editor, "loadPersistedDocuments").mockResolvedValue(undefined);
+    vi.spyOn(update, "loadTransition").mockResolvedValue(undefined);
+    vi.spyOn(update, "scheduleStartupCheck").mockReturnValue(() => {});
+    vi.spyOn(update, "listenForTrayChecks").mockReturnValue(() => {});
+    capture.screenRecordingGranted = false;
+    update.justUpdated = updated;
+    const { getByRole } = render(Page);
+    const notice = getByRole("alert").textContent;
+    expect(notice).toContain("Enable ScreenPick under Privacy & Security");
+    expect(notice?.includes("If ScreenPick is already enabled")).toBe(updated);
+  },
+);

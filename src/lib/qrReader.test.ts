@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const commandsMock = vi.hoisted(() => ({
   decodeQrInCapture: vi.fn(),
-  openQrUrl: vi.fn()
+  openQrUrl: vi.fn(),
 }));
 
 vi.mock("./bindings", () => ({ commands: commandsMock }));
@@ -23,14 +23,14 @@ describe("qrStatusMessage", () => {
   it("says what was found and whether the copy happened", () => {
     expect(qrStatusMessage({ codes: [], copied: false })).toBe("No QR code found.");
     expect(qrStatusMessage({ codes: [url], copied: true })).toBe(
-      "QR code read and copied to the clipboard."
+      "QR code read and copied to the clipboard.",
     );
     expect(qrStatusMessage({ codes: [url, plain], copied: true })).toBe(
-      "2 QR codes read and copied to the clipboard."
+      "2 QR codes read and copied to the clipboard.",
     );
     // A failed copy must never be reported as a copy.
     expect(qrStatusMessage({ codes: [url], copied: false })).toBe(
-      "QR code read, but copying to the clipboard failed."
+      "QR code read, but copying to the clipboard failed.",
     );
   });
 });
@@ -77,7 +77,7 @@ describe("openUrl", () => {
     const reader = new QrReader();
     commandsMock.openQrUrl.mockResolvedValue({
       status: "error",
-      error: "Only http and https links can be opened."
+      error: "Only http and https links can be opened.",
     });
 
     await reader.openUrl(url);

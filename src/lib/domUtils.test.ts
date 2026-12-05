@@ -14,7 +14,7 @@ describe("targetIsEditable", () => {
     "treats a %s input as editable",
     (type) => {
       expect(targetIsEditable(input(type))).toBe(true);
-    }
+    },
   );
 
   it("treats an input with no type attribute as editable", () => {
@@ -27,7 +27,7 @@ describe("targetIsEditable", () => {
     "does not treat a %s input as editable",
     (type) => {
       expect(targetIsEditable(input(type))).toBe(false);
-    }
+    },
   );
 
   it("treats textarea and select as editable", () => {

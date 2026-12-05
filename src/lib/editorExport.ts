@@ -17,7 +17,7 @@ import {
   pickDirectory,
   pickPngSavePath,
   savePngBytes as savePngBytesIpc,
-  savePngBytesNew as savePngBytesNewIpc
+  savePngBytesNew as savePngBytesNewIpc,
 } from "./editorCommands";
 import { errorText } from "./errorText";
 import { renderFlattenedPng } from "./annotationRendering";
@@ -60,7 +60,7 @@ const WINDOWS_RESERVED_NAMES = new Set([
   "lpt6",
   "lpt7",
   "lpt8",
-  "lpt9"
+  "lpt9",
 ]);
 
 // Slugify a capture title into a filesystem-safe base name (no extension),
@@ -99,7 +99,7 @@ function suggestedPngName(capture: RecentCapture): string {
 // their capture/annotations are resolved by the caller.
 export async function saveFlattenedPng(
   capture: RecentCapture,
-  annotations: Annotation[]
+  annotations: Annotation[],
 ): Promise<string | null> {
   const suggested = suggestedPngName(capture);
   try {
@@ -125,7 +125,7 @@ export async function saveFlattenedPng(
 async function writeWithoutClobber(
   dir: string,
   capture: RecentCapture,
-  bytes: Uint8Array
+  bytes: Uint8Array,
 ): Promise<string | null> {
   const base = suggestedPngName(capture).replace(/\.png$/i, "");
   for (let n = 1; n <= MAX_EXPORT_NAME_ATTEMPTS; n += 1) {
@@ -147,7 +147,7 @@ async function writeWithoutClobber(
 // null when the user cancels the folder picker. Delegates to the single
 // export (with its native save dialog) when only one capture is selected.
 export async function exportRecentCaptures(
-  snapshots: { capture: RecentCapture; annotations: Annotation[] }[]
+  snapshots: { capture: RecentCapture; annotations: Annotation[] }[],
 ): Promise<string | null> {
   if (snapshots.length === 0) return null;
   if (snapshots.length === 1) {
@@ -202,7 +202,7 @@ export async function copyCapturePath(currentPath: () => Promise<string>): Promi
 // OS clipboard. Returns an error message on failure, or null on success.
 export async function copyToClipboard(
   capture: RecentCapture,
-  annotations: Annotation[]
+  annotations: Annotation[],
 ): Promise<string | null> {
   try {
     const bytes = await renderFlattenedPng(capture, annotations);

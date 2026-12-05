@@ -9,7 +9,8 @@
   // all-digits string so an absent param yields NaN and the Number.isFinite
   // guards below correctly reject it.
   const monitorIdParam = new URLSearchParams(location.search).get("monitorId");
-  const monitorId = monitorIdParam !== null && /^\d+$/.test(monitorIdParam) ? Number(monitorIdParam) : NaN;
+  const monitorId =
+    monitorIdParam !== null && /^\d+$/.test(monitorIdParam) ? Number(monitorIdParam) : NaN;
 
   let hovered = $state(false);
   let selectionPending = $state(false);

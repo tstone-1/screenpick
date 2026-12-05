@@ -6,12 +6,12 @@ import { listenForExit } from "./shutdown";
 // no Tauri runtime underneath.
 vi.mock("./bindings", () => ({
   commands: { confirmExit: vi.fn().mockResolvedValue(undefined) },
-  events: { appExiting: { listen: vi.fn() } }
+  events: { appExiting: { listen: vi.fn() } },
 }));
 
 vi.mock("./diagnosticsLog", () => ({
   logError: vi.fn(),
-  logWarn: vi.fn()
+  logWarn: vi.fn(),
 }));
 
 const { commands, events } = await import("./bindings");
@@ -80,7 +80,7 @@ describe("listenForExit", () => {
       () =>
         new Promise<() => void>((resolve) => {
           resolveListen = resolve;
-        })
+        }),
     );
 
     const teardown = listenForExit(vi.fn().mockResolvedValue(undefined));

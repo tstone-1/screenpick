@@ -7,7 +7,7 @@
     MoveUp,
     SendToBack,
     SlidersHorizontal,
-    Trash2
+    Trash2,
   } from "@lucide/svelte";
 
   import ColorPicker from "./ColorPicker.svelte";
@@ -33,7 +33,7 @@
     TEXT_BACKGROUND_OPACITY_MIN,
     TEXT_BACKGROUND_OPACITY_STEP,
     TEXT_FONT_SIZE_MAX,
-    TEXT_FONT_SIZE_MIN
+    TEXT_FONT_SIZE_MIN,
   } from "#lib/editor.svelte.ts";
   import { statusLine } from "#lib/statusLine.svelte.ts";
 
@@ -43,7 +43,7 @@
   // panel" and only "hand" (nothing to configure) and an empty "select" opt out.
   const hasToolPanel = $derived(
     editor.activeTool !== "hand" &&
-      (editor.activeTool !== "select" || editor.selectedAnnotation !== null)
+      (editor.activeTool !== "select" || editor.selectedAnnotation !== null),
   );
 
   async function handleApplyCrop() {
@@ -80,7 +80,7 @@
   min: number,
   max: number,
   step: number,
-  update: (value: number) => void
+  update: (value: number) => void,
 )}
   <label>
     <span>{labelText}</span>
@@ -157,25 +157,37 @@
     <div class="crop-panel">
       <div>
         <span>Rectangular selection</span>
-        <strong>{editor.regionRect ? `${editor.regionRect.width} × ${editor.regionRect.height}` : "Drag on image"}</strong>
+        <strong>
+          {editor.regionRect
+            ? `${editor.regionRect.width} × ${editor.regionRect.height}`
+            : "Drag on image"}
+        </strong>
       </div>
       <p>Copy or cut a section, paste it, then drag it into place. Cut leaves white behind.</p>
       <div class="crop-actions">
         <button
           type="button"
           disabled={!editor.regionRect || editor.regionPending}
-          onclick={async () => statusLine.set(await editor.copyRegion() ?? "Selection copied. Paste to place it.")}
-        >Copy</button>
+          onclick={async () =>
+            statusLine.set((await editor.copyRegion()) ?? "Selection copied. Paste to place it.")}
+        >
+          Copy
+        </button>
         <button
           type="button"
           disabled={!editor.regionRect || editor.regionPending}
-          onclick={async () => statusLine.set(await editor.copyRegion(true) ?? "Selection cut. Paste to place it.")}
-        >Cut</button>
+          onclick={async () =>
+            statusLine.set((await editor.copyRegion(true)) ?? "Selection cut. Paste to place it.")}
+        >
+          Cut
+        </button>
         <button
           type="button"
           disabled={!editor.regionClipboard || editor.regionPending}
           onclick={() => statusLine.set(editor.pasteRegion() ?? "Pasted section. Drag it to move.")}
-        >Paste</button>
+        >
+          Paste
+        </button>
         <button type="button" onclick={() => editor.cancelRegion()}>Cancel</button>
       </div>
     </div>
@@ -250,7 +262,7 @@
           PEN_WIDTH_MIN,
           PEN_WIDTH_MAX,
           1,
-          (value) => editor.updateSelectedAnnotation({ width: value }, { commitHistory: false })
+          (value) => editor.updateSelectedAnnotation({ width: value }, { commitHistory: false }),
         )}
 
         <label class="checkbox-row">
@@ -259,7 +271,10 @@
             type="checkbox"
             checked={editor.selectedAnnotation.fill}
             onchange={(event) =>
-              editor.updateSelectedAnnotation({ fill: event.currentTarget.checked }, { commitHistory: true })}
+              editor.updateSelectedAnnotation(
+                { fill: event.currentTarget.checked },
+                { commitHistory: true },
+              )}
           />
         </label>
 
@@ -271,10 +286,10 @@
             SHAPE_FILL_OPACITY_MIN,
             SHAPE_FILL_OPACITY_MAX,
             SHAPE_FILL_OPACITY_STEP,
-            (value) => editor.updateSelectedAnnotation({ fillOpacity: value }, { commitHistory: false })
+            (value) =>
+              editor.updateSelectedAnnotation({ fillOpacity: value }, { commitHistory: false }),
           )}
         {/if}
-
       {:else if editor.selectedAnnotation.kind === "arrow" || editor.selectedAnnotation.kind === "pen"}
         {@render colorRow("Annotation color", editor.selectedAnnotation.color)}
         {@render rangeRow(
@@ -284,14 +299,13 @@
           PEN_WIDTH_MIN,
           PEN_WIDTH_MAX,
           1,
-          (value) => editor.updateSelectedAnnotation({ width: value }, { commitHistory: false })
+          (value) => editor.updateSelectedAnnotation({ width: value }, { commitHistory: false }),
         )}
         {#if editor.selectedAnnotation.kind === "arrow"}
           <button type="button" onclick={() => editor.flipSelectedArrow()}>
             <ArrowLeftRight size={16} /> Flip direction
           </button>
         {/if}
-
       {:else if editor.selectedAnnotation.kind === "highlight"}
         {@render colorRow("Highlight color", editor.selectedAnnotation.color)}
         {@render rangeRow(
@@ -301,9 +315,8 @@
           HIGHLIGHT_OPACITY_MIN,
           HIGHLIGHT_OPACITY_MAX,
           HIGHLIGHT_OPACITY_STEP,
-          (value) => editor.updateSelectedAnnotation({ opacity: value }, { commitHistory: false })
+          (value) => editor.updateSelectedAnnotation({ opacity: value }, { commitHistory: false }),
         )}
-
       {:else if editor.selectedAnnotation.kind === "text"}
         <!-- TODO(ROADMAP "Technical debt log"): re-editing placed text CONTENT
              (vs. style) needs its own draft/commit flow. -->
@@ -315,7 +328,7 @@
           TEXT_FONT_SIZE_MIN,
           TEXT_FONT_SIZE_MAX,
           1,
-          (value) => editor.updateSelectedAnnotation({ fontSize: value }, { commitHistory: false })
+          (value) => editor.updateSelectedAnnotation({ fontSize: value }, { commitHistory: false }),
         )}
         <label class="checkbox-row">
           <span>Background</span>
@@ -323,7 +336,10 @@
             type="checkbox"
             checked={editor.selectedAnnotation.background}
             onchange={(event) =>
-              editor.updateSelectedAnnotation({ background: event.currentTarget.checked }, { commitHistory: true })}
+              editor.updateSelectedAnnotation(
+                { background: event.currentTarget.checked },
+                { commitHistory: true },
+              )}
           />
         </label>
         {#if editor.selectedAnnotation.background}
@@ -334,10 +350,13 @@
             TEXT_BACKGROUND_OPACITY_MIN,
             TEXT_BACKGROUND_OPACITY_MAX,
             TEXT_BACKGROUND_OPACITY_STEP,
-            (value) => editor.updateSelectedAnnotation({ backgroundOpacity: value }, { commitHistory: false })
+            (value) =>
+              editor.updateSelectedAnnotation(
+                { backgroundOpacity: value },
+                { commitHistory: false },
+              ),
           )}
         {/if}
-
       {:else if editor.selectedAnnotation.kind === "blur"}
         {@render rangeRow(
           "Radius",
@@ -346,7 +365,7 @@
           BLUR_RADIUS_MIN,
           BLUR_RADIUS_MAX,
           1,
-          (value) => editor.updateSelectedAnnotation({ radius: value }, { commitHistory: false })
+          (value) => editor.updateSelectedAnnotation({ radius: value }, { commitHistory: false }),
         )}
       {/if}
 
@@ -433,12 +452,7 @@
     <div class="annotation-panel">
       <label>
         <span>Annotation width</span>
-        <input
-          type="range"
-          min={PEN_WIDTH_MIN}
-          max={PEN_WIDTH_MAX}
-          bind:value={editor.penWidth}
-        />
+        <input type="range" min={PEN_WIDTH_MIN} max={PEN_WIDTH_MAX} bind:value={editor.penWidth} />
         <small>{editor.penWidth}px</small>
       </label>
       <ColorPicker label="Annotation color" />
@@ -572,9 +586,7 @@
         <span style={`background: ${editor.penColor};`}></span>
         <strong>{editor.penColor}</strong>
       </div>
-      <button type="button" onclick={() => void handleCopyColor()}>
-        Copy hex
-      </button>
+      <button type="button" onclick={() => void handleCopyColor()}> Copy hex </button>
       {#if editor.recentColors.length > 0}
         <div class="swatches" aria-label="Recent sampled colors">
           {#each editor.recentColors as color (color)}

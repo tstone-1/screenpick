@@ -4,7 +4,13 @@
 // be unit-tested in a plain Node environment. The stateful editor
 // (`editor.svelte.ts`) imports from here and re-exports the public types.
 
-import { arrowControlPoint, arrowGeometry, distanceToSegment, quadraticPoint, strokeCurve } from "./strokeGeometry";
+import {
+  arrowControlPoint,
+  arrowGeometry,
+  distanceToSegment,
+  quadraticPoint,
+  strokeCurve,
+} from "./strokeGeometry";
 export { arrowControlPoint, distanceToSegment, quadraticPoint } from "./strokeGeometry";
 
 export type CropRect = {
@@ -186,7 +192,7 @@ export type StoredAnnotationLayer = {
 // ceiling. Pasted PNGs count toward it; the editor reserves envelope headroom.
 export function serializeAnnotations(
   annotations: Annotation[],
-  baseFile: string | null = null
+  baseFile: string | null = null,
 ): string {
   if (baseFile === null) return JSON.stringify(annotations);
   return JSON.stringify({ baseFile, annotations });
@@ -203,7 +209,7 @@ export function serializeAnnotations(
 // identities in the diagnostics log; `null` means the layer was applied.
 export function annotationLayerForBase(
   stored: StoredAnnotationLayer,
-  baseFile: string
+  baseFile: string,
 ): { annotations: Annotation[]; droppedFrom: string | null } {
   if (stored.baseFile !== null && stored.baseFile !== baseFile) {
     return { annotations: [], droppedFrom: stored.baseFile };
@@ -263,11 +269,12 @@ type AnnotationValidator = (entry: Record<string, unknown>) => boolean;
 
 const ANNOTATION_VALIDATORS: Record<AnnotationKind, AnnotationValidator> = {
   image: (entry) =>
-    isRect(entry.rect) && entry.rect.width > 0 && entry.rect.height > 0 &&
-    (entry.dataUrl === null || (
-      typeof entry.dataUrl === "string" &&
-      /^data:image\/png;base64,[A-Za-z0-9+/]+={0,2}$/.test(entry.dataUrl)
-    )),
+    isRect(entry.rect) &&
+    entry.rect.width > 0 &&
+    entry.rect.height > 0 &&
+    (entry.dataUrl === null ||
+      (typeof entry.dataUrl === "string" &&
+        /^data:image\/png;base64,[A-Za-z0-9+/]+={0,2}$/.test(entry.dataUrl))),
   // At least two points: the pen tool discards a stroke that never moved, so
   // the editor cannot produce a single-point one, and a stroke with no segment
   // has nothing for hit-testing to select.
@@ -324,7 +331,9 @@ const ANNOTATION_VALIDATORS: Record<AnnotationKind, AnnotationValidator> = {
     // count as span/period, so a zero period yields an infinite loop rather
     // than a bad drawing.
     isFiniteNumber(entry.period) &&
-    entry.period > 0 && entry.span >= 0 && seamTeeth(entry.span, entry.period) <= MAX_CUT_SEAM_TEETH
+    entry.period > 0 &&
+    entry.span >= 0 &&
+    seamTeeth(entry.span, entry.period) <= MAX_CUT_SEAM_TEETH,
 };
 
 // Parse a persisted annotation layer back into `Annotation[]`, defensively:
@@ -363,7 +372,7 @@ export function deserializeAnnotationLayer(json: string): StoredAnnotationLayer 
         // control, and of the two readings of a damaged field, applying the
         // layer is the one that matches what an un-stamped layer already does;
         // dropping work over a malformed key would be the harsher call.
-        baseFile: typeof envelope.baseFile === "string" ? envelope.baseFile : null
+        baseFile: typeof envelope.baseFile === "string" ? envelope.baseFile : null,
       };
     }
   }
@@ -439,7 +448,7 @@ const ANNOTATION_LAYER: Record<AnnotationKind, AnnotationLayer> = {
   pen: "middle",
   arrow: "middle",
   shape: "middle",
-  text: "text"
+  text: "text",
 };
 
 export function annotationLayer(annotation: Annotation): AnnotationLayer {
@@ -475,7 +484,9 @@ function paintGroup(annotations: Annotation[]): Annotation[] {
   const erases = annotations.filter((annotation) => ANNOTATION_LAYER[annotation.kind] === "erase");
   const cuts = annotations.filter((annotation) => ANNOTATION_LAYER[annotation.kind] === "cut");
   const blurs = annotations.filter((annotation) => ANNOTATION_LAYER[annotation.kind] === "blur");
-  const highlights = annotations.filter((annotation) => ANNOTATION_LAYER[annotation.kind] === "highlight");
+  const highlights = annotations.filter(
+    (annotation) => ANNOTATION_LAYER[annotation.kind] === "highlight",
+  );
   const middle = annotations.filter((annotation) => ANNOTATION_LAYER[annotation.kind] === "middle");
   const text = annotations.filter((annotation) => ANNOTATION_LAYER[annotation.kind] === "text");
   return [...erases, ...cuts, ...blurs, ...highlights, ...middle, ...text];
@@ -503,13 +514,13 @@ export function annotationBounds(annotation: Annotation): AnnotationBounds {
             x: annotation.start,
             y: annotation.position - annotation.amplitude,
             width: annotation.span,
-            height: annotation.amplitude * 2
+            height: annotation.amplitude * 2,
           }
         : {
             x: annotation.position - annotation.amplitude,
             y: annotation.start,
             width: annotation.amplitude * 2,
-            height: annotation.span
+            height: annotation.span,
           };
     case "text":
       return {
@@ -518,7 +529,7 @@ export function annotationBounds(annotation: Annotation): AnnotationBounds {
         width: estimatedTextWidth(annotation),
         height:
           annotation.fontSize * TEXT_LINE_HEIGHT +
-          (annotation.background ? TEXT_BACKGROUND_PADDING_Y * 2 : 0)
+          (annotation.background ? TEXT_BACKGROUND_PADDING_Y * 2 : 0),
       };
   }
 }
@@ -556,12 +567,7 @@ function paintedBounds(annotation: Annotation): CropRect {
 }
 
 export function rectsIntersect(a: CropRect, b: CropRect): boolean {
-  return (
-    a.x < b.x + b.width &&
-    a.x + a.width > b.x &&
-    a.y < b.y + b.height &&
-    a.y + a.height > b.y
-  );
+  return a.x < b.x + b.width && a.x + a.width > b.x && a.y < b.y + b.height && a.y + a.height > b.y;
 }
 
 export function cropAnnotations(
@@ -569,7 +575,7 @@ export function cropAnnotations(
   cropX: number,
   cropY: number,
   croppedWidth: number,
-  croppedHeight: number
+  croppedHeight: number,
 ): Annotation[] {
   const cropBounds = { x: 0, y: 0, width: croppedWidth, height: croppedHeight };
   return annotations
@@ -583,7 +589,7 @@ export function cutoutAnnotations(
   start: number,
   length: number,
   newWidth: number,
-  newHeight: number
+  newHeight: number,
 ): Annotation[] {
   const end = start + length;
   const newBounds = { x: 0, y: 0, width: newWidth, height: newHeight };
@@ -591,16 +597,27 @@ export function cutoutAnnotations(
     .flatMap((annotation) => {
       const bounds = paintedBounds(annotation);
       const boundsStart = axis === "horizontal" ? bounds.y : bounds.x;
-      const boundsEnd =
-        axis === "horizontal" ? bounds.y + bounds.height : bounds.x + bounds.width;
+      const boundsEnd = axis === "horizontal" ? bounds.y + bounds.height : bounds.x + bounds.width;
 
       if (boundsEnd <= start) return [annotation];
       if (boundsStart >= end) {
-        return [translateAnnotation(annotation, axis === "horizontal" ? 0 : -length, axis === "horizontal" ? -length : 0)];
+        return [
+          translateAnnotation(
+            annotation,
+            axis === "horizontal" ? 0 : -length,
+            axis === "horizontal" ? -length : 0,
+          ),
+        ];
       }
       if (boundsStart >= start && boundsEnd <= end) return [];
       if (boundsStart < start) return [annotation];
-      return [translateAnnotation(annotation, axis === "horizontal" ? 0 : -length, axis === "horizontal" ? -length : 0)];
+      return [
+        translateAnnotation(
+          annotation,
+          axis === "horizontal" ? 0 : -length,
+          axis === "horizontal" ? -length : 0,
+        ),
+      ];
     })
     .filter((annotation) => rectsIntersect(paintedBounds(annotation), newBounds));
 }
@@ -614,7 +631,11 @@ export function cutoutAnnotations(
 // pointer's projection onto that direction, so sliding along it feels the same
 // as an unconstrained drag. A diagonal moves the same whole number of pixels on
 // both axes, which keeps it exactly at 45 degrees after rounding.
-export function snapToAngleStep(start: Point, end: Point, size: { width: number; height: number }): Point {
+export function snapToAngleStep(
+  start: Point,
+  end: Point,
+  size: { width: number; height: number },
+): Point {
   const dx = end.x - start.x;
   const dy = end.y - start.y;
   if (dx === 0 && dy === 0) return { ...start };
@@ -630,19 +651,23 @@ export function snapToAngleStep(start: Point, end: Point, size: { width: number;
 
 // The square (or circle, for an ellipse) from `start` toward the pointer, sized
 // by the longer of the two drag distances.
-export function squareFromPoints(start: Point, end: Point, size: { width: number; height: number }): CropRect {
+export function squareFromPoints(
+  start: Point,
+  end: Point,
+  size: { width: number; height: number },
+): CropRect {
   const sx = end.x < start.x ? -1 : 1;
   const sy = end.y < start.y ? -1 : 1;
   const side = Math.min(
     Math.max(Math.abs(end.x - start.x), Math.abs(end.y - start.y)),
     sx > 0 ? size.width - start.x : start.x,
-    sy > 0 ? size.height - start.y : start.y
+    sy > 0 ? size.height - start.y : start.y,
   );
   return {
     x: sx > 0 ? start.x : start.x - side,
     y: sy > 0 ? start.y : start.y - side,
     width: side,
-    height: side
+    height: side,
   };
 }
 
@@ -658,7 +683,7 @@ export function pointsBounds(points: Point[], padding = 0): AnnotationBounds {
     x: minX,
     y: minY,
     width: Math.max(1, maxX - minX),
-    height: Math.max(1, maxY - minY)
+    height: Math.max(1, maxY - minY),
   };
 }
 
@@ -666,11 +691,16 @@ function estimatedTextWidth(annotation: TextAnnotation): number {
   const padding = annotation.background ? TEXT_BACKGROUND_PADDING_X * 2 : 0;
   // Prefer the real measured glyph width when present; fall back to the rough
   // per-character estimate for drafts/legacy annotations that were never stamped.
-  const glyphWidth = annotation.measuredWidth ?? annotation.text.length * annotation.fontSize * 0.58;
+  const glyphWidth =
+    annotation.measuredWidth ?? annotation.text.length * annotation.fontSize * 0.58;
   return Math.max(annotation.fontSize, glyphWidth + padding);
 }
 
-export function annotationHitTest(annotation: Annotation, point: Point, tolerance: number): boolean {
+export function annotationHitTest(
+  annotation: Annotation,
+  point: Point,
+  tolerance: number,
+): boolean {
   switch (annotation.kind) {
     case "image":
       return rectContains(annotation.rect, point);
@@ -690,9 +720,14 @@ export function annotationHitTest(annotation: Annotation, point: Point, toleranc
     case "arrow": {
       const { headPoints, hasLine, base, control } = arrowGeometry(annotation);
       if (!headPoints) return false;
-      if (pointInPolygon(point, headPoints) || headPoints.some((vertex, i) =>
-        distanceToSegment(point, vertex, headPoints[(i + 1) % headPoints.length]) <= tolerance
-      )) return true;
+      if (
+        pointInPolygon(point, headPoints) ||
+        headPoints.some(
+          (vertex, i) =>
+            distanceToSegment(point, vertex, headPoints[(i + 1) % headPoints.length]) <= tolerance,
+        )
+      )
+        return true;
       if (!hasLine) return false;
       const radius = Math.max(tolerance, annotation.width / 2);
       return control
@@ -719,9 +754,7 @@ export function cutSeamPoints(seam: CutSeamAnnotation): Point[] {
   for (let i = 0; i <= teeth; i += 1) {
     const along = seam.start + (seam.span * i) / teeth;
     const off = seam.position + (i % 2 === 0 ? -seam.amplitude : seam.amplitude);
-    points.push(
-      seam.orientation === "horizontal" ? { x: along, y: off } : { x: off, y: along }
-    );
+    points.push(seam.orientation === "horizontal" ? { x: along, y: off } : { x: off, y: along });
   }
   return points;
 }
@@ -731,7 +764,7 @@ export function arrowBendHandle(arrow: ArrowAnnotation): Point {
   return (
     arrow.bend ?? {
       x: (arrow.start.x + arrow.end.x) / 2,
-      y: (arrow.start.y + arrow.end.y) / 2
+      y: (arrow.start.y + arrow.end.y) / 2,
     }
   );
 }
@@ -752,13 +785,20 @@ export function arrowOutlinePoints(arrow: ArrowAnnotation): Point[] {
   return points;
 }
 
-function quadraticHitTest(start: Point, control: Point, end: Point, point: Point, radius: number): boolean {
+function quadraticHitTest(
+  start: Point,
+  control: Point,
+  end: Point,
+  point: Point,
+  radius: number,
+): boolean {
   if (
     point.x < Math.min(start.x, control.x, end.x) - radius ||
     point.x > Math.max(start.x, control.x, end.x) + radius ||
     point.y < Math.min(start.y, control.y, end.y) - radius ||
     point.y > Math.max(start.y, control.y, end.y) + radius
-  ) return false;
+  )
+    return false;
   // With n equal parameter steps the maximum deviation from a chord is
   // |start - 2*control + end| / (4*n*n). Aim for 0.25 image pixels.
   const curvature = Math.hypot(start.x - 2 * control.x + end.x, start.y - 2 * control.y + end.y);
@@ -798,14 +838,14 @@ export function polygonShapePoints(shape: PolygonShapeKind, rect: CropRect): Poi
       return [
         { x: x + width / 2, y },
         { x: x + width, y: y + height },
-        { x, y: y + height }
+        { x, y: y + height },
       ];
     case "diamond":
       return [
         { x: x + width / 2, y },
         { x: x + width, y: y + height / 2 },
         { x: x + width / 2, y: y + height },
-        { x, y: y + height / 2 }
+        { x, y: y + height / 2 },
       ];
   }
 }
@@ -829,10 +869,16 @@ export function shapeHitTest(shape: ShapeAnnotation, point: Point, tolerance: nu
   if (!rectContains(expandRect(rect, tolerance), point)) return false;
   if (shape.shape === "rectangle") {
     if (shape.fill && rectContains(rect, point)) return true;
-    const nearX = Math.abs(point.x - rect.x) <= tolerance || Math.abs(point.x - (rect.x + rect.width)) <= tolerance;
-    const nearY = Math.abs(point.y - rect.y) <= tolerance || Math.abs(point.y - (rect.y + rect.height)) <= tolerance;
-    return (nearX && point.y >= rect.y - tolerance && point.y <= rect.y + rect.height + tolerance) ||
-      (nearY && point.x >= rect.x - tolerance && point.x <= rect.x + rect.width + tolerance);
+    const nearX =
+      Math.abs(point.x - rect.x) <= tolerance ||
+      Math.abs(point.x - (rect.x + rect.width)) <= tolerance;
+    const nearY =
+      Math.abs(point.y - rect.y) <= tolerance ||
+      Math.abs(point.y - (rect.y + rect.height)) <= tolerance;
+    return (
+      (nearX && point.y >= rect.y - tolerance && point.y <= rect.y + rect.height + tolerance) ||
+      (nearY && point.x >= rect.x - tolerance && point.x <= rect.x + rect.width + tolerance)
+    );
   }
 
   const polygon = shapeOutlinePoints(shape.shape, rect);
@@ -877,7 +923,7 @@ function expandRect(rect: CropRect, amount: number): CropRect {
     x: rect.x - amount,
     y: rect.y - amount,
     width: rect.width + amount * 2,
-    height: rect.height + amount * 2
+    height: rect.height + amount * 2,
   };
 }
 
@@ -886,17 +932,17 @@ export function translateAnnotation(annotation: Annotation, dx: number, dy: numb
     case "image":
       return {
         ...annotation,
-        rect: { ...annotation.rect, x: annotation.rect.x + dx, y: annotation.rect.y + dy }
+        rect: { ...annotation.rect, x: annotation.rect.x + dx, y: annotation.rect.y + dy },
       };
     case "pen":
       return {
         ...annotation,
-        points: annotation.points.map((point) => ({ x: point.x + dx, y: point.y + dy }))
+        points: annotation.points.map((point) => ({ x: point.x + dx, y: point.y + dy })),
       };
     case "erase":
       return {
         ...annotation,
-        points: annotation.points.map((point) => ({ x: point.x + dx, y: point.y + dy }))
+        points: annotation.points.map((point) => ({ x: point.x + dx, y: point.y + dy })),
       };
     case "arrow":
       return {
@@ -905,27 +951,27 @@ export function translateAnnotation(annotation: Annotation, dx: number, dy: numb
         end: { x: annotation.end.x + dx, y: annotation.end.y + dy },
         ...(annotation.bend
           ? { bend: { x: annotation.bend.x + dx, y: annotation.bend.y + dy } }
-          : {})
+          : {}),
       };
     case "shape":
       return {
         ...annotation,
-        rect: { ...annotation.rect, x: annotation.rect.x + dx, y: annotation.rect.y + dy }
+        rect: { ...annotation.rect, x: annotation.rect.x + dx, y: annotation.rect.y + dy },
       };
     case "highlight":
       return {
         ...annotation,
-        rect: { ...annotation.rect, x: annotation.rect.x + dx, y: annotation.rect.y + dy }
+        rect: { ...annotation.rect, x: annotation.rect.x + dx, y: annotation.rect.y + dy },
       };
     case "blur":
       return {
         ...annotation,
-        rect: { ...annotation.rect, x: annotation.rect.x + dx, y: annotation.rect.y + dy }
+        rect: { ...annotation.rect, x: annotation.rect.x + dx, y: annotation.rect.y + dy },
       };
     case "text":
       return {
         ...annotation,
-        position: { x: annotation.position.x + dx, y: annotation.position.y + dy }
+        position: { x: annotation.position.x + dx, y: annotation.position.y + dy },
       };
     case "cut":
       return annotation.orientation === "horizontal"

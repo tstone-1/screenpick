@@ -53,8 +53,14 @@
   <div class="settings-row">
     <span class="setting-label">Save folder</span>
     <div class="save-folder-input">
-      <span class="folder-path">{settingsStore.settings.saveDirectory ?? "Default (app cache)"}</span>
-      <button type="button" onclick={() => void settingsStore.pickSaveDirectory()} title="Choose folder">
+      <span class="folder-path">
+        {settingsStore.settings.saveDirectory ?? "Default (app cache)"}
+      </span>
+      <button
+        type="button"
+        onclick={() => void settingsStore.pickSaveDirectory()}
+        title="Choose folder"
+      >
         <FolderOpen size={15} />
       </button>
     </div>
@@ -68,7 +74,9 @@
       class:active={settingsStore.settings.autoOpenEditor}
       onclick={() => void settingsStore.toggleSetting("autoOpenEditor")}
       role="switch"
-      aria-label={settingsStore.settings.autoOpenEditor ? "Disable auto-open editor" : "Enable auto-open editor"}
+      aria-label={settingsStore.settings.autoOpenEditor
+        ? "Disable auto-open editor"
+        : "Enable auto-open editor"}
       aria-checked={settingsStore.settings.autoOpenEditor}
     >
       <span class="toggle-track"></span>
@@ -83,7 +91,9 @@
       class:active={settingsStore.autostartEnabled}
       onclick={() => void settingsStore.toggleAutostart()}
       role="switch"
-      aria-label={settingsStore.autostartEnabled ? "Disable start at login" : "Enable start at login"}
+      aria-label={settingsStore.autostartEnabled
+        ? "Disable start at login"
+        : "Enable start at login"}
       aria-checked={settingsStore.autostartEnabled}
     >
       <span class="toggle-track"></span>
@@ -98,7 +108,9 @@
       class:active={settingsStore.settings.bringToFrontOnHotkeyCapture}
       onclick={() => void settingsStore.toggleSetting("bringToFrontOnHotkeyCapture")}
       role="switch"
-      aria-label={settingsStore.settings.bringToFrontOnHotkeyCapture ? "Disable bring to front after hotkey capture" : "Enable bring to front after hotkey capture"}
+      aria-label={settingsStore.settings.bringToFrontOnHotkeyCapture
+        ? "Disable bring to front after hotkey capture"
+        : "Enable bring to front after hotkey capture"}
       aria-checked={settingsStore.settings.bringToFrontOnHotkeyCapture}
     >
       <span class="toggle-track"></span>
@@ -113,7 +125,9 @@
       class:active={settingsStore.settings.closeToTray}
       onclick={() => void settingsStore.toggleSetting("closeToTray")}
       role="switch"
-      aria-label={settingsStore.settings.closeToTray ? "Disable close to tray" : "Enable close to tray"}
+      aria-label={settingsStore.settings.closeToTray
+        ? "Disable close to tray"
+        : "Enable close to tray"}
       aria-checked={settingsStore.settings.closeToTray}
     >
       <span class="toggle-track"></span>
@@ -179,7 +193,9 @@
       class:active={settingsStore.settings.copyToClipboard}
       onclick={() => void settingsStore.toggleSetting("copyToClipboard")}
       role="switch"
-      aria-label={settingsStore.settings.copyToClipboard ? "Disable copy to clipboard" : "Enable copy to clipboard"}
+      aria-label={settingsStore.settings.copyToClipboard
+        ? "Disable copy to clipboard"
+        : "Enable copy to clipboard"}
       aria-checked={settingsStore.settings.copyToClipboard}
     >
       <span class="toggle-track"></span>
@@ -197,7 +213,9 @@
         void settingsStore.toggleSetting("playCaptureSound");
       }}
       role="switch"
-      aria-label={settingsStore.settings.playCaptureSound ? "Disable capture sound" : "Enable capture sound"}
+      aria-label={settingsStore.settings.playCaptureSound
+        ? "Disable capture sound"
+        : "Enable capture sound"}
       aria-checked={settingsStore.settings.playCaptureSound}
     >
       <span class="toggle-track"></span>
@@ -207,7 +225,12 @@
   <div class="settings-row shortcut-section">
     <div class="section-heading">
       <span class="setting-label">Shortcut overrides</span>
-      <button type="button" class="reset-shortcuts" title="Reset to defaults" onclick={() => void settingsStore.resetShortcuts()}>
+      <button
+        type="button"
+        class="reset-shortcuts"
+        title="Reset to defaults"
+        onclick={() => void settingsStore.resetShortcuts()}
+      >
         <RotateCcw size={14} />
       </button>
     </div>
@@ -217,10 +240,9 @@
          fires Apple's screenshot picker instead. -->
     {#if settingsStore.isMac}
       <p class="shortcut-note">
-        macOS keeps ⌘⇧3, ⌘⇧4 and ⌘⇧5 for its own screenshots. It takes those
-        before ScreenPick sees them, so they cannot be recorded here — turn the
-        matching one off under System Settings &rsaquo; Keyboard &rsaquo;
-        Keyboard Shortcuts &rsaquo; Screenshots first.
+        macOS keeps ⌘⇧3, ⌘⇧4 and ⌘⇧5 for its own screenshots. It takes those before ScreenPick sees
+        them, so they cannot be recorded here — turn the matching one off under System Settings
+        &rsaquo; Keyboard &rsaquo; Keyboard Shortcuts &rsaquo; Screenshots first.
       </p>
     {/if}
     {#each capture.captureModes as mode (mode.id)}
@@ -276,7 +298,9 @@
                 class="shortcut-state bad"
                 title={settingsStore.shortcutRowError(mode.id, accelerator) ?? "Unknown error"}
               >
-                {settingsStore.friendlyShortcutError(settingsStore.shortcutRowError(mode.id, accelerator))}
+                {settingsStore.friendlyShortcutError(
+                  settingsStore.shortcutRowError(mode.id, accelerator),
+                )}
               </span>
             {/if}
           {/if}

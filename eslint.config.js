@@ -54,7 +54,10 @@ export default tseslint.config(
       // `if (!confirm(...))` type-checks and never asks. Use the dialog plugin.
       "no-restricted-globals": [
         "error",
-        { name: "confirm", message: "Use ask/confirm from @tauri-apps/plugin-dialog and await it." },
+        {
+          name: "confirm",
+          message: "Use ask/confirm from @tauri-apps/plugin-dialog and await it.",
+        },
         { name: "alert", message: "Use message from @tauri-apps/plugin-dialog and await it." },
         { name: "prompt", message: "Tauri has no prompt; build a dialog in the page." },
       ],

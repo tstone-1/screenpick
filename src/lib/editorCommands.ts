@@ -46,7 +46,7 @@ export function saveDocument(
   id: string,
   annotations: string,
   currentPng: Uint8Array,
-  dirty: boolean
+  dirty: boolean,
 ): CommandResult<DocumentRecord> {
   // Same Uint8Array-as-number[] binary-IPC shim as savePngBytes.
   return commands.saveDocument(id, annotations, currentPng as unknown as number[], dirty);
@@ -83,9 +83,7 @@ export function startFileDrag(paths: string[], icon: string): Promise<void> {
 // Prompt for a directory via the native open dialog. Resolves to the chosen
 // path, or null if cancelled.
 export function pickDirectory(title: string): Promise<string | null> {
-  return open({ directory: true, title }).then((dir) =>
-    typeof dir === "string" ? dir : null
-  );
+  return open({ directory: true, title }).then((dir) => (typeof dir === "string" ? dir : null));
 }
 
 // Native confirm dialog used to gate destroying annotation work (closing a dirty
@@ -101,7 +99,7 @@ export function confirmDiscard(message: string): Promise<boolean> {
 export function pickPngSavePath(suggested: string): Promise<string | null> {
   return save({
     defaultPath: suggested,
-    filters: [{ name: "PNG image", extensions: ["png"] }]
+    filters: [{ name: "PNG image", extensions: ["png"] }],
   });
 }
 

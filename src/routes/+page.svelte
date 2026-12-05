@@ -29,7 +29,7 @@
     Undo2,
     X,
     ZoomIn,
-    ZoomOut
+    ZoomOut,
   } from "@lucide/svelte";
 
   import { capture, settingsStore } from "#lib/captureOrchestration.svelte.ts";
@@ -67,7 +67,7 @@
     { id: "blur", label: "Blur", icon: Blend },
     { id: "erase", label: "Eraser (remove annotations)", icon: Eraser },
     { id: "erase-area", label: "Erase area (erase the screenshot)", icon: SprayCan },
-    { id: "color", label: "Color picker", icon: Pipette }
+    { id: "color", label: "Color picker", icon: Pipette },
   ];
 
   // Right-click menu for Recent captures. Built inline (the app pulls in no
@@ -111,7 +111,7 @@
       // gone, fall back to anchoring on the clicked item. Leave the anchor key
       // put so the user can grow/shrink the range with further SHIFT clicks.
       const anchorIndex = editor.recentCaptures.findIndex(
-        (item) => recentKey(item) === selectionAnchorKey
+        (item) => recentKey(item) === selectionAnchorKey,
       );
       const from = anchorIndex >= 0 ? anchorIndex : index;
       const lo = Math.min(from, index);
@@ -155,8 +155,11 @@
     recentPress?.controller.abort();
     preparingRecentDrag = false;
     recentPress = {
-      id: event.pointerId, x: event.clientX, y: event.clientY,
-      dragged: false, controller: new AbortController()
+      id: event.pointerId,
+      x: event.clientX,
+      y: event.clientY,
+      dragged: false,
+      controller: new AbortController(),
     };
     card.setPointerCapture(event.pointerId);
   }
@@ -171,11 +174,14 @@
   // collide with WebKit's own session, even when that event is cancelled.
   async function moveRecentPress(event: PointerEvent, recent: RecentCapture) {
     const press = recentPress;
-    if (!press || press.id !== event.pointerId || press.dragged || press.controller.signal.aborted) return;
+    if (!press || press.id !== event.pointerId || press.dragged || press.controller.signal.aborted)
+      return;
     if (!(event.buttons & 1)) return;
     if (Math.hypot(event.clientX - press.x, event.clientY - press.y) < 5) return;
     press.dragged = true;
-    const targets = isRecentSelected(recent) ? editor.recentCaptures.filter(isRecentSelected) : [recent];
+    const targets = isRecentSelected(recent)
+      ? editor.recentCaptures.filter(isRecentSelected)
+      : [recent];
     const card = event.currentTarget as HTMLButtonElement;
     const preview = dragPreviewDataUrl(card.querySelector("img"));
     preparingRecentDrag = true;
@@ -207,8 +213,7 @@
     // right-clicking anything else acts on just that capture (and doesn't alter
     // the current selection).
     const selected = editor.recentCaptures.filter(isRecentSelected);
-    const targets =
-      selected.length > 1 && isRecentSelected(recent) ? selected : [recent];
+    const targets = selected.length > 1 && isRecentSelected(recent) ? selected : [recent];
     // Open at the pointer, then pull the menu back on-screen once it exists and
     // can be measured — the last Recent item sits near the viewport bottom, so
     // a menu opened there would otherwise hang off the edge. Measuring rather
@@ -229,7 +234,7 @@
     recentMenu = {
       ...menu,
       x: Math.max(RECENT_MENU_MARGIN, Math.min(menu.x, maxX)),
-      y: Math.max(RECENT_MENU_MARGIN, Math.min(menu.y, maxY))
+      y: Math.max(RECENT_MENU_MARGIN, Math.min(menu.y, maxY)),
     };
   }
 
@@ -288,7 +293,7 @@
       let confirmed: boolean;
       try {
         confirmed = await confirmDiscard(
-          `"${recent.title}" has annotations. Discard them and remove this screenshot?`
+          `"${recent.title}" has annotations. Discard them and remove this screenshot?`,
         );
       } catch (error) {
         // No answer is not consent: keep the document. Both callers fire this
@@ -392,7 +397,9 @@
     }
     if (key === "x" && editor.activeTool === "region" && editor.regionRect) {
       event.preventDefault();
-      void editor.copyRegion(true).then((error) => statusLine.set(error ?? "Selection cut. Paste to place it."));
+      void editor
+        .copyRegion(true)
+        .then((error) => statusLine.set(error ?? "Selection cut. Paste to place it."));
       return true;
     }
     if (key !== "c") return false;
@@ -568,8 +575,8 @@
           </button>
         </div>
         <p>
-          Enable ScreenPick under Privacy &amp; Security &gt; Screen &amp; System Audio
-          Recording, then relaunch ScreenPick if captures still don't work.
+          Enable ScreenPick under Privacy &amp; Security &gt; Screen &amp; System Audio Recording,
+          then relaunch ScreenPick if captures still don't work.
         </p>
         {#if update.justUpdated}
           <p>If ScreenPick is already enabled, remove it from the list and add it again.</p>
@@ -599,11 +606,7 @@
               Update failed
             {/if}
           </span>
-          <button
-            type="button"
-            aria-label="Dismiss update notice"
-            onclick={() => update.dismiss()}
-          >
+          <button type="button" aria-label="Dismiss update notice" onclick={() => update.dismiss()}>
             <X size={14} />
           </button>
         </div>
@@ -656,18 +659,29 @@
           </button>
         </div>
         {#if qrReader.result.codes.length === 0}
-          <p>Nothing readable as a QR code in the selected area. Select the whole code, including its corner squares.</p>
+          <p>
+            Nothing readable as a QR code in the selected area. Select the whole code, including its
+            corner squares.
+          </p>
         {/if}
         {#each qrReader.result.codes as code, codeIndex (codeIndex)}
           <div class="qr-code">
             <p class="qr-text">{code.text}</p>
             <div class="qr-actions">
               {#if code.isUrl}
-                <button type="button" class="notice-action" onclick={() => void qrReader.openUrl(code)}>
+                <button
+                  type="button"
+                  class="notice-action"
+                  onclick={() => void qrReader.openUrl(code)}
+                >
                   Open link
                 </button>
               {/if}
-              <button type="button" class="notice-link" onclick={() => void qrReader.copyText(code)}>
+              <button
+                type="button"
+                class="notice-link"
+                onclick={() => void qrReader.copyText(code)}
+              >
                 Copy
               </button>
             </div>
@@ -699,7 +713,11 @@
         <div class="conflicts-header">
           <TriangleAlert size={16} />
           <span>Shortcut conflicts</span>
-          <button type="button" aria-label="Dismiss shortcut conflict notice" onclick={() => capture.dismissShortcutConflicts()}>
+          <button
+            type="button"
+            aria-label="Dismiss shortcut conflict notice"
+            onclick={() => capture.dismissShortcutConflicts()}
+          >
             <X size={14} />
           </button>
         </div>
@@ -708,7 +726,9 @@
             <li>
               <kbd>{settingsStore.formatShortcut(failure.accelerator)}</kbd>
               <span class="conflict-mode">{failure.mode}</span>
-              <span class="conflict-error" title={failure.error ?? "Unknown error"}>{settingsStore.friendlyShortcutError(failure.error)}</span>
+              <span class="conflict-error" title={failure.error ?? "Unknown error"}>
+                {settingsStore.friendlyShortcutError(failure.error)}
+              </span>
             </li>
           {/each}
         </ul>
@@ -752,7 +772,12 @@
             <span class="thumb">
               <!-- crossorigin: the drag preview reads this image back from a
                    canvas (dragPreview.ts), which a plain asset image taints. -->
-              <img draggable="false" src={recentThumbnailUrl(recent)} alt="" crossorigin="anonymous" />
+              <img
+                draggable="false"
+                src={recentThumbnailUrl(recent)}
+                alt=""
+                crossorigin="anonymous"
+              />
             </span>
             <span>
               <strong>{recent.title}</strong>
@@ -760,7 +785,8 @@
             </span>
           </button>
           {#if recent.dirty}
-            <span class="dirty-dot" title="Has annotations — baked into the copied/exported image"></span>
+            <span class="dirty-dot" title="Has annotations — baked into the copied/exported image"
+            ></span>
           {/if}
           <button
             type="button"
@@ -819,7 +845,12 @@
         >
           <ZoomOut size={17} />
         </button>
-        <button type="button" disabled={!editor.document} onclick={handleFitZoom} title="Fit to window">
+        <button
+          type="button"
+          disabled={!editor.document}
+          onclick={handleFitZoom}
+          title="Fit to window"
+        >
           <Maximize size={17} /> <span class="action-label secondary">Fit</span>
         </button>
         <button
@@ -896,7 +927,9 @@
   </aside>
 
   <footer class="status-bar" aria-live="polite">
-    <span class="status-message">{preparingRecentDrag ? "Drop the PNG when the drag preview appears." : statusLine.message}</span>
+    <span class="status-message">
+      {preparingRecentDrag ? "Drop the PNG when the drag preview appears." : statusLine.message}
+    </span>
     {#if editor.persistError}
       <span class="status-persist-error" title={editor.persistError}>
         <TriangleAlert size={13} /> Not saved: {editor.persistError}
@@ -958,7 +991,13 @@
     color: #20242a;
     background: #eef1f4;
     font-family:
-      Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      Inter,
+      ui-sans-serif,
+      system-ui,
+      -apple-system,
+      BlinkMacSystemFont,
+      "Segoe UI",
+      sans-serif;
     letter-spacing: 0;
     /* Desktop-app feel: chrome text isn't selectable, so Cmd/Ctrl+A doesn't
        "select all" the UI labels/menu items. Re-enabled on editable fields and

@@ -17,7 +17,7 @@ const TEXT_ENTRY_INPUT_TYPES = new Set([
   "tel",
   "email",
   "password",
-  "number"
+  "number",
 ]);
 
 // Whether `target` is inside an editable field (a text-entry input, textarea,
@@ -46,6 +46,6 @@ export function suppressMiddleClickAutoscroll(node: HTMLElement) {
   };
   node.addEventListener("mousedown", onMouseDown);
   return {
-    destroy: () => node.removeEventListener("mousedown", onMouseDown)
+    destroy: () => node.removeEventListener("mousedown", onMouseDown),
   };
 }

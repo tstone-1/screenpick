@@ -16,17 +16,17 @@ import { screenTargetChangedEvent, type ScreenTargetChanged } from "./screenSele
 const commandsMock = vi.hoisted(() => ({
   listScreensForSelection: vi.fn(),
   finishScreenSelection: vi.fn(),
-  cancelScreenSelection: vi.fn()
+  cancelScreenSelection: vi.fn(),
 }));
 
 const listenMock = vi.hoisted(() => vi.fn());
 
 vi.mock("./bindings", () => ({
-  commands: commandsMock
+  commands: commandsMock,
 }));
 
 vi.mock("@tauri-apps/api/event", () => ({
-  listen: listenMock
+  listen: listenMock,
 }));
 
 // The route's four icons come from `@lucide/svelte`, whose barrel entry pulls
@@ -56,13 +56,13 @@ function monitor(overrides: Partial<CapturableMonitor> = {}): CapturableMonitor 
     height: 1080,
     scaleFactor: 1,
     primary: true,
-    ...overrides
+    ...overrides,
   };
 }
 
 const twoScreens = [
   monitor({ id: 1, friendlyName: "Built-in Display", primary: true }),
-  monitor({ id: 7, friendlyName: "External 4K", primary: false, width: 3840, height: 2160 })
+  monitor({ id: 7, friendlyName: "External 4K", primary: false, width: 3840, height: 2160 }),
 ];
 
 async function mountPicker() {
@@ -76,7 +76,9 @@ function displayButtons(container: HTMLElement): HTMLButtonElement[] {
 }
 
 function pressEscape() {
-  window.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true }));
+  window.dispatchEvent(
+    new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true }),
+  );
 }
 
 // Hand back the screen-target-changed callback the route registered, so a test
@@ -186,7 +188,7 @@ describe("screen picker window", () => {
 
   it.each([
     ["the backend refuses", () => Promise.resolve({ status: "error", error: "session ended" })],
-    ["the call throws", () => Promise.reject(new Error("ipc down"))]
+    ["the call throws", () => Promise.reject(new Error("ipc down"))],
   ])("takes a second click after a confirm that failed because %s", async (_name, outcome) => {
     const { container } = await mountPicker();
     await vi.waitFor(() => expect(displayButtons(container)).toHaveLength(2));
@@ -203,7 +205,7 @@ describe("screen picker window", () => {
 
   it.each([
     ["the backend refuses", () => Promise.resolve({ status: "error", error: "session ended" })],
-    ["the call throws", () => Promise.reject(new Error("ipc down"))]
+    ["the call throws", () => Promise.reject(new Error("ipc down"))],
   ])("accepts Escape again after a cancel that failed because %s", async (_name, outcome) => {
     const { container } = await mountPicker();
     await vi.waitFor(() => expect(displayButtons(container)).toHaveLength(2));
@@ -230,7 +232,10 @@ describe("screen picker window", () => {
     const { getByLabelText, container } = await mountPicker();
     await vi.waitFor(() => expect(displayButtons(container)).toHaveLength(2));
 
-    commandsMock.listScreensForSelection.mockResolvedValue({ status: "ok", data: [monitor({ id: 9 })] });
+    commandsMock.listScreensForSelection.mockResolvedValue({
+      status: "ok",
+      data: [monitor({ id: 9 })],
+    });
     getByLabelText("Refresh").click();
     await vi.waitFor(() => expect(commandsMock.listScreensForSelection).toHaveBeenCalledTimes(2));
     await vi.waitFor(() => expect(displayButtons(container)).toHaveLength(1));
@@ -239,11 +244,13 @@ describe("screen picker window", () => {
   it("shows the enumeration error instead of an empty list that reads as 'no displays'", async () => {
     commandsMock.listScreensForSelection.mockResolvedValue({
       status: "error",
-      error: "Screen recording permission denied"
+      error: "Screen recording permission denied",
     });
     const { container } = await mountPicker();
 
-    await vi.waitFor(() => expect(container.textContent).toContain("Screen recording permission denied"));
+    await vi.waitFor(() =>
+      expect(container.textContent).toContain("Screen recording permission denied"),
+    );
     expect(displayButtons(container)).toHaveLength(0);
   });
 
@@ -260,11 +267,15 @@ describe("screen picker window", () => {
     await vi.waitFor(() => expect(displayButtons(container)).toHaveLength(2));
 
     targetChangedHandler()({ payload: { monitorId: 7, hovered: true } });
-    await vi.waitFor(() => expect(displayButtons(container)[1].classList.contains("targeted")).toBe(true));
+    await vi.waitFor(() =>
+      expect(displayButtons(container)[1].classList.contains("targeted")).toBe(true),
+    );
     expect(displayButtons(container)[0].classList.contains("targeted")).toBe(false);
 
     targetChangedHandler()({ payload: { monitorId: 7, hovered: false } });
-    await vi.waitFor(() => expect(displayButtons(container)[1].classList.contains("targeted")).toBe(false));
+    await vi.waitFor(() =>
+      expect(displayButtons(container)[1].classList.contains("targeted")).toBe(false),
+    );
   });
 
   it("keeps the current highlight when a different display reports pointer-leave", async () => {
@@ -273,7 +284,9 @@ describe("screen picker window", () => {
 
     const fire = targetChangedHandler();
     fire({ payload: { monitorId: 7, hovered: true } });
-    await vi.waitFor(() => expect(displayButtons(container)[1].classList.contains("targeted")).toBe(true));
+    await vi.waitFor(() =>
+      expect(displayButtons(container)[1].classList.contains("targeted")).toBe(true),
+    );
 
     // Overlay 1's leave event must not clear overlay 7's highlight -- pointer
     // moves between displays deliver leave-after-enter out of order.

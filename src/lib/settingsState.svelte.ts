@@ -24,12 +24,7 @@
 // original class hard to follow. Capture-side code reads `registrations` and
 // `effectiveAccelerators` from here for the in-app fallback path, and
 // `settings` for autoOpenEditor / playCaptureSound / copyToClipboard.
-import {
-  commands,
-  type CaptureMode,
-  type CaptureSettings,
-  type ShortcutStatus
-} from "./bindings";
+import { commands, type CaptureMode, type CaptureSettings, type ShortcutStatus } from "./bindings";
 import { pickDirectory } from "./editorCommands";
 import { statusLine } from "./statusLine.svelte";
 import { acceleratorKey } from "./shortcutRecording";
@@ -42,7 +37,7 @@ const defaultSettings: CaptureSettings = {
   bringToFrontOnHotkeyCapture: false,
   closeToTray: false,
   checkForUpdatesOnStartup: true,
-  shortcutOverrides: {}
+  shortcutOverrides: {},
 };
 
 // Platform check for both halves of the app: the shortcut editor renders macOS
@@ -61,7 +56,7 @@ export const isMacPlatform =
 // is the pin — one corpus, read by this module's vitest suite and by
 // `settings.rs`'s, so drift fails on whichever side drifted.
 export function sanitizeShortcutOverrides(
-  overrides: Record<string, string[]>
+  overrides: Record<string, string[]>,
 ): Record<string, string[]> {
   const result: Record<string, string[]> = {};
   for (const [mode, accelerators] of Object.entries(overrides)) {
@@ -117,29 +112,31 @@ export class SettingsState {
 
   formatShortcut(accelerator: string | null): string {
     if (!accelerator) return "Unavailable";
-    return accelerator
-      .split("+")
-      .map((part) => {
-        switch (part) {
-          case "CommandOrControl":
-          case "Command":
-            return isMacPlatform ? "⌘" : "Ctrl";
-          case "Control":
-            return isMacPlatform ? "⌃" : "Ctrl";
-          case "Shift":
-            return isMacPlatform ? "⇧" : "Shift";
-          case "Alt":
-          case "Option":
-            return isMacPlatform ? "⌥" : "Alt";
-          default:
-            return part;
-        }
-      })
-      // macOS writes chords as unseparated modifier glyphs. Spelling them out
-      // and then joining with nothing produced "CmdShiftOption4"; the defaults
-      // there carry three modifiers, so the glyphs are both idiomatic and the
-      // only rendering that fits the panel. UI-only — never console output.
-      .join(isMacPlatform ? "" : "+");
+    return (
+      accelerator
+        .split("+")
+        .map((part) => {
+          switch (part) {
+            case "CommandOrControl":
+            case "Command":
+              return isMacPlatform ? "⌘" : "Ctrl";
+            case "Control":
+              return isMacPlatform ? "⌃" : "Ctrl";
+            case "Shift":
+              return isMacPlatform ? "⇧" : "Shift";
+            case "Alt":
+            case "Option":
+              return isMacPlatform ? "⌥" : "Alt";
+            default:
+              return part;
+          }
+        })
+        // macOS writes chords as unseparated modifier glyphs. Spelling them out
+        // and then joining with nothing produced "CmdShiftOption4"; the defaults
+        // there carry three modifiers, so the glyphs are both idiomatic and the
+        // only rendering that fits the panel. UI-only — never console output.
+        .join(isMacPlatform ? "" : "+")
+    );
   }
 
   // Turn the raw plugin error (e.g. the Rust debug dump
@@ -190,8 +187,11 @@ export class SettingsState {
           const saveError = statusLine.message;
           const resumed = await commands.resumeShortcuts();
           await this.refreshShortcutStatuses();
-          statusLine.set(resumed.status === "error"
-            ? `${saveError} Could not restore shortcuts: ${resumed.error}` : saveError);
+          statusLine.set(
+            resumed.status === "error"
+              ? `${saveError} Could not restore shortcuts: ${resumed.error}`
+              : saveError,
+          );
         }
         return;
       }
@@ -221,7 +221,10 @@ export class SettingsState {
   async removeShortcutEntry(modeId: string, index: number) {
     await this.#enqueueSettingsTask(async () => {
       const current = this.getModeAccelerators(modeId);
-      this.#updateModeAccelerators(modeId, current.filter((_, i) => i !== index));
+      this.#updateModeAccelerators(
+        modeId,
+        current.filter((_, i) => i !== index),
+      );
       if (this.#shortcutOverridesDirty()) {
         await this.#saveAndApplySettings(this.settings, this.appliedSettings);
       }
@@ -238,7 +241,7 @@ export class SettingsState {
   // - "pending"    edited but not yet committed, or status not loaded yet
   shortcutRowState(
     modeId: string,
-    accelerator: string
+    accelerator: string,
   ): "empty" | "duplicate" | "registered" | "failed" | "pending" {
     if (!accelerator.trim()) return "empty";
     if (this.#duplicateAcceleratorKeys().has(acceleratorKey(accelerator, isMacPlatform) ?? "")) {
@@ -284,7 +287,7 @@ export class SettingsState {
       | "autoOpenEditor"
       | "bringToFrontOnHotkeyCapture"
       | "closeToTray"
-      | "checkForUpdatesOnStartup"
+      | "checkForUpdatesOnStartup",
   ) {
     await this.#enqueueSettingsTask(async () => {
       this.settings = { ...this.settings, [key]: !this.settings[key] };
@@ -367,7 +370,7 @@ export class SettingsState {
   applyRegistrationEvent(payload: ShortcutStatus) {
     const nextStatuses = [
       ...this.registrations.filter((entry) => this.statusKey(entry) !== this.statusKey(payload)),
-      payload
+      payload,
     ];
     this.#setShortcutStatuses(nextStatuses);
     this.shortcutLog = [...this.shortcutLog.slice(-3), this.#formatStatusEntry(payload)];
@@ -377,7 +380,7 @@ export class SettingsState {
     this.shortcutEditorDrafts = { ...this.shortcutEditorDrafts, [modeId]: accelerators };
     this.settings = {
       ...this.settings,
-      shortcutOverrides: { ...this.shortcutEditorDrafts }
+      shortcutOverrides: { ...this.shortcutEditorDrafts },
     };
   }
 
@@ -390,7 +393,7 @@ export class SettingsState {
     const run = this.#settingsQueue.then(task, task);
     this.#settingsQueue = run.then(
       () => undefined,
-      () => undefined
+      () => undefined,
     );
     return run;
   }
@@ -408,7 +411,7 @@ export class SettingsState {
   // its default global shortcuts, so a placeholder row would re-enable them.
   #overridesToStore(
     drafts: Record<string, string[]>,
-    stored: Record<string, string[]>
+    stored: Record<string, string[]>,
   ): Record<string, string[]> {
     const result = sanitizeShortcutOverrides(drafts);
     for (const mode of Object.keys(drafts)) {
@@ -424,7 +427,7 @@ export class SettingsState {
     const stored = this.appliedSettings.shortcutOverrides ?? {};
     return !this.#overridesEqual(
       this.#overridesToStore(this.settings.shortcutOverrides ?? {}, stored),
-      stored
+      stored,
     );
   }
 
@@ -448,7 +451,7 @@ export class SettingsState {
   #adoptWriteResult(
     snapshot: CaptureSettings,
     submittedDrafts: Record<string, string[]>,
-    keepPlaceholders: boolean
+    keepPlaceholders: boolean,
   ) {
     const saved = snapshot.shortcutOverrides ?? {};
     const drafts = keepPlaceholders ? this.#reconcileDrafts(saved) : { ...saved };
@@ -468,7 +471,7 @@ export class SettingsState {
 
   async #saveAndApplySettings(
     nextSettings: CaptureSettings = this.settings,
-    rollbackSettings: CaptureSettings = this.appliedSettings
+    rollbackSettings: CaptureSettings = this.appliedSettings,
   ): Promise<CaptureSettings | null> {
     // One gate for every mutation path (toggles, save folder, shortcut edits),
     // because they all end here and they all send the whole struct.
@@ -485,8 +488,8 @@ export class SettingsState {
         ...nextSettings,
         shortcutOverrides: this.#overridesToStore(
           nextSettings.shortcutOverrides ?? {},
-          this.appliedSettings.shortcutOverrides ?? {}
-        )
+          this.appliedSettings.shortcutOverrides ?? {},
+        ),
       });
       if (result.status === "error") {
         this.#adoptWriteResult(rollbackSettings, submittedDrafts, false);
@@ -506,7 +509,7 @@ export class SettingsState {
 
   #setShortcutStatuses(statuses: ShortcutStatus[]) {
     this.shortcutStatusByKey = Object.fromEntries(
-      statuses.map((entry) => [this.statusKey(entry), entry])
+      statuses.map((entry) => [this.statusKey(entry), entry]),
     );
     this.registrations = statuses;
     this.#applyStatusSummary(statuses);
@@ -528,9 +531,7 @@ export class SettingsState {
         successByMode.set(entry.mode, false);
       }
     }
-    const failing = [...successByMode.entries()]
-      .filter(([, ok]) => !ok)
-      .map(([mode]) => mode);
+    const failing = [...successByMode.entries()].filter(([, ok]) => !ok).map(([mode]) => mode);
     if (failing.length > 0) {
       this.shortcutStatus = `Some shortcuts unavailable: ${failing.join(", ")}`;
     } else if (successByMode.size > 0) {

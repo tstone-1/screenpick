@@ -16,7 +16,7 @@ const commandsMock = vi.hoisted(() => ({
   deleteDocument: vi.fn(),
   listDocuments: vi.fn(),
   copyImageToClipboard: vi.fn(),
-  revealInDir: vi.fn()
+  revealInDir: vi.fn(),
 }));
 
 vi.mock("./bindings", () => ({ commands: commandsMock }));
@@ -30,7 +30,7 @@ vi.mock("./editorCommands", () => ({
   savePngBytes: vi.fn(),
   savePngBytesNew: vi.fn(),
   startFileDrag: vi.fn(),
-  toAssetUrl: (path: string) => `asset://${path}`
+  toAssetUrl: (path: string) => `asset://${path}`,
 }));
 
 vi.mock("./annotationRendering", async (importOriginal) => {
@@ -39,8 +39,15 @@ vi.mock("./annotationRendering", async (importOriginal) => {
 });
 
 const { EditorState } = await import("./editor.svelte");
-const { copyPngBytesToClipboard, pickDirectory, pickPngSavePath, saveDocument, savePngBytes, savePngBytesNew, startFileDrag } =
-  await import("./editorCommands");
+const {
+  copyPngBytesToClipboard,
+  pickDirectory,
+  pickPngSavePath,
+  saveDocument,
+  savePngBytes,
+  savePngBytesNew,
+  startFileDrag,
+} = await import("./editorCommands");
 const { renderFlattenedPng } = await import("./annotationRendering");
 const renderMock = vi.mocked(renderFlattenedPng);
 const saveDocumentMock = vi.mocked(saveDocument);
@@ -59,7 +66,7 @@ function persisted(): RecentCapture {
     assetUrl: `asset://${BASE}`,
     documentId: "doc-1",
     currentPath: "/doc/current.png",
-    dirty: false
+    dirty: false,
   };
 }
 
@@ -68,7 +75,7 @@ const highlight: Annotation = {
   id: 1,
   rect: { x: 60, y: 60, width: 10, height: 10 },
   color: "#ffff00",
-  opacity: 0.35
+  opacity: 0.35,
 };
 
 function record(id: string, annotations: string, dirty: boolean, updatedAt: number) {
@@ -83,7 +90,7 @@ function record(id: string, annotations: string, dirty: boolean, updatedAt: numb
     dirty,
     basePath: BASE,
     currentPath: "/doc/current.png",
-    annotations
+    annotations,
   };
 }
 
@@ -96,20 +103,20 @@ beforeEach(() => {
   let updatedAt = 1;
   commandsMock.replaceDocumentBase.mockImplementation(async (id: string) => ({
     status: "ok",
-    data: record(id, "[]", false, updatedAt++)
+    data: record(id, "[]", false, updatedAt++),
   }));
   saveDocumentMock.mockImplementation(
     async (id: string, annotations: string, _bytes: unknown, dirty: boolean) =>
-      ({ status: "ok", data: record(id, annotations, dirty, updatedAt++) }) as never
+      ({ status: "ok", data: record(id, annotations, dirty, updatedAt++) }) as never,
   );
   renderMock.mockResolvedValue(new Uint8Array());
   commandsMock.cropCapture.mockResolvedValue({
     status: "ok",
-    data: { mode: "region", title: "Cropped", path: CROPPED, width: 50, height: 40 }
+    data: { mode: "region", title: "Cropped", path: CROPPED, width: 50, height: 40 },
   });
   commandsMock.cutoutCapture.mockResolvedValue({
     status: "ok",
-    data: { mode: "region", title: "Cut", path: CUT, width: 100, height: 80 }
+    data: { mode: "region", title: "Cut", path: CUT, width: 100, height: 80 },
   });
   vi.mocked(pickPngSavePath).mockResolvedValue("/out.png");
   vi.mocked(savePngBytes).mockResolvedValue({ status: "ok", data: null } as never);
@@ -140,9 +147,9 @@ async function seedStrip(state: InstanceType<typeof EditorState>) {
         width: 30,
         height: 30,
         basePath: "/other/base.png",
-        currentPath: "/other/current.png"
-      }
-    ]
+        currentPath: "/other/current.png",
+      },
+    ],
   });
   await state.loadPersistedDocuments();
   const original = state.recentCaptures.find((entry) => entry.documentId === "doc-1");
@@ -157,28 +164,31 @@ function stripEntry(state: InstanceType<typeof EditorState>, documentId = "doc-1
 }
 
 describe("Recent file handoff", () => {
-  it.each([false, true])("waits for the edited PNG and respects a release during save (%s)", async (release) => {
-    const state = new EditorState();
-    await seedStrip(state);
-    state.annotations = [highlight];
-    const gate = Promise.withResolvers<Uint8Array>();
-    renderMock.mockReturnValueOnce(gate.promise);
-    const press = new AbortController();
-    const drag = () => state.dragCaptures([stripEntry(state)], "preview", press.signal);
-    const pending = drag();
-    await vi.waitFor(() => expect(renderMock).toHaveBeenCalledOnce());
-    expect(startFileDrag).not.toHaveBeenCalled();
-    if (release) press.abort();
-    gate.resolve(new Uint8Array([42]));
-    await pending;
-    if (release) {
+  it.each([false, true])(
+    "waits for the edited PNG and respects a release during save (%s)",
+    async (release) => {
+      const state = new EditorState();
+      await seedStrip(state);
+      state.annotations = [highlight];
+      const gate = Promise.withResolvers<Uint8Array>();
+      renderMock.mockReturnValueOnce(gate.promise);
+      const press = new AbortController();
+      const drag = () => state.dragCaptures([stripEntry(state)], "preview", press.signal);
+      const pending = drag();
+      await vi.waitFor(() => expect(renderMock).toHaveBeenCalledOnce());
       expect(startFileDrag).not.toHaveBeenCalled();
-      await state.dragCaptures([stripEntry(state)], "preview", new AbortController().signal);
-    }
-    expect(startFileDrag).toHaveBeenCalledExactlyOnceWith(["/doc/current.png"], "preview");
-    expect(renderMock).toHaveBeenCalledOnce();
-    expect(saveDocumentMock.mock.calls[0]?.[1]).toContain('"kind":"highlight"');
-  });
+      if (release) press.abort();
+      gate.resolve(new Uint8Array([42]));
+      await pending;
+      if (release) {
+        expect(startFileDrag).not.toHaveBeenCalled();
+        await state.dragCaptures([stripEntry(state)], "preview", new AbortController().signal);
+      }
+      expect(startFileDrag).toHaveBeenCalledExactlyOnceWith(["/doc/current.png"], "preview");
+      expect(renderMock).toHaveBeenCalledOnce();
+      expect(saveDocumentMock.mock.calls[0]?.[1]).toContain('"kind":"highlight"');
+    },
+  );
 
   it("renders a second edit even when the previous drag already prepared the file", async () => {
     const state = new EditorState();
@@ -199,8 +209,9 @@ describe("Recent file handoff", () => {
     const state = new EditorState();
     await seedStrip(state);
     saveDocumentMock.mockResolvedValueOnce({ status: "error", error: "disk full" });
-    expect(await state.dragCaptures([...state.recentCaptures], "preview", new AbortController().signal))
-      .toContain("disk full");
+    expect(
+      await state.dragCaptures([...state.recentCaptures], "preview", new AbortController().signal),
+    ).toContain("disk full");
     expect(startFileDrag).not.toHaveBeenCalled();
   });
 
@@ -208,52 +219,61 @@ describe("Recent file handoff", () => {
     ["unreadable layer", "{broken", false],
     ["partly understood layer", JSON.stringify([highlight, { id: 2, kind: "unknown" }]), false],
     ["mismatched base", JSON.stringify({ baseFile: "old.png", annotations: [highlight] }), false],
-    ["missing layer of an edited capture", "[]", true]
-  ] as const)("preserves an untouched %s through viewing and sharing", async (_reason, raw, dirty) => {
-    const state = new EditorState();
-    commandsMock.listDocuments.mockResolvedValue({
-      status: "ok", data: [record("doc-1", raw, dirty, 1)]
-    });
-    await state.loadPersistedDocuments();
-    const selected = stripEntry(state);
-    const writeText = vi.fn();
-    vi.stubGlobal("navigator", { clipboard: { writeText } });
-    try {
-      expect(state.isDocumentDirty(selected)).toBe(true);
-      expect(await state.copyCapturePath(selected)).toContain("could not be fully restored");
-      expect(await state.revealCapture(selected)).toContain("could not be fully restored");
-      expect(await state.copyCaptureImage(selected)).toContain("could not be fully restored");
-      expect(await state.exportRecentCapture(selected)).toContain("could not be fully restored");
-      const other = { ...persisted(), documentId: "other", path: "/other.png" };
-      expect(await state.exportRecentCaptures([other, selected])).toContain("could not be fully restored");
-      expect(await state.dragCaptures([selected], "", new AbortController().signal)).toContain("could not be fully restored");
+    ["missing layer of an edited capture", "[]", true],
+  ] as const)(
+    "preserves an untouched %s through viewing and sharing",
+    async (_reason, raw, dirty) => {
+      const state = new EditorState();
+      commandsMock.listDocuments.mockResolvedValue({
+        status: "ok",
+        data: [record("doc-1", raw, dirty, 1)],
+      });
+      await state.loadPersistedDocuments();
+      const selected = stripEntry(state);
+      const writeText = vi.fn();
+      vi.stubGlobal("navigator", { clipboard: { writeText } });
+      try {
+        expect(state.isDocumentDirty(selected)).toBe(true);
+        expect(await state.copyCapturePath(selected)).toContain("could not be fully restored");
+        expect(await state.revealCapture(selected)).toContain("could not be fully restored");
+        expect(await state.copyCaptureImage(selected)).toContain("could not be fully restored");
+        expect(await state.exportRecentCapture(selected)).toContain("could not be fully restored");
+        const other = { ...persisted(), documentId: "other", path: "/other.png" };
+        expect(await state.exportRecentCaptures([other, selected])).toContain(
+          "could not be fully restored",
+        );
+        expect(await state.dragCaptures([selected], "", new AbortController().signal)).toContain(
+          "could not be fully restored",
+        );
 
-      state.openCapture(selected);
-      expect(await state.copyCapturePath(selected)).toContain("could not be fully restored");
-      expect(await state.exportCapture()).toContain("could not be fully restored");
-      expect(await state.copyToClipboard()).toContain("could not be fully restored");
-      state.regionRect = { x: 0, y: 0, width: 10, height: 10 };
-      expect(await state.copyRegion()).toContain("could not be fully restored");
-      state.openCapture(other);
-      expect(await state.revealCapture(selected)).toContain("could not be fully restored");
-      await state.flushPendingSave();
+        state.openCapture(selected);
+        expect(await state.copyCapturePath(selected)).toContain("could not be fully restored");
+        expect(await state.exportCapture()).toContain("could not be fully restored");
+        expect(await state.copyToClipboard()).toContain("could not be fully restored");
+        state.regionRect = { x: 0, y: 0, width: 10, height: 10 };
+        expect(await state.copyRegion()).toContain("could not be fully restored");
+        state.openCapture(other);
+        expect(await state.revealCapture(selected)).toContain("could not be fully restored");
+        await state.flushPendingSave();
 
-      expect(saveDocumentMock).not.toHaveBeenCalled();
-      expect(renderMock).not.toHaveBeenCalled();
-      expect(copyPngBytesToClipboard).not.toHaveBeenCalled();
-      expect(writeText).not.toHaveBeenCalled();
-      expect(commandsMock.revealInDir).not.toHaveBeenCalled();
-      expect(startFileDrag).not.toHaveBeenCalled();
-    } finally {
-      vi.unstubAllGlobals();
-    }
-  });
+        expect(saveDocumentMock).not.toHaveBeenCalled();
+        expect(renderMock).not.toHaveBeenCalled();
+        expect(copyPngBytesToClipboard).not.toHaveBeenCalled();
+        expect(writeText).not.toHaveBeenCalled();
+        expect(commandsMock.revealInDir).not.toHaveBeenCalled();
+        expect(startFileDrag).not.toHaveBeenCalled();
+      } finally {
+        vi.unstubAllGlobals();
+      }
+    },
+  );
 
   it("renders a legacy blur from its layer before exposing a file path", async () => {
     const state = new EditorState();
     const blur: Annotation = { kind: "blur", id: 1, radius: 8, rect: highlight.rect };
     commandsMock.listDocuments.mockResolvedValue({
-      status: "ok", data: [record("doc-1", JSON.stringify([blur]), true, 1)]
+      status: "ok",
+      data: [record("doc-1", JSON.stringify([blur]), true, 1)],
     });
     await state.loadPersistedDocuments();
     commandsMock.revealInDir.mockResolvedValue({ status: "ok", data: null });
@@ -303,7 +323,9 @@ describe("Recent file handoff", () => {
     state.selectedAnnotationId = 2;
     state.deleteSelectedAnnotation(); // Arms the debounce that switching flushes.
     let release!: () => void;
-    const gate = new Promise<void>((resolve) => { release = resolve; });
+    const gate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
     saveDocumentMock.mockImplementationOnce(async (id, annotations, _bytes, dirty) => {
       await gate;
       return { status: "ok", data: record(id, annotations, dirty, 3) };
@@ -323,12 +345,20 @@ describe("Recent file handoff", () => {
   it("holds an edited capture's path while its creation is pending and refuses a failed create", async () => {
     const state = new EditorState();
     let release!: () => void;
-    const gate = new Promise<void>((resolve) => { release = resolve; });
+    const gate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
     commandsMock.createDocument.mockImplementationOnce(async () => {
       await gate;
       return { status: "error", error: "create failed" };
     });
-    const selected = state.ingestCompleted({ mode: "region", title: "New", path: BASE, width: 100, height: 100 });
+    const selected = state.ingestCompleted({
+      mode: "region",
+      title: "New",
+      path: BASE,
+      width: 100,
+      height: 100,
+    });
     state.annotations = [highlight];
     const revealing = state.revealCapture(selected);
     await Promise.resolve();
@@ -358,7 +388,7 @@ describe("Recent strip entry across undo and redo", () => {
     expect([entry.width, entry.height, entry.title]).toEqual([
       state.currentCapture?.width,
       state.currentCapture?.height,
-      state.currentCapture?.title
+      state.currentCapture?.title,
     ]);
     expect(entry.width).toBe(100);
     // In place: an undo is not a new capture and must not move the entry.
@@ -448,7 +478,9 @@ describe("export from the strip after undo across a crop", () => {
     expect(croppedLayer[0]).toMatchObject({ rect: { x: 10, y: 10 } });
 
     let release!: () => void;
-    const writing = new Promise<void>((resolve) => { release = resolve; });
+    const writing = new Promise<void>((resolve) => {
+      release = resolve;
+    });
     vi.mocked(savePngBytesNew).mockImplementationOnce(async () => {
       await writing;
       return { status: "ok", data: true };
@@ -461,7 +493,10 @@ describe("export from the strip after undo across a crop", () => {
 
     release();
     expect(await exporting).toBe("Saved 2 images to /out.");
-    expect(renderMock).toHaveBeenCalledWith(expect.objectContaining({ path: CROPPED }), croppedLayer);
+    expect(renderMock).toHaveBeenCalledWith(
+      expect.objectContaining({ path: CROPPED }),
+      croppedLayer,
+    );
     await settle(state);
   });
 
@@ -476,7 +511,7 @@ describe("export from the strip after undo across a crop", () => {
 
     expect(renderMock.mock.calls.map(([capture]) => capture.path)).toEqual([
       BASE,
-      "/other/base.png"
+      "/other/base.png",
     ]);
   });
 });

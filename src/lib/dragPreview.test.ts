@@ -5,7 +5,7 @@ import {
   DRAG_PREVIEW_MAX_SIDE,
   EMPTY_DRAG_PREVIEW,
   dragPreviewDataUrl,
-  fitWithin
+  fitWithin,
 } from "./dragPreview";
 
 describe("fitWithin", () => {
@@ -30,7 +30,7 @@ function loadedImage(naturalWidth: number, naturalHeight: number): HTMLImageElem
   Object.defineProperties(image, {
     complete: { value: true },
     naturalWidth: { value: naturalWidth },
-    naturalHeight: { value: naturalHeight }
+    naturalHeight: { value: naturalHeight },
   });
   return image;
 }

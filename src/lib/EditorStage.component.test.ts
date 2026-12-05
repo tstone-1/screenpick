@@ -43,14 +43,14 @@ afterEach(() => {
 // constructor.
 function pointerEvent(
   type: "pointerdown" | "pointermove" | "pointerup",
-  init: { clientX: number; clientY: number; button?: number; pointerId?: number }
+  init: { clientX: number; clientY: number; button?: number; pointerId?: number },
 ): Event {
   const event = new MouseEvent(type, {
     bubbles: true,
     cancelable: true,
     clientX: init.clientX,
     clientY: init.clientY,
-    button: init.button ?? 0
+    button: init.button ?? 0,
   });
   Object.defineProperty(event, "pointerId", { value: init.pointerId ?? 1 });
   return event;
@@ -63,7 +63,7 @@ function testCapture(): RecentCapture {
     path: "/component-test.png",
     width: 200,
     height: 150,
-    assetUrl: "asset://component-test.png"
+    assetUrl: "asset://component-test.png",
   };
 }
 

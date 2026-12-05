@@ -56,7 +56,10 @@ describe("windows signing configuration", () => {
     expect(main.signCommand).toBeUndefined();
 
     const overlay = readJson("src-tauri/tauri.signing.conf.json").bundle as Record<string, unknown>;
-    const command = (overlay.windows as Record<string, unknown>).signCommand as Record<string, unknown>;
+    const command = (overlay.windows as Record<string, unknown>).signCommand as Record<
+      string,
+      unknown
+    >;
     expect(command.cmd).toBe("sign-windows.cmd");
     // Tauri replaces %1 with the file to sign; without it nothing is signed.
     expect(command.args).toEqual(["%1"]);
@@ -71,13 +74,17 @@ describe("windows signing configuration", () => {
     expect(code.some((line) => line.includes("%~dp0"))).toBe(false);
     expect(code.some((line) => line.includes('"%SCREENPICK_SIGN_SCRIPT%"'))).toBe(true);
     for (const workflow of workflows) {
-      expect(read(workflow)).toMatch(/^\s+SCREENPICK_SIGN_SCRIPT: \$\{\{ github\.workspace \}\}\/tools\/sign-windows\.ps1$/m);
+      expect(read(workflow)).toMatch(
+        /^\s+SCREENPICK_SIGN_SCRIPT: \$\{\{ github\.workspace \}\}\/tools\/sign-windows\.ps1$/m,
+      );
     }
   });
 
   it("builds the signing client from one commit in both workflows", () => {
     const revisions = workflows.map((workflow) => {
-      const found = [...read(workflow).matchAll(/^\s+SSIGN_REV: (\S+)$/gm)].map((match) => match[1]);
+      const found = [...read(workflow).matchAll(/^\s+SSIGN_REV: (\S+)$/gm)].map(
+        (match) => match[1],
+      );
       expect(found).toHaveLength(1);
       // A commit and not a tag: a tag can be moved.
       expect(found[0]).toMatch(/^[0-9a-f]{40}$/);
@@ -110,7 +117,9 @@ describe("windows signing configuration", () => {
       expect(text).toMatch(/^ {6}SSIGN_REV: [0-9a-f]{40}$/m);
       expect(text).toMatch(/uses: actions\/cache@[0-9a-f]{40} # v6\n/);
       expect(text).toContain("path: ${{ runner.temp }}\\ssign-client\n");
-      expect(text).toContain("key: ssign-${{ runner.os }}-${{ runner.arch }}-${{ env.SSIGN_REV }}\n");
+      expect(text).toContain(
+        "key: ssign-${{ runner.os }}-${{ runner.arch }}-${{ env.SSIGN_REV }}\n",
+      );
       // A fallback key would restore a client built from another commit.
       expect(text).not.toMatch(/^\s*restore-keys:/m);
 
@@ -143,25 +152,28 @@ describe("windows signing configuration", () => {
     const signing: string[] = [];
     for (const workflow of workflows) {
       const text = read(workflow);
-      const forWholeWorkflow = /^concurrency:\n {2}group: certum-signing\n {2}cancel-in-progress: false$/m.test(text);
+      const forWholeWorkflow =
+        /^concurrency:\n {2}group: certum-signing\n {2}cancel-in-progress: false$/m.test(text);
       for (const [name, job] of jobs(text)) {
         if (!job.includes("secrets.CERTUM_")) continue;
         signing.push(`${workflow}:${name}`);
         expect(job).toMatch(/^ {4}environment: signing$/m);
-        const group = /^ {4}concurrency:\n {6}group: (.+)\n {6}cancel-in-progress: false$/m.exec(job)?.[1];
+        const group = /^ {4}concurrency:\n {6}group: (.+)\n {6}cancel-in-progress: false$/m.exec(
+          job,
+        )?.[1];
         if (group === undefined) {
           expect(forWholeWorkflow, `${workflow}:${name} is in no concurrency group`).toBe(true);
         } else {
           // The release job is a matrix, and only its Windows leg signs.
           expect(group).toBe(
-            "${{ matrix.signs-windows && 'certum-signing' || format('release-{0}-{1}', github.run_id, matrix.platform) }}"
+            "${{ matrix.signs-windows && 'certum-signing' || format('release-{0}-{1}', github.run_id, matrix.platform) }}",
           );
         }
       }
     }
     expect(signing).toEqual([
       ".github/workflows/release.yml:release",
-      ".github/workflows/sign-rehearsal.yml:rehearse"
+      ".github/workflows/sign-rehearsal.yml:rehearse",
     ]);
   });
 });
@@ -197,7 +209,9 @@ describe("release workflow gates", () => {
   it("skips the tests on a verified yes only, and runs nothing in them that CI does not", () => {
     const test = jobs(release).get("test") ?? "";
     expect(test).toMatch(/^ {4}needs: proven$/m);
-    expect(test).toMatch(/^ {4}if: \$\{\{ !cancelled\(\) && needs\.proven\.outputs\.passed != 'true' \}\}$/m);
+    expect(test).toMatch(
+      /^ {4}if: \$\{\{ !cancelled\(\) && needs\.proven\.outputs\.passed != 'true' \}\}$/m,
+    );
     expect(test).toMatch(/^ {8}platform: \[macos-latest, windows-2025\]$/m);
 
     const wanted = commands(test);
@@ -205,13 +219,13 @@ describe("release workflow gates", () => {
       "npm ci",
       "npm run check",
       "npm run test:unit",
-      "cargo test --manifest-path src-tauri/Cargo.toml --locked"
+      "cargo test --manifest-path src-tauri/Cargo.toml --locked",
     ]);
     // Every step of the job is one of those commands or a `uses:`.
     expect(test).not.toMatch(/^ {8}run: \|/m);
     for (const [name, runner] of [
       ["macos", "macos-latest"],
-      ["windows", "windows-2025"]
+      ["windows", "windows-2025"],
     ]) {
       const job = jobs(ci).get(name) ?? "";
       expect(job).toMatch(new RegExp(`^ {4}runs-on: ${runner}$`, "m"));
@@ -226,7 +240,9 @@ describe("release workflow gates", () => {
     expect(audit).toMatch(/^ {8}uses: taiki-e\/install-action@[0-9a-f]{40} # v\d+\.\d+\.\d+$/m);
     expect(audit).toMatch(/^ {10}tool: cargo-audit@\d+\.\d+\.\d+$/m);
     expect(audit).toMatch(/^ {10}fallback: none$/m);
-    expect(audit).toMatch(/^ {8}working-directory: src-tauri\n {8}run: cargo audit -f Cargo\.lock$/m);
+    expect(audit).toMatch(
+      /^ {8}working-directory: src-tauri\n {8}run: cargo audit -f Cargo\.lock$/m,
+    );
     // Compiling it from source is what took four to six minutes a leg.
     expect(release).not.toContain("cargo install cargo-audit");
   });
@@ -236,7 +252,7 @@ describe("release workflow gates", () => {
     expect(job).toMatch(/^ {4}needs: \[proven, test, audit\]$/m);
     const condition = /^ {4}if: >-\n((?: {6}.+\n)+)/m.exec(job)?.[1].replace(/\s+/g, " ").trim();
     expect(condition).toBe(
-      "${{ !cancelled() && needs.audit.result == 'success' && (needs.test.result == 'success' || (needs.test.result == 'skipped' && needs.proven.outputs.passed == 'true')) }}"
+      "${{ !cancelled() && needs.audit.result == 'success' && (needs.test.result == 'success' || (needs.test.result == 'skipped' && needs.proven.outputs.passed == 'true')) }}",
     );
   });
 
@@ -255,19 +271,21 @@ describe("release workflow gates", () => {
   // machine type its screenpick.exe must have, and the verify step reads it.
   it("checks that each Windows leg built the architecture it names", () => {
     const job = jobs(release).get("release") ?? "";
-    const legs = job.split(/\n(?= {10}- platform: )/).filter((leg) => leg.includes("signs-windows: true"));
+    const legs = job
+      .split(/\n(?= {10}- platform: )/)
+      .filter((leg) => leg.includes("signs-windows: true"));
     const found = legs.map((leg) => ({
       args: /^ {12}args: "(.*)"$/m.exec(leg)?.[1],
       bundle: /^ {12}bundle: (\S+)$/m.exec(leg)?.[1],
-      machine: /^ {12}machine: "(.+)"$/m.exec(leg)?.[1]
+      machine: /^ {12}machine: "(.+)"$/m.exec(leg)?.[1],
     }));
     expect(found).toEqual([
       { args: "", bundle: "src-tauri/target/release/bundle", machine: "0x8664" },
       {
         args: "--target aarch64-pc-windows-msvc",
         bundle: "src-tauri/target/aarch64-pc-windows-msvc/release/bundle",
-        machine: "0xAA64"
-      }
+        machine: "0xAA64",
+      },
     ]);
 
     const verify = step(job, "Verify the Windows build is signed");
@@ -284,7 +302,9 @@ describe("release workflow gates", () => {
     expect(job).toMatch(/^ {4}needs: release$/m);
     // `test` is skipped when CI has proven the commit, and a job behind a
     // skipped one is skipped too unless it says otherwise.
-    expect(job).toMatch(/^ {4}if: \$\{\{ !cancelled\(\) && needs\.release\.result == 'success' \}\}$/m);
+    expect(job).toMatch(
+      /^ {4}if: \$\{\{ !cancelled\(\) && needs\.release\.result == 'success' \}\}$/m,
+    );
     const check = step(job, "Check that latest.json names every platform");
     expect(job).toContain("uses: actions/checkout@");
     expect(check).toMatch(/^ {10}TAG_NAME: \$\{\{ github\.ref_name \}\}$/m);
@@ -295,28 +315,50 @@ describe("release workflow gates", () => {
   });
 
   it("verifies the manifest entries installed clients select", () => {
-    const mac = { url: "https://example.invalid/ScreenPick.app.tar.gz", signature: "mac-signature" };
-    const x64 = { url: "https://example.invalid/ScreenPick_x64-setup.exe", signature: "x64-signature" };
-    const arm = { url: "https://example.invalid/ScreenPick_arm64-setup.exe", signature: "arm-signature" };
+    const mac = {
+      url: "https://example.invalid/ScreenPick.app.tar.gz",
+      signature: "mac-signature",
+    };
+    const x64 = {
+      url: "https://example.invalid/ScreenPick_x64-setup.exe",
+      signature: "x64-signature",
+    };
+    const arm = {
+      url: "https://example.invalid/ScreenPick_arm64-setup.exe",
+      signature: "arm-signature",
+    };
     const platforms = {
-      "darwin-x86_64": mac, "darwin-aarch64": mac,
-      "windows-x86_64": x64, "windows-x86_64-nsis": x64,
-      "windows-aarch64": arm, "windows-aarch64-nsis": arm
+      "darwin-x86_64": mac,
+      "darwin-aarch64": mac,
+      "windows-x86_64": x64,
+      "windows-x86_64-nsis": x64,
+      "windows-aarch64": arm,
+      "windows-aarch64-nsis": arm,
     };
     function verify(overrides: Record<string, unknown> = {}, version = "1.0.0") {
       const input = JSON.stringify({ version, platforms: { ...platforms, ...overrides } });
-      return spawnSync(process.execPath, [join(root, "tools/verify-updater-manifest.mjs"), "v1.0.0"],
-        { input, encoding: "utf8" });
+      return spawnSync(
+        process.execPath,
+        [join(root, "tools/verify-updater-manifest.mjs"), "v1.0.0"],
+        { input, encoding: "utf8" },
+      );
     }
     expect(verify().status).toBe(0);
     expect(verify({ "darwin-aarch64-app": mac, "darwin-x86_64-app": mac }).status).toBe(0);
     const rejected = [
-      { "windows-x86_64-nsis": arm }, { "windows-aarch64-nsis": x64 },
+      { "windows-x86_64-nsis": arm },
+      { "windows-aarch64-nsis": x64 },
       { "windows-aarch64-nsis": { ...arm, signature: x64.signature } },
-      { "windows-x86_64-nsis": undefined }, { "windows-x86_64-msi": x64 },
+      { "windows-x86_64-nsis": undefined },
+      { "windows-x86_64-msi": x64 },
       { "windows-x86_64": arm, "windows-x86_64-nsis": arm },
-      { "windows-aarch64": { ...arm, signature: "" }, "windows-aarch64-nsis": { ...arm, signature: "" } },
-      { "darwin-x86_64": undefined }, { "darwin-x86_64-app": x64 }, { "darwin-aarch64-app": arm }
+      {
+        "windows-aarch64": { ...arm, signature: "" },
+        "windows-aarch64-nsis": { ...arm, signature: "" },
+      },
+      { "darwin-x86_64": undefined },
+      { "darwin-x86_64-app": x64 },
+      { "darwin-aarch64-app": arm },
     ];
     for (const overrides of rejected) {
       expect(verify(overrides).status, JSON.stringify(overrides)).toBe(1);
@@ -330,9 +372,12 @@ describe("release workflow gates", () => {
   it("refuses to build this repository's macOS release without the Apple secrets", () => {
     const job = jobs(release).get("release") ?? "";
     const prepare = step(job, "Prepare Apple signing and notarization");
-    const missing = /^( {10})if \[ -z "\$APPLE_CERTIFICATE" \] \|\| \[ -z "\$APPLE_API_KEY_P8" \]; then\n((?: {12}.*\n)+) {10}fi$/m.exec(prepare)?.[2] ?? "";
+    const missing =
+      /^( {10})if \[ -z "\$APPLE_CERTIFICATE" \] \|\| \[ -z "\$APPLE_API_KEY_P8" \]; then\n((?: {12}.*\n)+) {10}fi$/m.exec(
+        prepare,
+      )?.[2] ?? "";
     expect(missing).toMatch(
-      /^ {12}if \[ "\$GITHUB_REPOSITORY" = "tstone-1\/screenpick" \]; then\n {14}echo "::error::.+"\n {14}exit 1\n {12}fi$/m
+      /^ {12}if \[ "\$GITHUB_REPOSITORY" = "tstone-1\/screenpick" \]; then\n {14}echo "::error::.+"\n {14}exit 1\n {12}fi$/m,
     );
     // A fork still builds, ad-hoc signed, with the warning.
     expect(missing).toMatch(/^ {12}echo "::warning::.+"\n {12}exit 0$/m);

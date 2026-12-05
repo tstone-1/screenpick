@@ -10,7 +10,7 @@ import type {
   PenStroke,
   RecentCapture,
   ShapeAnnotation,
-  TextAnnotation
+  TextAnnotation,
 } from "./editor.svelte";
 
 // N9: cropCapture/cutoutCapture/createDocument/replaceDocumentBase/
@@ -26,11 +26,11 @@ const commandsMock = vi.hoisted(() => ({
   deleteDocument: vi.fn(),
   listDocuments: vi.fn(),
   copyImageToClipboard: vi.fn(),
-  revealInDir: vi.fn()
+  revealInDir: vi.fn(),
 }));
 
 vi.mock("./bindings", () => ({
-  commands: commandsMock
+  commands: commandsMock,
 }));
 
 vi.mock("./editorCommands", () => ({
@@ -39,7 +39,7 @@ vi.mock("./editorCommands", () => ({
   pickPngSavePath: vi.fn(),
   saveDocument: vi.fn(),
   savePngBytes: vi.fn(),
-  toAssetUrl: (path: string) => `asset://${path}`
+  toAssetUrl: (path: string) => `asset://${path}`,
 }));
 
 // renderFlattenedPng needs a real <canvas> (document.createElement), which
@@ -66,7 +66,7 @@ function capture(path: string, width = 100, height = 100): RecentCapture {
     path,
     width,
     height,
-    assetUrl: `asset://${path}`
+    assetUrl: `asset://${path}`,
   };
 }
 
@@ -79,7 +79,7 @@ function textDraft(id: number, text: string): TextAnnotation {
     color: "#000000",
     fontSize: 20,
     background: true,
-    backgroundOpacity: 0.72
+    backgroundOpacity: 0.72,
   };
 }
 
@@ -93,7 +93,7 @@ function shapeAnnotation(id: number, patch: Partial<ShapeAnnotation> = {}): Shap
     width: 2,
     fill: false,
     fillOpacity: 0.2,
-    ...patch
+    ...patch,
   };
 }
 
@@ -105,7 +105,7 @@ function arrowAnnotation(id: number, patch: Partial<ArrowAnnotation> = {}): Arro
     end: { x: 30, y: 30 },
     color: "#000000",
     width: 2,
-    ...patch
+    ...patch,
   };
 }
 
@@ -115,17 +115,17 @@ function penAnnotation(id: number, patch: Partial<PenStroke> = {}): PenStroke {
     id,
     points: [
       { x: 10, y: 10 },
-      { x: 20, y: 20 }
+      { x: 20, y: 20 },
     ],
     color: "#000000",
     width: 2,
-    ...patch
+    ...patch,
   };
 }
 
 function highlightAnnotation(
   id: number,
-  patch: Partial<HighlightAnnotation> = {}
+  patch: Partial<HighlightAnnotation> = {},
 ): HighlightAnnotation {
   return {
     kind: "highlight",
@@ -133,7 +133,7 @@ function highlightAnnotation(
     rect: { x: 10, y: 10, width: 20, height: 20 },
     color: "#f0b429",
     opacity: 0.35,
-    ...patch
+    ...patch,
   };
 }
 
@@ -143,7 +143,7 @@ function blurAnnotation(id: number, patch: Partial<BlurAnnotation> = {}): BlurAn
     id,
     rect: { x: 10, y: 10, width: 20, height: 20 },
     radius: 10,
-    ...patch
+    ...patch,
   };
 }
 
@@ -160,8 +160,8 @@ function imageFrame(): HTMLDivElement {
       height: 100,
       x: 0,
       y: 0,
-      toJSON: () => ({})
-    })
+      toJSON: () => ({}),
+    }),
   } as unknown as HTMLDivElement;
 }
 
@@ -171,7 +171,7 @@ function pointer(clientX: number, clientY: number): PointerEvent {
     clientX,
     clientY,
     pointerId: 1,
-    preventDefault: vi.fn()
+    preventDefault: vi.fn(),
   } as unknown as PointerEvent;
 }
 
@@ -243,7 +243,7 @@ describe("EditorState", () => {
     const selected = shapeAnnotation(1);
     const untouched = shapeAnnotation(2, {
       rect: { x: 40, y: 40, width: 10, height: 10 },
-      color: "#d73535"
+      color: "#d73535",
     });
     state.openCapture(capture("/shape-fill.png"));
     state.annotations = [selected, untouched];
@@ -346,13 +346,19 @@ describe("EditorState", () => {
     state.startShapeDrag(pointer(20, 20));
     state.updateShapeDrag(shiftPointer(70, 40));
     state.finishShapeDrag(shiftPointer(70, 40));
-    expect(state.annotations.at(-1)).toMatchObject({ shape: "ellipse", rect: { x: 20, y: 20, width: 50, height: 50 } });
+    expect(state.annotations.at(-1)).toMatchObject({
+      shape: "ellipse",
+      rect: { x: 20, y: 20, width: 50, height: 50 },
+    });
 
     state.activeTool = "highlight";
     state.startHighlightDrag(pointer(20, 20));
     state.updateHighlightDrag(shiftPointer(70, 40));
     state.finishHighlightDrag(shiftPointer(70, 40));
-    expect(state.annotations.at(-1)).toMatchObject({ kind: "highlight", rect: { width: 50, height: 20 } });
+    expect(state.annotations.at(-1)).toMatchObject({
+      kind: "highlight",
+      rect: { width: 50, height: 20 },
+    });
   });
 
   it("locks an arrow to 45-degree steps while Shift is held", () => {
@@ -363,7 +369,11 @@ describe("EditorState", () => {
     state.startArrowDrag(pointer(10, 10));
     state.updateArrowDrag(shiftPointer(60, 18));
     state.finishArrowDrag(shiftPointer(60, 18));
-    expect(state.annotations.at(-1)).toMatchObject({ kind: "arrow", start: { x: 10, y: 10 }, end: { x: 60, y: 10 } });
+    expect(state.annotations.at(-1)).toMatchObject({
+      kind: "arrow",
+      start: { x: 10, y: 10 },
+      end: { x: 60, y: 10 },
+    });
   });
 
   it("applies and lifts the Shift constraint without a pointer move", () => {
@@ -504,7 +514,7 @@ describe("EditorState", () => {
     expect(state.annotations).toEqual([
       { ...arrow, color: "#d73535" },
       { ...pen, color: "#1c7c6d" },
-      { ...highlight, color: "#2f6fed" }
+      { ...highlight, color: "#2f6fed" },
     ]);
   });
 
@@ -512,7 +522,7 @@ describe("EditorState", () => {
     const state = new EditorState();
     const text: TextAnnotation = {
       ...textDraft(1, "resize me"),
-      measuredWidth: 123
+      measuredWidth: 123,
     };
     state.openCapture(capture("/text-style.png"));
     state.annotations = [text];
@@ -650,7 +660,7 @@ describe("EditorState", () => {
       blur.id,
       shapeB.id,
       shapeA.id,
-      text.id
+      text.id,
     ]);
   });
 
@@ -698,7 +708,7 @@ describe("EditorState", () => {
   it("clamps selection movement to the capture bounds and records history once", () => {
     const state = new EditorState();
     const annotation: Annotation = shapeAnnotation(1, {
-      rect: { x: 80, y: 10, width: 10, height: 10 }
+      rect: { x: 80, y: 10, width: 10, height: 10 },
     });
     state.openCapture(capture("/move.png", 100, 100));
     state.imageFrame = imageFrame();
@@ -709,7 +719,7 @@ describe("EditorState", () => {
     state.updateSelectionDrag(pointer(120, 10));
 
     expect(state.annotations[0]).toMatchObject({
-      rect: { x: 90, y: 10, width: 10, height: 10 }
+      rect: { x: 90, y: 10, width: 10, height: 10 },
     });
     expect(state.historyPast).toHaveLength(1);
     expect(state.selectionDrag?.historyRecorded).toBe(true);
@@ -815,12 +825,15 @@ describe("EditorState", () => {
 
   // A horizontal arrow from 10,50 to 90,50 on a 100x100 capture at zoom 1: its
   // bend handle is at 50,50.
-  function selectedArrow(state: InstanceType<typeof EditorState>, patch: Partial<ArrowAnnotation> = {}) {
+  function selectedArrow(
+    state: InstanceType<typeof EditorState>,
+    patch: Partial<ArrowAnnotation> = {},
+  ) {
     state.openCapture(capture("/bend.png", 100, 100));
     state.imageFrame = imageFrame();
     state.activeTool = "select";
     state.annotations = [
-      arrowAnnotation(1, { start: { x: 10, y: 50 }, end: { x: 90, y: 50 }, ...patch })
+      arrowAnnotation(1, { start: { x: 10, y: 50 }, end: { x: 90, y: 50 }, ...patch }),
     ];
     state.selectedAnnotationId = 1;
   }
@@ -837,7 +850,7 @@ describe("EditorState", () => {
     expect(state.annotations[0]).toMatchObject({
       start: { x: 10, y: 50 },
       end: { x: 90, y: 50 },
-      bend: { x: 55, y: 80 }
+      bend: { x: 55, y: 80 },
     });
     expect(state.selectedAnnotationId).toBe(1);
     expect(state.historyPast).toHaveLength(1);
@@ -891,7 +904,7 @@ describe("EditorState", () => {
     expect(flipped).toMatchObject({
       start: { x: 90, y: 50 },
       end: { x: 10, y: 50 },
-      bend: { x: 50, y: 80 }
+      bend: { x: 50, y: 80 },
     });
     expect(arrowControlPoint(flipped)).toEqual(before);
     expect(state.selectedAnnotationId).toBe(1);
@@ -917,7 +930,7 @@ describe("EditorState", () => {
     selectedArrow(state);
     state.annotations = [
       ...state.annotations,
-      shapeAnnotation(2, { rect: { x: 40, y: 40, width: 20, height: 20 }, fill: true })
+      shapeAnnotation(2, { rect: { x: 40, y: 40, width: 20, height: 20 }, fill: true }),
     ];
 
     state.startSelectionDrag(pointer(50, 50));
@@ -953,7 +966,7 @@ describe("EditorState", () => {
       id: 1,
       rect: { x: 12, y: 23, width: 10, height: 10 },
       color: "#ffff00",
-      opacity: 0.35
+      opacity: 0.35,
     };
     const outside: Annotation = {
       kind: "shape",
@@ -963,14 +976,14 @@ describe("EditorState", () => {
       color: "#000000",
       width: 2,
       fill: false,
-      fillOpacity: 0.2
+      fillOpacity: 0.2,
     };
     state.openCapture(capture("/source.png", 100, 100));
     state.annotations = [inside, outside];
     state.cropRect = { x: 10.4, y: 20.4, width: 50.4, height: 40.4 };
     cropCaptureMock.mockResolvedValue({
       status: "ok",
-      data: capture("/source-cropped.png", 50, 40)
+      data: capture("/source-cropped.png", 50, 40),
     });
 
     await expect(state.applyCrop()).resolves.toBe("-source-cropped.png created.");
@@ -980,8 +993,8 @@ describe("EditorState", () => {
     expect(state.annotations).toEqual([
       {
         ...inside,
-        rect: { x: 2, y: 3, width: 10, height: 10 }
-      }
+        rect: { x: 2, y: 3, width: 10, height: 10 },
+      },
     ]);
   });
 
@@ -993,7 +1006,7 @@ describe("EditorState", () => {
         id: 1,
         rect: { x: 12, y: 23, width: 10, height: 10 },
         color: "#ffff00",
-        opacity: 0.35
+        opacity: 0.35,
       },
       {
         kind: "shape",
@@ -1003,15 +1016,15 @@ describe("EditorState", () => {
         color: "#000000",
         width: 2,
         fill: false,
-        fillOpacity: 0.2
-      }
+        fillOpacity: 0.2,
+      },
     ];
     state.openCapture(capture("/undo-source.png", 100, 100));
     state.annotations = originalAnnotations;
     state.cropRect = { x: 10, y: 20, width: 50, height: 40 };
     cropCaptureMock.mockResolvedValue({
       status: "ok",
-      data: capture("/undo-cropped.png", 50, 40)
+      data: capture("/undo-cropped.png", 50, 40),
     });
 
     await state.applyCrop();
@@ -1037,7 +1050,7 @@ describe("EditorState", () => {
       ...capture("/doc/base.png", 100, 100),
       documentId: "doc-1",
       currentPath: "/doc/current.png",
-      dirty: false
+      dirty: false,
     };
     state.openCapture(persisted);
 
@@ -1056,9 +1069,9 @@ describe("EditorState", () => {
           dirty: false,
           basePath: "/doc/base.png",
           currentPath: "/doc/current.png",
-          annotations: "[]"
-        }
-      })
+          annotations: "[]",
+        },
+      }),
     );
     saveDocumentMock.mockImplementation(async (id, annotations, _bytes, dirty) => ({
       status: "ok",
@@ -1073,14 +1086,14 @@ describe("EditorState", () => {
         dirty,
         basePath: "/doc/base.png",
         currentPath: "/doc/current.png",
-        annotations
-      }
+        annotations,
+      },
     }));
 
     state.cropRect = { x: 10, y: 10, width: 50, height: 40 };
     cropCaptureMock.mockResolvedValue({
       status: "ok",
-      data: capture("/doc/cropped.png", 50, 40)
+      data: capture("/doc/cropped.png", 50, 40),
     });
 
     await state.applyCrop();
@@ -1093,7 +1106,7 @@ describe("EditorState", () => {
       "/doc/cropped.png",
       expect.any(String),
       50,
-      40
+      40,
     );
     expect(state.currentCapture?.width).toBe(50);
     expect(state.currentCapture?.height).toBe(40);
@@ -1122,7 +1135,7 @@ describe("EditorState", () => {
       "/doc/base.png",
       expect.any(String),
       100,
-      100
+      100,
     );
     expect(saveDocumentMock).toHaveBeenCalledOnce();
     // The re-base must land before the annotation/current.png write, or the
@@ -1154,7 +1167,7 @@ describe("EditorState", () => {
       "/doc/cropped.png",
       expect.any(String),
       50,
-      40
+      40,
     );
     expect(state.currentCapture?.width).toBe(50);
     expect(state.currentCapture?.height).toBe(40);
@@ -1169,7 +1182,7 @@ describe("EditorState", () => {
     state.cutBand = { x: 0, y: 40, width: 100, height: 20 };
     cutoutCaptureMock.mockResolvedValue({
       status: "ok",
-      data: { ...capture("/cut-source-cutout.png", 100, 80), title: "Cut - 100 × 80" }
+      data: { ...capture("/cut-source-cutout.png", 100, 80), title: "Cut - 100 × 80" },
     });
 
     await expect(state.applyCut()).resolves.toBe("Cut - 100 × 80 created.");
@@ -1183,11 +1196,11 @@ describe("EditorState", () => {
       kind: "cut",
       orientation: "horizontal",
       position: 40,
-      span: 100
+      span: 100,
     });
     expect(state.annotations.slice(1)).toEqual([
       above,
-      { ...below, rect: { x: 10, y: 60, width: 20, height: 10 } }
+      { ...below, rect: { x: 10, y: 60, width: 20, height: 10 } },
     ]);
 
     state.undo();
@@ -1226,7 +1239,7 @@ describe("EditorState", () => {
     state.cropRect = { x: 10, y: 20, width: 50, height: 40 };
     cropCaptureMock.mockResolvedValue({
       status: "ok",
-      data: capture("/ids-cropped.png", 50, 40)
+      data: capture("/ids-cropped.png", 50, 40),
     });
     await state.applyCrop();
 
@@ -1257,7 +1270,7 @@ describe("EditorState", () => {
     expect(state.annotations[0]).toMatchObject({
       kind: "highlight",
       rect: { x: 10, y: 20, width: 50, height: 30 },
-      opacity: 0.4
+      opacity: 0.4,
     });
     expect(state.highlightDraft).toBeNull();
     expect(state.highlightDragStart).toBeNull();
@@ -1282,7 +1295,7 @@ describe("EditorState", () => {
     expect(state.annotations[0]).toMatchObject({
       kind: "blur",
       rect: { x: 20, y: 10, width: 50, height: 50 },
-      radius: 7
+      radius: 7,
     });
     expect(state.selectedAnnotationId).toBeNull();
   });
@@ -1389,7 +1402,7 @@ describe("persistError", () => {
       ...capture("/w3/base.png", 100, 100),
       documentId: "doc-w3",
       currentPath: "/w3/current.png",
-      dirty: false
+      dirty: false,
     };
   }
 
@@ -1407,8 +1420,8 @@ describe("persistError", () => {
         dirty: false,
         basePath: "/w3/base.png",
         currentPath: "/w3/current.png",
-        annotations: "[]"
-      }
+        annotations: "[]",
+      },
     };
   }
 
@@ -1447,7 +1460,7 @@ describe("flushPendingSave", () => {
       ...capture("/w1/base.png", 100, 100),
       documentId: "doc-w1",
       currentPath: "/w1/current.png",
-      dirty: false
+      dirty: false,
     };
   }
 
@@ -1465,8 +1478,8 @@ describe("flushPendingSave", () => {
         dirty,
         basePath: "/w1/base.png",
         currentPath: "/w1/current.png",
-        annotations
-      }
+        annotations,
+      },
     };
   }
 

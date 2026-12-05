@@ -18,11 +18,11 @@ import { cleanup, render } from "@testing-library/svelte";
 const commandsMock = vi.hoisted(() => ({
   finishWindowPointSelection: vi.fn(),
   windowRectAtPoint: vi.fn(),
-  cancelWindowSelection: vi.fn()
+  cancelWindowSelection: vi.fn(),
 }));
 
 vi.mock("./bindings", () => ({
-  commands: commandsMock
+  commands: commandsMock,
 }));
 
 import WindowSelectorPage from "../routes/window-selector/+page.svelte";
@@ -45,14 +45,14 @@ afterEach(() => {
 
 function pointerEvent(
   type: "pointerdown" | "pointermove",
-  init: { clientX: number; clientY: number; pointerId?: number; button?: number }
+  init: { clientX: number; clientY: number; pointerId?: number; button?: number },
 ): Event {
   const event = new MouseEvent(type, {
     bubbles: true,
     cancelable: true,
     clientX: init.clientX,
     clientY: init.clientY,
-    button: init.button ?? 0
+    button: init.button ?? 0,
   });
   Object.defineProperty(event, "pointerId", { value: init.pointerId ?? 1 });
   return event;
@@ -66,7 +66,9 @@ function mountOverlay() {
 }
 
 function pressEscape() {
-  window.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true }));
+  window.dispatchEvent(
+    new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true }),
+  );
 }
 
 // The route coalesces pointermove into one query per animation frame, so a
@@ -100,7 +102,9 @@ describe("window selector overlay", () => {
     const { main } = mountOverlay();
 
     main.dispatchEvent(pointerEvent("pointerdown", { clientX: 320, clientY: 240 }));
-    await vi.waitFor(() => expect(commandsMock.finishWindowPointSelection).toHaveBeenCalledTimes(1));
+    await vi.waitFor(() =>
+      expect(commandsMock.finishWindowPointSelection).toHaveBeenCalledTimes(1),
+    );
 
     expect(commandsMock.finishWindowPointSelection).toHaveBeenCalledWith(320, 240);
     expect(commandsMock.cancelWindowSelection).not.toHaveBeenCalled();
@@ -122,7 +126,9 @@ describe("window selector overlay", () => {
     // faster than the capture round trip.
     main.dispatchEvent(pointerEvent("pointerdown", { clientX: 320, clientY: 240 }));
     main.dispatchEvent(pointerEvent("pointerdown", { clientX: 322, clientY: 242 }));
-    await vi.waitFor(() => expect(commandsMock.finishWindowPointSelection).toHaveBeenCalledTimes(1));
+    await vi.waitFor(() =>
+      expect(commandsMock.finishWindowPointSelection).toHaveBeenCalledTimes(1),
+    );
 
     expect(commandsMock.finishWindowPointSelection).toHaveBeenCalledTimes(1);
     expect(commandsMock.finishWindowPointSelection).toHaveBeenCalledWith(320, 240);
@@ -151,7 +157,9 @@ describe("window selector overlay", () => {
     const { main } = mountOverlay();
 
     main.dispatchEvent(pointerEvent("pointerdown", { clientX: 320, clientY: 240 }));
-    await vi.waitFor(() => expect(commandsMock.finishWindowPointSelection).toHaveBeenCalledTimes(1));
+    await vi.waitFor(() =>
+      expect(commandsMock.finishWindowPointSelection).toHaveBeenCalledTimes(1),
+    );
 
     pressEscape();
     await Promise.resolve();
@@ -164,30 +172,41 @@ describe("window selector overlay", () => {
     commandsMock.finishWindowPointSelection.mockRejectedValueOnce(new Error("ipc down"));
 
     main.dispatchEvent(pointerEvent("pointerdown", { clientX: 320, clientY: 240 }));
-    await vi.waitFor(() => expect(commandsMock.finishWindowPointSelection).toHaveBeenCalledTimes(1));
+    await vi.waitFor(() =>
+      expect(commandsMock.finishWindowPointSelection).toHaveBeenCalledTimes(1),
+    );
     await vi.waitFor(() => expect(main.classList.contains("pending")).toBe(false));
 
     main.dispatchEvent(pointerEvent("pointerdown", { clientX: 320, clientY: 240 }));
-    await vi.waitFor(() => expect(commandsMock.finishWindowPointSelection).toHaveBeenCalledTimes(2));
+    await vi.waitFor(() =>
+      expect(commandsMock.finishWindowPointSelection).toHaveBeenCalledTimes(2),
+    );
   });
 
   // The other way a confirm fails: the command answers, with an error. The
   // overlay can still be on screen then, so it must take a second click.
   it("stays usable after a confirm the backend refuses", async () => {
     const { main } = mountOverlay();
-    commandsMock.finishWindowPointSelection.mockResolvedValueOnce({ status: "error", error: "session ended" });
+    commandsMock.finishWindowPointSelection.mockResolvedValueOnce({
+      status: "error",
+      error: "session ended",
+    });
 
     main.dispatchEvent(pointerEvent("pointerdown", { clientX: 320, clientY: 240 }));
-    await vi.waitFor(() => expect(commandsMock.finishWindowPointSelection).toHaveBeenCalledTimes(1));
+    await vi.waitFor(() =>
+      expect(commandsMock.finishWindowPointSelection).toHaveBeenCalledTimes(1),
+    );
     await vi.waitFor(() => expect(main.classList.contains("pending")).toBe(false));
 
     main.dispatchEvent(pointerEvent("pointerdown", { clientX: 320, clientY: 240 }));
-    await vi.waitFor(() => expect(commandsMock.finishWindowPointSelection).toHaveBeenCalledTimes(2));
+    await vi.waitFor(() =>
+      expect(commandsMock.finishWindowPointSelection).toHaveBeenCalledTimes(2),
+    );
   });
 
   it.each([
     ["the backend refuses", () => Promise.resolve({ status: "error", error: "session ended" })],
-    ["the call throws", () => Promise.reject(new Error("ipc down"))]
+    ["the call throws", () => Promise.reject(new Error("ipc down"))],
   ])("accepts Escape again after a cancel that failed because %s", async (_name, outcome) => {
     mountOverlay();
     commandsMock.cancelWindowSelection.mockImplementationOnce(outcome);
@@ -239,7 +258,7 @@ describe("window selector overlay", () => {
     // top-left box would tell the user the wrong window is targeted.
     commandsMock.windowRectAtPoint.mockResolvedValue({
       status: "ok",
-      data: { x: null, y: 34, width: 560, height: 420 }
+      data: { x: null, y: 34, width: 560, height: 420 },
     });
     main.dispatchEvent(pointerEvent("pointermove", { clientX: 300, clientY: 300 }));
     await vi.waitFor(() => expect(commandsMock.windowRectAtPoint).toHaveBeenCalledWith(300, 300));
@@ -256,7 +275,7 @@ describe("window selector overlay", () => {
       () =>
         new Promise((resolve) => {
           releaseFirst = () => resolve(rect(0, 0, 100, 100));
-        })
+        }),
     );
     const { main } = mountOverlay();
 
@@ -284,7 +303,9 @@ describe("window selector overlay", () => {
     await vi.waitFor(() => expect(container.querySelector(".highlight")).not.toBeNull());
 
     main.dispatchEvent(pointerEvent("pointerdown", { clientX: 100, clientY: 80 }));
-    await vi.waitFor(() => expect(commandsMock.finishWindowPointSelection).toHaveBeenCalledTimes(1));
+    await vi.waitFor(() =>
+      expect(commandsMock.finishWindowPointSelection).toHaveBeenCalledTimes(1),
+    );
     await vi.waitFor(() => expect(container.querySelector(".highlight")).toBeNull());
 
     const queriesBefore = commandsMock.windowRectAtPoint.mock.calls.length;

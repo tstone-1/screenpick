@@ -23,12 +23,12 @@ export const EMPTY_DRAG_PREVIEW =
 export function fitWithin(
   width: number,
   height: number,
-  maxSide: number
+  maxSide: number,
 ): { width: number; height: number } {
   const scale = Math.min(1, maxSide / Math.max(width, height));
   return {
     width: Math.max(1, Math.round(width * scale)),
-    height: Math.max(1, Math.round(height * scale))
+    height: Math.max(1, Math.round(height * scale)),
   };
 }
 

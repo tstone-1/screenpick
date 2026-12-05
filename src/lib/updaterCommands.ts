@@ -62,7 +62,7 @@ export async function checkForUpdates(): Promise<PendingUpdate | null> {
       });
     },
     install: () => update.install(),
-    close: () => update.close()
+    close: () => update.close(),
   };
 }
 

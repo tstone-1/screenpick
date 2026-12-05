@@ -11,7 +11,7 @@ const MODIFIER_CODES = new Set([
   "AltLeft",
   "AltRight",
   "MetaLeft",
-  "MetaRight"
+  "MetaRight",
 ]);
 
 // Non-alphanumeric key codes we allow as the final chord key. Each value is a
@@ -43,7 +43,7 @@ const ALLOWED_CODES = new Set([
   "Backquote",
   "Backslash",
   "BracketLeft",
-  "BracketRight"
+  "BracketRight",
 ]);
 
 // The only keys that may be recorded as a global hotkey with no modifier: the
@@ -95,7 +95,7 @@ const MODIFIER_ALIASES = new Map<string, string>([
   ["Ctrl", "Control"],
   ["Alt", "Alt"],
   ["Option", "Alt"],
-  ["Shift", "Shift"]
+  ["Shift", "Shift"],
 ]);
 
 // Fixed emission order, so the canonical form is stable regardless of the order
@@ -122,9 +122,7 @@ export function acceleratorKey(accelerator: string, isMac: boolean): string | nu
   for (const part of parts.slice(0, -1)) {
     const canonical = MODIFIER_ALIASES.get(part);
     if (!canonical) return null;
-    mods.add(
-      canonical === "CommandOrControl" ? (isMac ? "Command" : "Control") : canonical
-    );
+    mods.add(canonical === "CommandOrControl" ? (isMac ? "Command" : "Control") : canonical);
   }
 
   const ordered = MODIFIER_ORDER.filter((mod) => mods.has(mod));
@@ -134,16 +132,13 @@ export function acceleratorKey(accelerator: string, isMac: boolean): string | nu
 export function acceleratorMatches(
   event: Pick<KeyboardEvent, "code" | "ctrlKey" | "metaKey" | "altKey" | "shiftKey">,
   accelerator: string,
-  isMac: boolean
+  isMac: boolean,
 ): boolean {
   const parts = new Set(accelerator.split("+"));
   const expected = codeFromKeyToken(accelerator.split("+").at(-1) ?? "");
-  const needsCtrl =
-    parts.has("Control") || (!isMac && parts.has("CommandOrControl"));
+  const needsCtrl = parts.has("Control") || (!isMac && parts.has("CommandOrControl"));
   const needsMeta =
-    parts.has("Command") ||
-    parts.has("Super") ||
-    (isMac && parts.has("CommandOrControl"));
+    parts.has("Command") || parts.has("Super") || (isMac && parts.has("CommandOrControl"));
   const needsAlt = parts.has("Alt") || parts.has("Option");
   const needsShift = parts.has("Shift");
 
@@ -161,7 +156,7 @@ export function acceleratorMatches(
 // modifier held the press is a chord instead, so `Ctrl+Delete` can be recorded
 // like any other allow-listed key.
 export function clearsShortcutRow(
-  event: Pick<KeyboardEvent, "key" | "ctrlKey" | "metaKey" | "altKey" | "shiftKey">
+  event: Pick<KeyboardEvent, "key" | "ctrlKey" | "metaKey" | "altKey" | "shiftKey">,
 ): boolean {
   if (event.ctrlKey || event.metaKey || event.altKey || event.shiftKey) return false;
   return event.key === "Backspace" || event.key === "Delete";
@@ -173,7 +168,7 @@ export function clearsShortcutRow(
 // to `CommandOrControl` (Cmd on macOS, Ctrl elsewhere).
 export function acceleratorFromKeyboardEvent(
   event: Pick<KeyboardEvent, "code" | "ctrlKey" | "metaKey" | "altKey" | "shiftKey">,
-  isMac: boolean
+  isMac: boolean,
 ): string | null {
   if (!event.code || MODIFIER_CODES.has(event.code)) return null;
   const key = keyTokenFromCode(event.code);

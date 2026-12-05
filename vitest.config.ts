@@ -42,7 +42,7 @@ export default defineConfig({
     // "not available on the server" — components need the client runtime
     // even though tests run under Node. `process.env.VITEST` scopes this to
     // test runs only; the real `npm run build` is untouched.
-    conditions: process.env.VITEST ? ["browser"] : undefined
+    conditions: process.env.VITEST ? ["browser"] : undefined,
   },
   test: {
     include: ["src/**/*.test.ts"],
@@ -60,6 +60,6 @@ export default defineConfig({
     // changed. And it needs no gitignore entry — the cache is 6.2 MB under
     // `node_modules/.vite/vitest/`, inside the `node_modules` line .gitignore
     // has carried since the repo was created. Delete that directory to reset it.
-    fsModuleCache: true
-  }
+    fsModuleCache: true,
+  },
 });

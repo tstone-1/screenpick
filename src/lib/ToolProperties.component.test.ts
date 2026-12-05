@@ -16,7 +16,7 @@ function testCapture(): RecentCapture {
     path: "/properties-test.png",
     width: 200,
     height: 150,
-    assetUrl: "asset://properties-test.png"
+    assetUrl: "asset://properties-test.png",
   };
 }
 
@@ -28,7 +28,7 @@ const shape: Annotation = {
   color: "#000000",
   width: 2,
   fill: false,
-  fillOpacity: 0.2
+  fillOpacity: 0.2,
 };
 
 afterEach(() => {
@@ -44,7 +44,9 @@ describe("ToolProperties, selected annotation", () => {
   });
 
   function widthSlider(container: HTMLElement): HTMLInputElement {
-    const slider = container.querySelector<HTMLInputElement>('.selection-panel input[type="range"]');
+    const slider = container.querySelector<HTMLInputElement>(
+      '.selection-panel input[type="range"]',
+    );
     if (!slider) throw new Error("no width slider rendered");
     return slider;
   }

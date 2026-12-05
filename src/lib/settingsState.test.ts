@@ -15,8 +15,8 @@ const settingsHolder = {
     autoOpenEditor: true,
     bringToFrontOnHotkeyCapture: false,
     closeToTray: false,
-    shortcutOverrides: {}
-  } satisfies CaptureSettings as CaptureSettings
+    shortcutOverrides: {},
+  } satisfies CaptureSettings as CaptureSettings,
 };
 
 const commandsMock = vi.hoisted(() => ({
@@ -28,16 +28,16 @@ const commandsMock = vi.hoisted(() => ({
   updateSettings: vi.fn(),
   resetShortcutSettings: vi.fn(),
   autostartEnabled: vi.fn(),
-  setAutostart: vi.fn()
+  setAutostart: vi.fn(),
 }));
 
 vi.mock("./bindings", () => ({
   commands: commandsMock,
-  events: {}
+  events: {},
 }));
 
 vi.mock("./editorCommands", () => ({
-  pickDirectory: vi.fn()
+  pickDirectory: vi.fn(),
 }));
 
 // The store lives in a .svelte.ts file but its logic is testable here: under
@@ -52,10 +52,10 @@ const modes: CaptureMode[] = [
   {
     id: "window",
     label: "Window",
-    accelerators: ["CommandOrControl+Shift+W", "CommandOrControl+Alt+W"]
+    accelerators: ["CommandOrControl+Shift+W", "CommandOrControl+Alt+W"],
   },
   { id: "screen", label: "Screen", accelerators: ["CommandOrControl+Shift+S"] },
-  { id: "screen-pick", label: "Pick display", accelerators: ["CommandOrControl+Shift+Alt+S"] }
+  { id: "screen-pick", label: "Pick display", accelerators: ["CommandOrControl+Shift+Alt+S"] },
 ];
 
 // The store reads the capture-mode registry through an accessor owned by
@@ -102,13 +102,13 @@ beforeEach(() => {
     playCaptureSound: false,
     autoOpenEditor: true,
     bringToFrontOnHotkeyCapture: false,
-    shortcutOverrides: {}
+    shortcutOverrides: {},
   };
   commandsMock.shortcutStatus.mockResolvedValue([]);
   commandsMock.effectiveShortcutAccelerators.mockResolvedValue({
     region: ["CommandOrControl+Shift+4"],
     window: ["CommandOrControl+Shift+W", "CommandOrControl+Alt+W"],
-    screen: ["CommandOrControl+Shift+S"]
+    screen: ["CommandOrControl+Shift+S"],
   });
   commandsMock.suspendShortcuts.mockResolvedValue({ status: "ok", data: null });
   commandsMock.resumeShortcuts.mockResolvedValue({ status: "ok", data: null });
@@ -127,7 +127,7 @@ beforeEach(() => {
   commandsMock.autostartEnabled.mockResolvedValue({ status: "ok", data: false });
   commandsMock.setAutostart.mockImplementation(async (enabled: boolean) => ({
     status: "ok",
-    data: enabled
+    data: enabled,
   }));
 });
 
@@ -157,19 +157,19 @@ describe("shortcut draft round-trip", () => {
     const s = newSettings();
     expect(s.getModeAccelerators("window")).toEqual([
       "CommandOrControl+Shift+W",
-      "CommandOrControl+Alt+W"
+      "CommandOrControl+Alt+W",
     ]);
     s.addShortcutEntry("window");
     expect(s.getModeAccelerators("window")).toEqual([
       "CommandOrControl+Shift+W",
       "CommandOrControl+Alt+W",
-      ""
+      "",
     ]);
     // Drafts preserve blanks; Rust's sanitize_settings drops them at save.
     expect(s.settings.shortcutOverrides?.window).toEqual([
       "CommandOrControl+Shift+W",
       "CommandOrControl+Alt+W",
-      ""
+      "",
     ]);
   });
 
@@ -179,7 +179,7 @@ describe("shortcut draft round-trip", () => {
     s.setShortcutEntry("region", 1, "CommandOrControl+Shift+R");
     expect(s.getModeAccelerators("region")).toEqual([
       "CommandOrControl+Shift+4",
-      "CommandOrControl+Shift+R"
+      "CommandOrControl+Shift+R",
     ]);
   });
 
@@ -187,10 +187,7 @@ describe("shortcut draft round-trip", () => {
     const s = loadedSettings();
     s.addShortcutEntry("window");
     await s.removeShortcutEntry("window", 0);
-    expect(s.getModeAccelerators("window")).toEqual([
-      "CommandOrControl+Alt+W",
-      ""
-    ]);
+    expect(s.getModeAccelerators("window")).toEqual(["CommandOrControl+Alt+W", ""]);
   });
 
   // The click that removes a row also blurs the field, and that blur handler
@@ -200,9 +197,7 @@ describe("shortcut draft round-trip", () => {
     const s = loadedSettings();
     await s.removeShortcutEntry("window", 1);
     expect(commandsMock.updateSettings).toHaveBeenCalledTimes(1);
-    expect(settingsHolder.current.shortcutOverrides?.window).toEqual([
-      "CommandOrControl+Shift+W"
-    ]);
+    expect(settingsHolder.current.shortcutOverrides?.window).toEqual(["CommandOrControl+Shift+W"]);
   });
 });
 
@@ -216,7 +211,7 @@ describe("blur commits the recorded shortcut", () => {
     expect(commandsMock.updateSettings).toHaveBeenCalledTimes(1);
     expect(settingsHolder.current.shortcutOverrides?.window).toEqual([
       "CommandOrControl+Shift+G",
-      "CommandOrControl+Alt+W"
+      "CommandOrControl+Alt+W",
     ]);
     expect(s.appliedSettings.shortcutOverrides?.window?.[0]).toBe("CommandOrControl+Shift+G");
     // update_settings re-registers everything, so a separate resume would be a
@@ -228,7 +223,9 @@ describe("blur commits the recorded shortcut", () => {
     const s = loadedSettings();
     let finishWrite!: () => void;
     commandsMock.updateSettings.mockImplementationOnce(async (input: CaptureSettings) => {
-      await new Promise<void>((done) => { finishWrite = done; });
+      await new Promise<void>((done) => {
+        finishWrite = done;
+      });
       settingsHolder.current = { ...input };
       return { status: "ok", data: settingsHolder.current };
     });
@@ -242,25 +239,30 @@ describe("blur commits the recorded shortcut", () => {
     expect(s.getModeAccelerators("window")).toEqual(["Control+G"]);
   });
 
-  it.each([true, false])("preserves newer keyboard edits across a pending write (success=%s)", async (success) => {
-    const s = loadedSettings();
-    let finishWrite!: () => void;
-    commandsMock.updateSettings.mockImplementationOnce(async (input: CaptureSettings) => {
-      await new Promise<void>((done) => { finishWrite = done; });
-      if (!success) return { status: "error", error: "disk full" };
-      settingsHolder.current = { ...input };
-      return { status: "ok", data: settingsHolder.current };
-    });
-    s.setShortcutEntry("window", 0, "Control+G");
-    const first = s.endShortcutRecording();
-    await vi.waitFor(() => expect(commandsMock.updateSettings).toHaveBeenCalledOnce());
-    s.setShortcutEntry("window", 0, "Control+H");
-    const second = s.endShortcutRecording();
-    finishWrite();
-    await Promise.all([first, second]);
-    expect(settingsHolder.current.shortcutOverrides?.window?.[0]).toBe("Control+H");
-    expect(s.getModeAccelerators("window")[0]).toBe("Control+H");
-  });
+  it.each([true, false])(
+    "preserves newer keyboard edits across a pending write (success=%s)",
+    async (success) => {
+      const s = loadedSettings();
+      let finishWrite!: () => void;
+      commandsMock.updateSettings.mockImplementationOnce(async (input: CaptureSettings) => {
+        await new Promise<void>((done) => {
+          finishWrite = done;
+        });
+        if (!success) return { status: "error", error: "disk full" };
+        settingsHolder.current = { ...input };
+        return { status: "ok", data: settingsHolder.current };
+      });
+      s.setShortcutEntry("window", 0, "Control+G");
+      const first = s.endShortcutRecording();
+      await vi.waitFor(() => expect(commandsMock.updateSettings).toHaveBeenCalledOnce());
+      s.setShortcutEntry("window", 0, "Control+H");
+      const second = s.endShortcutRecording();
+      finishWrite();
+      await Promise.all([first, second]);
+      expect(settingsHolder.current.shortcutOverrides?.window?.[0]).toBe("Control+H");
+      expect(s.getModeAccelerators("window")[0]).toBe("Control+H");
+    },
+  );
 
   it("only resumes when nothing was recorded", async () => {
     const s = loadedSettings();
@@ -277,7 +279,7 @@ describe("blur commits the recorded shortcut", () => {
     const s = loadedSettings();
     s.appliedSettings = {
       ...s.appliedSettings,
-      shortcutOverrides: { window: ["CommandOrControl+Shift+W"] }
+      shortcutOverrides: { window: ["CommandOrControl+Shift+W"] },
     };
     s.shortcutEditorDrafts = { window: ["CommandOrControl+Shift+W"] };
     s.addShortcutEntry("window");
@@ -322,9 +324,7 @@ describe("blur commits the recorded shortcut", () => {
     s.setShortcutEntry("window", 0, "CommandOrControl+Shift+G");
     await s.endShortcutRecording();
 
-    expect(settingsHolder.current.shortcutOverrides?.screen).toEqual([
-      "CommandOrControl+Shift+S"
-    ]);
+    expect(settingsHolder.current.shortcutOverrides?.screen).toEqual(["CommandOrControl+Shift+S"]);
     expect(s.getModeAccelerators("screen")).toEqual(["CommandOrControl+Shift+S", ""]);
   });
 });
@@ -406,8 +406,8 @@ describe("shortcutRowState", () => {
       "CommandOrControl+Shift+W:window": status("CommandOrControl+Shift+W", "window", "registered"),
       "CommandOrControl+Alt+W:window": {
         ...status("CommandOrControl+Alt+W", "window", "failed"),
-        error: "HotKey already registered"
-      }
+        error: "HotKey already registered",
+      },
     };
     expect(s.shortcutRowState("window", "CommandOrControl+Shift+W")).toBe("registered");
     expect(s.shortcutRowState("window", "CommandOrControl+Alt+W")).toBe("failed");
@@ -422,11 +422,11 @@ describe("shortcutRowState", () => {
   it("flags a duplicate chord that differs only in modifier order", () => {
     const s = newSettings();
     s.shortcutStatusByKey = {
-      "CommandOrControl+Shift+W:window": status("CommandOrControl+Shift+W", "window", "registered")
+      "CommandOrControl+Shift+W:window": status("CommandOrControl+Shift+W", "window", "registered"),
     };
     s.shortcutEditorDrafts = {
       region: ["CommandOrControl+Shift+Alt+4"],
-      window: ["CommandOrControl+Shift+W", "CommandOrControl+Alt+Shift+4"]
+      window: ["CommandOrControl+Shift+W", "CommandOrControl+Alt+Shift+4"],
     };
     expect(s.shortcutRowState("window", "CommandOrControl+Alt+Shift+4")).toBe("duplicate");
     // Both sides of the collision are flagged; neither is the "right" one.
@@ -473,7 +473,7 @@ describe("toggleSetting", () => {
   it("rolls back when updateSettings errors", async () => {
     commandsMock.updateSettings.mockResolvedValueOnce({
       status: "error",
-      error: "denied"
+      error: "denied",
     });
     const s = loadedSettings();
     s.settings = { ...s.settings, copyToClipboard: false };
@@ -541,7 +541,7 @@ describe("toggleAutostart", () => {
   it("rolls back when setAutostart errors", async () => {
     commandsMock.setAutostart.mockResolvedValueOnce({
       status: "error",
-      error: "blocked"
+      error: "blocked",
     });
     const s = newSettings();
     s.autostartEnabled = false;
@@ -572,20 +572,23 @@ describe("sanitizeShortcutOverrides", () => {
   });
 });
 
-it.each(["result", "exception"])("failed shortcut save resumes suspended hotkeys (%s)", async (failure) => {
-  const settings = loadedSettings();
-  commandsMock.suspendShortcuts.mockResolvedValue({status:"ok",data:null});
-  commandsMock.resumeShortcuts.mockResolvedValue({status:"ok",data:null});
-  if (failure === "result") {
-    commandsMock.updateSettings.mockResolvedValue({status:"error",error:"disk full"});
-  } else {
-    commandsMock.updateSettings.mockRejectedValue(new Error("disk full"));
-  }
-  await settings.beginShortcutRecording();
-  expect(commandsMock.suspendShortcuts).toHaveBeenCalledOnce();
-  settings.setShortcutEntry("window",0,"Control+Shift+9");
-  await settings.endShortcutRecording();
-  expect(commandsMock.updateSettings).toHaveBeenCalledOnce();
-  expect(commandsMock.resumeShortcuts).toHaveBeenCalledOnce();
-  expect(statusLine.message).toContain("disk full");
-});
+it.each(["result", "exception"])(
+  "failed shortcut save resumes suspended hotkeys (%s)",
+  async (failure) => {
+    const settings = loadedSettings();
+    commandsMock.suspendShortcuts.mockResolvedValue({ status: "ok", data: null });
+    commandsMock.resumeShortcuts.mockResolvedValue({ status: "ok", data: null });
+    if (failure === "result") {
+      commandsMock.updateSettings.mockResolvedValue({ status: "error", error: "disk full" });
+    } else {
+      commandsMock.updateSettings.mockRejectedValue(new Error("disk full"));
+    }
+    await settings.beginShortcutRecording();
+    expect(commandsMock.suspendShortcuts).toHaveBeenCalledOnce();
+    settings.setShortcutEntry("window", 0, "Control+Shift+9");
+    await settings.endShortcutRecording();
+    expect(commandsMock.updateSettings).toHaveBeenCalledOnce();
+    expect(commandsMock.resumeShortcuts).toHaveBeenCalledOnce();
+    expect(statusLine.message).toContain("disk full");
+  },
+);

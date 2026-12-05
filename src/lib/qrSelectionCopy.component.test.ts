@@ -21,7 +21,14 @@ it("leaves native copy enabled for part of a QR payload and copies the screensho
   vi.spyOn(update, "scheduleStartupCheck").mockReturnValue(() => {});
   vi.spyOn(update, "listenForTrayChecks").mockReturnValue(() => {});
   const copy = vi.spyOn(editor, "copyToClipboard").mockResolvedValue(null);
-  editor.openCapture({ mode: "region", title: "Test", path: "/test.png", width: 10, height: 10, assetUrl: "/test.png" });
+  editor.openCapture({
+    mode: "region",
+    title: "Test",
+    path: "/test.png",
+    width: 10,
+    height: 10,
+    assetUrl: "/test.png",
+  });
   qrReader.show({ codes: [{ text: "Sample QR text", isUrl: false }], copied: false });
   const { getByText } = render(Page);
   const node = getByText("Sample QR text").firstChild!;
@@ -32,9 +39,15 @@ it("leaves native copy enabled for part of a QR payload and copies the screensho
   selection.removeAllRanges();
   selection.addRange(range);
   expect(selection.toString()).toBe("QR");
-  const pressCopy = () => window.dispatchEvent(new KeyboardEvent("keydown", {
-    key: "c", ctrlKey: true, cancelable: true, bubbles: true
-  }));
+  const pressCopy = () =>
+    window.dispatchEvent(
+      new KeyboardEvent("keydown", {
+        key: "c",
+        ctrlKey: true,
+        cancelable: true,
+        bubbles: true,
+      }),
+    );
   expect(pressCopy()).toBe(true);
   expect(copy).not.toHaveBeenCalled();
   selection.collapseToEnd();

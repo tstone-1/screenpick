@@ -96,7 +96,12 @@
       <button type="button" title="Refresh" aria-label="Refresh" onclick={() => void loadScreens()}>
         <RefreshCcw size={17} />
       </button>
-      <button type="button" title="Cancel" aria-label="Cancel" onclick={() => void cancelSelection()}>
+      <button
+        type="button"
+        title="Cancel"
+        aria-label="Cancel"
+        onclick={() => void cancelSelection()}
+      >
         <X size={18} />
       </button>
     </div>
@@ -121,7 +126,9 @@
         </span>
         <span class="screen-text">
           <strong>{displayName(screen)}</strong>
-          <small>{screen.width} × {screen.height} • {(screen.scaleFactor ?? 1).toFixed(2)}x scale</small>
+          <small>
+            {screen.width} × {screen.height} • {(screen.scaleFactor ?? 1).toFixed(2)}x scale
+          </small>
           <small>Origin {screen.x}, {screen.y}</small>
         </span>
         {#if screen.primary}
@@ -144,7 +151,13 @@
     color: #252a31;
     background: #f4f6f8;
     font-family:
-      Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      Inter,
+      ui-sans-serif,
+      system-ui,
+      -apple-system,
+      BlinkMacSystemFont,
+      "Segoe UI",
+      sans-serif;
   }
 
   main {

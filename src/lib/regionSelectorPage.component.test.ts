@@ -17,13 +17,13 @@ import { cleanup, render } from "@testing-library/svelte";
 
 const commandsMock = vi.hoisted(() => ({
   finishRegionSelection: vi.fn(),
-  cancelRegionSelection: vi.fn()
+  cancelRegionSelection: vi.fn(),
 }));
 
 // The generated bindings module is the seam (same one shutdown.test.ts and
 // captureOrchestration.test.ts use), so the route runs with no Tauri runtime.
 vi.mock("./bindings", () => ({
-  commands: commandsMock
+  commands: commandsMock,
 }));
 
 import RegionSelectorPage from "../routes/region-selector/+page.svelte";
@@ -48,14 +48,14 @@ afterEach(() => {
 
 function pointerEvent(
   type: "pointerdown" | "pointermove" | "pointerup" | "pointercancel",
-  init: { clientX: number; clientY: number; pointerId?: number; button?: number }
+  init: { clientX: number; clientY: number; pointerId?: number; button?: number },
 ): Event {
   const event = new MouseEvent(type, {
     bubbles: true,
     cancelable: true,
     clientX: init.clientX,
     clientY: init.clientY,
-    button: init.button ?? 0
+    button: init.button ?? 0,
   });
   Object.defineProperty(event, "pointerId", { value: init.pointerId ?? 1 });
   return event;
@@ -75,7 +75,9 @@ function drag(main: HTMLElement, from: [number, number], to: [number, number]) {
 }
 
 function pressEscape() {
-  window.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true }));
+  window.dispatchEvent(
+    new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true }),
+  );
 }
 
 describe("region selector overlay", () => {
@@ -98,15 +100,19 @@ describe("region selector overlay", () => {
       y: 30,
       width: 160,
       height: 120,
-      scaleFactor: window.devicePixelRatio
+      scaleFactor: window.devicePixelRatio,
     });
     expect(commandsMock.cancelRegionSelection).not.toHaveBeenCalled();
   });
 
   it("commits the final coordinates of the pointer that began the drag", async () => {
     const { main } = mountOverlay();
-    const send = (type: Parameters<typeof pointerEvent>[0], pointerId: number, x: number, y: number) =>
-      main.dispatchEvent(pointerEvent(type, { pointerId, clientX: x, clientY: y }));
+    const send = (
+      type: Parameters<typeof pointerEvent>[0],
+      pointerId: number,
+      x: number,
+      y: number,
+    ) => main.dispatchEvent(pointerEvent(type, { pointerId, clientX: x, clientY: y }));
     send("pointerdown", 1, 10, 20);
     send("pointermove", 1, 30, 40);
     send("pointerdown", 2, 60, 70);
@@ -115,9 +121,15 @@ describe("region selector overlay", () => {
     send("pointerup", 2, 80, 90);
     expect(commandsMock.finishRegionSelection).not.toHaveBeenCalled();
     send("pointerup", 1, 45, 50);
-    await vi.waitFor(() => expect(commandsMock.finishRegionSelection).toHaveBeenCalledWith({
-      x: 10, y: 20, width: 35, height: 30, scaleFactor: window.devicePixelRatio
-    }));
+    await vi.waitFor(() =>
+      expect(commandsMock.finishRegionSelection).toHaveBeenCalledWith({
+        x: 10,
+        y: 20,
+        width: 35,
+        height: 30,
+        scaleFactor: window.devicePixelRatio,
+      }),
+    );
     expect(commandsMock.cancelRegionSelection).not.toHaveBeenCalled();
   });
 
@@ -227,7 +239,10 @@ describe("region selector overlay", () => {
   // overlay can still be on screen then, so it must take a second gesture.
   it("stays usable after a confirm the backend refuses", async () => {
     const { main } = mountOverlay();
-    commandsMock.finishRegionSelection.mockResolvedValueOnce({ status: "error", error: "session ended" });
+    commandsMock.finishRegionSelection.mockResolvedValueOnce({
+      status: "error",
+      error: "session ended",
+    });
 
     drag(main, [10, 10], [120, 120]);
     await vi.waitFor(() => expect(commandsMock.finishRegionSelection).toHaveBeenCalledTimes(1));
@@ -239,7 +254,7 @@ describe("region selector overlay", () => {
 
   it.each([
     ["the backend refuses", () => Promise.resolve({ status: "error", error: "session ended" })],
-    ["the call throws", () => Promise.reject(new Error("ipc down"))]
+    ["the call throws", () => Promise.reject(new Error("ipc down"))],
   ])("accepts Escape again after a cancel that failed because %s", async (_name, outcome) => {
     mountOverlay();
     commandsMock.cancelRegionSelection.mockImplementationOnce(outcome);
@@ -277,7 +292,11 @@ describe("region selector overlay", () => {
     await vi.waitFor(() => expect(main.classList.contains("pending")).toBe(false));
     drag(main, [50, 60], [80, 90]);
     expect(commandsMock.finishRegionSelection).toHaveBeenCalledWith({
-      x: 50, y: 60, width: 30, height: 30, scaleFactor: window.devicePixelRatio
+      x: 50,
+      y: 60,
+      width: 30,
+      height: 30,
+      scaleFactor: window.devicePixelRatio,
     });
   });
 
