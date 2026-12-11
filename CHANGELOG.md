@@ -14,6 +14,12 @@ and this project uses [CalVer](https://calver.org/) `YY.M.MICRO` versioning
   `bool` map key could produce an error message that is not UTF-8
 - serde 1.0.230; 1.0.229, which the lockfile held, was yanked
 
+### Changed
+
+- Updated frontend and Rust dependencies within their ranges, including Svelte
+  5.60.2, SvelteKit 3.5.1, Vite 8.4.2, rustls 0.23.48 and clipboard-win 5.5.0.
+  Tauri stays on 2.12 (see BUILD.md, Dependency Pin Notes).
+
 ## [26.12.2] - 2026-12-05
 
 ### Changed
