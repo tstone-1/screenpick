@@ -578,7 +578,7 @@ jobs:
         run: |
           set -euo pipefail
           gh release download "$TAG_NAME" --repo "$GITHUB_REPOSITORY" \
-            --pattern latest.json --dir "$RUNNER_TEMP/manifest" \
+            --pattern latest.json --pattern '*.sig' --dir "$RUNNER_TEMP/manifest" \
             || { echo "::error::the release has no latest.json, so no installed copy would update. Is TAURI_SIGNING_PRIVATE_KEY set?"; exit 1; }
-          FILE="$RUNNER_TEMP/manifest/latest.json"
-          node tools/verify-updater-manifest.mjs "$TAG_NAME" < "$FILE"
+          gh release view "$TAG_NAME" --repo "$GITHUB_REPOSITORY" --json assets --jq '.assets[].name' > "$RUNNER_TEMP/manifest/assets.txt"
+          node tools/verify-updater-manifest.mjs "$TAG_NAME" "$GITHUB_REPOSITORY" "$RUNNER_TEMP/manifest" < "$RUNNER_TEMP/manifest/latest.json"

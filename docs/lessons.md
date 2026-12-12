@@ -44,7 +44,9 @@ A canvas in WKWebView can accept an assignment to `filter` and export the
 original pixels. Start the Vite dev server and run
 `swift tools/blur-export-probe.swift` when changing the blur renderer. It
 decodes the production export and checks both sides of a black-white edge
-inside and outside the selected area.
+inside and outside the selected area. The same command runs the paint
+order and stacking checks in `src/paint-probe.ts` at 980 x 648. Vite serves
+the test module under src, while tools is outside its serving allowlist.
 
 ## macOS screen shortcut, issue #2
 
@@ -341,3 +343,21 @@ for a disabled mode whose draft holds only placeholder rows. Any new save
 path must go through it. A test for this area has to start from a stored
 `[]`: until 26.11.1 every test started from a mode with a chord, and a blank
 row in a disabled mode re-registered its default global shortcuts.
+
+## Capture completion after timeout
+
+A picker releases its native session before writing a capture. The 60 second
+watchdog can cancel during that write and another request can start. Keep the
+request ID on every terminal event, including QR and cancellation. A start
+reply and the watchdog's own cancel reply can also arrive late. In tests,
+let cancellation emit first, start another capture, then settle the old
+promise and deliver the old event. Only the retry can change the editor.
+
+## Paint order after deleting an image
+
+Pasted images split the marks into groups. Text paints above other marks in
+its own group. Removing the image between text and an opaque shape used to
+merge their groups and expose the text. Keep the boundary on the following
+mark with `startsGroup` and move it forward if that mark is removed.
+Older readers ignore this optional field. A JSON round trip cannot show
+whether the text remains covered. Check the exported pixels and stage.

@@ -14,6 +14,7 @@ const { cropCapture: cropCaptureIpc, cutoutCapture: cutoutCaptureIpc } = command
 import {
   annotationBounds,
   annotationGroups,
+  preservePaintGroups,
   annotationHitTest,
   annotationLayer,
   annotationsInVisualHitOrder,
@@ -305,6 +306,7 @@ export class EditorState {
   cutPending = $state(false);
   exportPending = $state(false);
   copyPending = $state(false);
+  clipboardBusy = $derived(this.copyPending || this.regionPending);
   annotations = $state<Annotation[]>([]);
   penDraft = $state<PenStroke | null>(null);
   arrowDraft = $state<ArrowAnnotation | null>(null);
@@ -976,7 +978,10 @@ export class EditorState {
     ) {
       return source.path;
     }
-    throw new Error(this.persistError || "Could not save the selected screenshot.");
+    throw new Error(
+      this.#documentStore.errorFor(this.#withDocumentIdentity(source)) ||
+        "Could not save the selected screenshot.",
+    );
   }
 
   async revealCapture(capture: RecentCapture): Promise<string | null> {
@@ -1004,11 +1009,15 @@ export class EditorState {
       const snapshots = this.#handoffSnapshots(captures);
       if (typeof snapshots === "string") return snapshots;
       const paths: string[] = [];
-      // A group can contain many full-size images. Render one at a time.
+      // Keep just one full-size render in flight. A later member's snapshot
+      // must never enter its save queue after a newer edit has been submitted.
+      const generation = this.#documentGeneration;
+      if (signal.aborted) return "Drag again to share.";
       for (const { capture, annotations } of snapshots) {
         paths.push(await this.#artifactForSnapshot(capture, annotations, true));
+        if (signal.aborted || generation !== this.#documentGeneration)
+          return "Drag again to share.";
       }
-      if (signal.aborted) return "Ready. Drag again to share.";
       await startFileDrag(paths, preview);
       return null;
     } catch (error) {
@@ -1020,7 +1029,8 @@ export class EditorState {
   // OS clipboard. Returns an error message on failure, or null on success.
   async copyToClipboard(): Promise<string | null> {
     if (this.activeTool === "region" && this.regionRect) return this.copyRegion();
-    if (!this.document || this.copyPending) return null;
+    if (this.clipboardBusy) return "Clipboard operation in progress.";
+    if (!this.document) return "No screenshot to copy.";
     const capture = this.document.capture;
     this.copyPending = true;
     try {
@@ -1070,7 +1080,8 @@ export class EditorState {
   }
 
   async copyRegion(cut = false): Promise<string | null> {
-    if (!this.document || !this.regionRect || this.regionPending) return null;
+    if (this.clipboardBusy) return "Clipboard operation in progress.";
+    if (!this.document || !this.regionRect) return "No selection to copy.";
     const capture = this.document.capture;
     const error = this.#handoffError(capture);
     if (error) return error;
@@ -1123,7 +1134,7 @@ export class EditorState {
       }
       return null;
     } catch (error) {
-      return error instanceof Error ? error.message : "Could not copy selection.";
+      return errorText(error, "Could not copy selection.");
     } finally {
       this.regionPending = false;
     }
@@ -1137,7 +1148,8 @@ export class EditorState {
   }
 
   pasteRegion(): string | null {
-    if (!this.document || !this.regionClipboard || this.regionPending) return null;
+    if (this.clipboardBusy) return "Clipboard operation in progress.";
+    if (!this.document || !this.regionClipboard) return "No selection to paste.";
     const { rect, dataUrl } = this.regionClipboard;
     const capture = this.document.capture;
     if (rect.width > capture.width || rect.height > capture.height)
@@ -1914,10 +1926,15 @@ export class EditorState {
       return;
     }
     this.#recordHistory();
-    this.annotations = this.annotations.filter(
-      (annotation) => annotation.id !== this.selectedAnnotationId,
-    );
+    this.#removeAnnotation(this.selectedAnnotationId);
     this.clearSelection();
+  }
+
+  #removeAnnotation(id: number) {
+    this.annotations = preservePaintGroups(
+      this.annotations,
+      this.annotations.filter((a) => a.id !== id),
+    );
   }
 
   #selectionLayerIndex(): { forward: boolean; backward: boolean } {
@@ -1962,7 +1979,7 @@ export class EditorState {
     positions.forEach((position, siblingIndex) => {
       next[position] = reordered[siblingIndex];
     });
-    this.annotations = next;
+    this.annotations = preservePaintGroups(this.annotations, next);
   }
 
   #annotationGroup(id: number): Annotation[] {
@@ -2102,7 +2119,7 @@ export class EditorState {
     }
 
     this.eraserDrag.erasedIds.add(hit.id);
-    this.annotations = this.annotations.filter((annotation) => annotation.id !== hit.id);
+    this.#removeAnnotation(hit.id);
     if (this.selectedAnnotationId === hit.id) this.selectedAnnotationId = null;
   }
 

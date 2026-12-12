@@ -2,9 +2,12 @@
 // Tauri checks a bundle-specific alias first, then the generic platform key.
 import { readFileSync } from "node:fs";
 
+import { join } from "node:path";
+
 try {
   const manifest = JSON.parse(readFileSync(0, "utf8"));
-  const tag = process.argv[2];
+  const [tag, repository, directory] = process.argv.slice(2);
+  const assets = new Set(readFileSync(join(directory, "assets.txt"), "utf8").split(/\r?\n/));
   if (!tag?.startsWith("v") || manifest.version !== tag.slice(1)) {
     throw new Error("latest.json does not match the release tag");
   }
@@ -19,6 +22,17 @@ try {
       !entry.signature.trim()
     ) {
       throw new Error(`expected a signed ${suffix} entry for ${key}`);
+    }
+    const name = entry.url.split("/").at(-1);
+    const signature = name + ".sig";
+    if (
+      !/^[A-Za-z0-9._-]+$/.test(name) ||
+      entry.url !== "https://github.com/" + repository + "/releases/download/" + tag + "/" + name ||
+      !assets.has(name) ||
+      !assets.has(signature) ||
+      entry.signature.trim() !== readFileSync(join(directory, signature), "utf8").trim()
+    ) {
+      throw new Error("URL or signature does not match the release assets for " + key);
     }
     return entry;
   }

@@ -125,6 +125,13 @@ const ellipse = (fill: boolean): ShapeAnnotation => ({
 });
 
 describe("shapeHitTest (ellipse)", () => {
+  it("uses distance to the painted outline even on flat or thick ellipses", () => {
+    const flat = { ...ellipse(false), width: 20, rect: { x: 0, y: 0, width: 200, height: 20 } };
+    expect(annotationHitTest(flat, { x: 180, y: 24 }, 7)).toBe(true);
+    expect(annotationHitTest(flat, { x: 180, y: 28 }, 7)).toBe(false);
+    expect(annotationHitTest(flat, { x: 100, y: 10 }, 7)).toBe(true);
+  });
+
   it("hits a point on the unfilled stroke ring", () => {
     expect(shapeHitTest(ellipse(false), { x: 0, y: 50 }, 4)).toBe(true);
   });
@@ -916,6 +923,26 @@ const VALID_ANNOTATIONS: Record<Annotation["kind"], Annotation> = {
   cut: cutSeam({ id: 8 }),
 };
 
+it.each(["crop", "cut"])("preserves paint order after a %s removes only the paste", (action) => {
+  const { text, shape } = VALID_ANNOTATIONS;
+  const image: Annotation = {
+    kind: "image",
+    id: 90,
+    rect: { x: 160, y: 0, width: 10, height: 10 },
+    dataUrl: "data:image/png;base64,AAAA",
+  };
+  const layer = [text, image, shape];
+  const result =
+    action === "crop"
+      ? cropAnnotations(layer, 0, 0, 150, 100)
+      : cutoutAnnotations(layer, "vertical", 150, 30, 170, 100);
+  const stored = serializeAnnotations(result, "base.png");
+  expect(stored).not.toContain("data:image");
+  const restored = deserializeAnnotations(stored);
+  expect(annotationsInPaintOrder(restored).map((a) => a.id)).toEqual([text.id, shape.id]);
+  expect(annotationsInVisualHitOrder(restored)[0].id).toBe(shape.id);
+});
+
 function deserializeOne(entry: unknown): Annotation[] {
   return deserializeAnnotations(JSON.stringify([entry]));
 }
@@ -1033,6 +1060,15 @@ describe("deserializeAnnotations", () => {
     ["text without a position", { ...VALID_ANNOTATIONS.text, position: undefined }],
     ["text with a null measured width", { ...VALID_ANNOTATIONS.text, measuredWidth: null }],
     ["highlight with a string opacity", { ...VALID_ANNOTATIONS.highlight, opacity: "0.5" }],
+    ["blur with zero radius", { ...VALID_ANNOTATIONS.blur, radius: 0 }],
+    [
+      "blur with negative width",
+      { ...VALID_ANNOTATIONS.blur, rect: { x: 1, y: 1, width: -1, height: 2 } },
+    ],
+    [
+      "blur with zero height",
+      { ...VALID_ANNOTATIONS.blur, rect: { x: 1, y: 1, width: 2, height: 0 } },
+    ],
     ["blur without a radius", { ...VALID_ANNOTATIONS.blur, radius: undefined }],
     ["blur with a rect instead of a number", { ...VALID_ANNOTATIONS.blur, rect: 4 }],
     ["cut with an unknown orientation", { ...cutSeam({ id: 8 }), orientation: "diagonal" }],

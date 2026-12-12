@@ -1,4 +1,5 @@
 import { commands, events } from "./bindings";
+import { statusLine } from "./statusLine.svelte";
 import { logError, logWarn } from "./diagnosticsLog";
 import { checkForUpdates, openReleasesPage, relaunch, type PendingUpdate } from "./updaterCommands";
 
@@ -136,8 +137,8 @@ export class UpdateState {
   async check(origin: CheckOrigin): Promise<void> {
     // A second check while one is running would race two downloads onto the
     // same install path for no benefit.
-    if (this.busy) return;
-
+    if (this.busy || (origin === "startup" && this.phase.kind !== "idle")) return;
+    if (origin === "manual") this.dismissed = false;
     this.phase = { kind: "checking" };
     const previous = this.#pending;
     this.#pending = null;
@@ -147,6 +148,7 @@ export class UpdateState {
       this.#pending = update;
       if (!update) {
         this.phase = { kind: "upToDate" };
+        if (origin === "manual") statusLine.set("ScreenPick is up to date.");
         return;
       }
       this.dismissed = false;

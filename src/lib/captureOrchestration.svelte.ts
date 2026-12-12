@@ -35,9 +35,8 @@ const CAPTURE_WATCHDOG_MS = 60_000;
 // that the frontend handles every mode Rust lists. This union and the table
 // below keep the frontend consistent with itself: a mode named in the union
 // without a table entry is a compile error (a missing `Record` key). A mode
-// added to `capture_modes.rs` and to neither is caught at run time only:
-// `requestCapture` logs it and says so in the status line, instead of
-// shipping a button that silently does nothing.
+// added only in Rust fails the shared captureModeIds.json fixture check.
+// The runtime guard also reports unknown modes in the log and status line.
 type KnownCaptureModeId = "region" | "window" | "screen" | "screen-pick" | "qr";
 
 // A start either hands the interaction to an overlay — the shot arrives later
@@ -58,14 +57,17 @@ type CaptureModeDispatch = {
   // Set before the command is awaited, so the status line describes the
   // interaction that is on screen rather than the request that started it.
   activity: (source: CaptureSource) => string;
-  start: (source: CaptureSource) => Promise<CaptureStart>;
+  start: (source: CaptureSource, id: number) => Promise<CaptureStart>;
   cancel: () => Promise<Result<null, string>>;
 };
 
 const captureDispatch: Record<KnownCaptureModeId, CaptureModeDispatch> = {
   region: {
     activity: () => "Region selection active.",
-    start: async () => ({ kind: "pending", result: await commands.startRegionSelection() }),
+    start: async (_source, id) => ({
+      kind: "pending",
+      result: await commands.startRegionSelection(id),
+    }),
     cancel: () => commands.cancelRegionSelection(),
   },
   window: {
@@ -74,10 +76,10 @@ const captureDispatch: Record<KnownCaptureModeId, CaptureModeDispatch> = {
     // overlay, since ScreenPick itself is the foreground window when clicked.
     activity: (source) =>
       source === "shortcut" ? "Capturing active window." : "Window selection active.",
-    start: async (source) =>
+    start: async (source, id) =>
       source === "shortcut"
         ? { kind: "completed", result: await commands.captureActiveWindow() }
-        : { kind: "pending", result: await commands.startWindowSelection() },
+        : { kind: "pending", result: await commands.startWindowSelection(id) },
     cancel: () => commands.cancelWindowSelection(),
   },
   screen: {
@@ -89,12 +91,12 @@ const captureDispatch: Record<KnownCaptureModeId, CaptureModeDispatch> = {
     // display visually is the more useful behavior.
     activity: (source) =>
       source === "shortcut" ? "Capturing screen under cursor." : "Screen selection active.",
-    start: async (source) => ({
+    start: async (source, id) => ({
       kind: "pending",
       result:
         source === "shortcut"
-          ? await commands.captureScreenUnderCursor()
-          : await commands.startScreenSelection(),
+          ? await commands.captureScreenUnderCursor(id)
+          : await commands.startScreenSelection(id),
     }),
     cancel: () => commands.cancelScreenSelection(),
   },
@@ -102,7 +104,10 @@ const captureDispatch: Record<KnownCaptureModeId, CaptureModeDispatch> = {
     // Dedicated "choose a display" path (its own hotkey + in-app fallback):
     // always opens the picker overlays.
     activity: () => "Screen selection active.",
-    start: async () => ({ kind: "pending", result: await commands.startScreenSelection() }),
+    start: async (_source, id) => ({
+      kind: "pending",
+      result: await commands.startScreenSelection(id),
+    }),
     cancel: () => commands.cancelScreenSelection(),
   },
   qr: {
@@ -110,7 +115,7 @@ const captureDispatch: Record<KnownCaptureModeId, CaptureModeDispatch> = {
     // `QrScanCompleted` (or `CaptureCancelled`), never `CaptureCompleted`, and
     // it is cancelled like any region selection.
     activity: () => "Drag around a QR code.",
-    start: async () => ({ kind: "pending", result: await commands.startQrScan() }),
+    start: async (_source, id) => ({ kind: "pending", result: await commands.startQrScan(id) }),
     cancel: () => commands.cancelRegionSelection(),
   },
 };
@@ -123,6 +128,11 @@ export class CaptureOrchestration {
   captureModes = $state<CaptureMode[]>([]);
   activeCapture = $state("region");
   status = $state("Starting");
+  #requestId = crypto.getRandomValues(new Uint32Array(1))[0];
+  #owns(id: number) {
+    return this.capturePending && this.#requestId === id;
+  }
+
   capturePending = $state(false);
   dismissedConflicts = $state(false);
   // macOS Screen Recording (TCC) permission state, polled from the backend
@@ -260,6 +270,9 @@ export class CaptureOrchestration {
   async requestCapture(modeId: string, source: CaptureSource) {
     if (this.capturePending) return;
     const mode = this.captureModes.find((entry) => entry.id === modeId);
+    // A native picker releases its session before capture I/O completes.
+    // The watchdog may have admitted another request before the result arrives.
+    const id = (this.#requestId = (this.#requestId + 1) >>> 0);
     this.#pendingSource = source;
     this.#pendingMode = modeId;
     this.activeCapture = modeId;
@@ -280,7 +293,8 @@ export class CaptureOrchestration {
 
     try {
       statusLine.set(dispatch.activity(source));
-      const started = await dispatch.start(source);
+      const started = await dispatch.start(source, id);
+      if (!this.#owns(id)) return;
       if (started.kind === "completed") {
         if (started.result.status === "error") {
           this.#failCapture(started.result.error);
@@ -293,7 +307,7 @@ export class CaptureOrchestration {
         this.#failCapture(started.result.error);
       }
     } catch (error) {
-      this.#failCapture(error instanceof Error ? error.message : null);
+      if (this.#owns(id)) this.#failCapture(error instanceof Error ? error.message : null);
     }
   }
 
@@ -435,19 +449,22 @@ export class CaptureOrchestration {
       // fallback, global hotkey or CLI request can start a capture.
       await attach(
         events.captureCompleted.listen((event) => {
-          this.#ingestCompletedCapture(event.payload);
+          if (!this.#owns(event.payload[0])) return;
+          this.#ingestCompletedCapture(event.payload[1]);
         }),
       );
       await attach(
         events.captureCancelled.listen((event) => {
-          statusLine.set(event.payload);
+          if (!this.#owns(event.payload[0])) return;
+          statusLine.set(event.payload[1]);
           this.#setCapturePending(false);
         }),
       );
       await attach(
         events.qrScanCompleted.listen((event) => {
+          if (!this.#owns(event.payload[0])) return;
           this.#setCapturePending(false);
-          qrReader.show(event.payload);
+          qrReader.show(event.payload[1]);
         }),
       );
       await attach(
@@ -508,6 +525,7 @@ export class CaptureOrchestration {
   }
 
   async #cancelPendingCapture() {
+    const id = this.#requestId;
     const mode = this.#pendingMode;
     try {
       // Same table `requestCapture` started from, so a mode can never be
@@ -521,7 +539,7 @@ export class CaptureOrchestration {
       // local UI; the Rust picker commands remain the source of truth for live
       // overlay cleanup.
     } finally {
-      this.#setCapturePending(false);
+      if (this.#owns(id)) this.#setCapturePending(false);
     }
   }
 }

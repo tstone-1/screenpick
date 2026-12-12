@@ -164,6 +164,20 @@ function stripEntry(state: InstanceType<typeof EditorState>, documentId = "doc-1
 }
 
 describe("Recent file handoff", () => {
+  it("does not confirm a second full copy before a failed render", async () => {
+    const state = new EditorState();
+    await seedStrip(state);
+    state.annotations = [highlight];
+    const gate = Promise.withResolvers<Uint8Array>();
+    renderMock.mockReturnValueOnce(gate.promise);
+    const first = state.copyToClipboard();
+    await vi.waitFor(() => expect(renderMock).toHaveBeenCalledOnce());
+    expect(await state.copyToClipboard()).toMatch(/in progress/);
+    gate.reject(new Error("render failed"));
+    expect(await first).toContain("render failed");
+    expect(state.clipboardBusy).toBe(false);
+  });
+
   it.each([false, true])(
     "waits for the edited PNG and respects a release during save (%s)",
     async (release) => {
@@ -190,6 +204,39 @@ describe("Recent file handoff", () => {
     },
   );
 
+  it.each(["release", "edit", "both"])(
+    "stops a pending group drag before writing the next document after %s",
+    async (action) => {
+      const state = new EditorState();
+      await seedStrip(state);
+      state.annotations = [highlight];
+      state.selectedAnnotationId = highlight.id;
+      const gate = Promise.withResolvers<Uint8Array>();
+      renderMock.mockReturnValueOnce(gate.promise);
+      const press = new AbortController();
+      const pending = state.dragCaptures(
+        [stripEntry(state, "doc-2"), stripEntry(state)],
+        "preview",
+        press.signal,
+      );
+      await vi.waitFor(() => expect(renderMock).toHaveBeenCalledOnce());
+      if (action !== "edit") press.abort();
+      if (action !== "release") {
+        state.deleteSelectedAnnotation();
+        // Let the newer edit reach disk before the first drag render completes.
+        await vi.waitFor(() => expect(saveDocumentMock).toHaveBeenCalledOnce(), { timeout: 2000 });
+        expect(saveDocumentMock.mock.calls[0]?.[0]).toBe("doc-1");
+        expect(saveDocumentMock.mock.calls[0]?.[3]).toBe(false);
+      }
+      gate.resolve(new Uint8Array([42]));
+      await pending;
+      await settle(state);
+      const writes = saveDocumentMock.mock.calls.filter(([id]) => id === "doc-1");
+      expect(writes).toHaveLength(action === "release" ? 0 : 1);
+      expect(startFileDrag).not.toHaveBeenCalled();
+    },
+  );
+
   it("renders a second edit even when the previous drag already prepared the file", async () => {
     const state = new EditorState();
     await seedStrip(state);
@@ -205,6 +252,20 @@ describe("Recent file handoff", () => {
     expect(startFileDrag).toHaveBeenCalledTimes(2);
   });
 
+  it("retains another document's save error until that document recovers", async () => {
+    const state = new EditorState();
+    await seedStrip(state);
+    saveDocumentMock.mockResolvedValueOnce({ status: "error", error: "disk full" });
+    const drag = (id: string) =>
+      state.dragCaptures([stripEntry(state, id)], "preview", new AbortController().signal);
+    expect(await drag("doc-1")).toBe("disk full");
+    state.openCapture(stripEntry(state, "doc-2"));
+    expect(await drag("doc-2")).toBeNull();
+    expect(state.persistError).toBe("disk full");
+    expect(await drag("doc-1")).toBeNull();
+    expect(state.persistError).toBeNull();
+  });
+
   it("withholds the whole drag when one member fails to save", async () => {
     const state = new EditorState();
     await seedStrip(state);
@@ -216,6 +277,11 @@ describe("Recent file handoff", () => {
   });
 
   it.each([
+    [
+      "ineffective blur",
+      JSON.stringify([highlight, { kind: "blur", id: 2, radius: 0, rect: highlight.rect }]),
+      true,
+    ],
     ["unreadable layer", "{broken", false],
     ["partly understood layer", JSON.stringify([highlight, { id: 2, kind: "unknown" }]), false],
     ["mismatched base", JSON.stringify({ baseFile: "old.png", annotations: [highlight] }), false],

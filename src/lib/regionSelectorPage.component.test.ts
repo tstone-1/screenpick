@@ -87,6 +87,25 @@ describe("region selector overlay", () => {
     commandsMock.cancelRegionSelection.mockResolvedValue({ status: "ok", data: null });
   });
 
+  it("clips the captured pointer at both viewport edges", () => {
+    const { main } = mountOverlay();
+    drag(main, [100, 80], [-50, -20]);
+    expect(commandsMock.finishRegionSelection).toHaveBeenCalledWith({
+      x: 0,
+      y: 0,
+      width: 100,
+      height: 80,
+      scaleFactor: window.devicePixelRatio,
+    });
+  });
+
+  it("cancels a drag with fewer than eight visible pixels", () => {
+    const { main } = mountOverlay();
+    drag(main, [6, 80], [-50, -20]);
+    expect(commandsMock.finishRegionSelection).not.toHaveBeenCalled();
+    expect(commandsMock.cancelRegionSelection).toHaveBeenCalledOnce();
+  });
+
   it("commits a completed drag as one finishRegionSelection call with the normalized rect", async () => {
     const { main } = mountOverlay();
 
@@ -280,25 +299,32 @@ describe("region selector overlay", () => {
     expect(commandsMock.finishRegionSelection).not.toHaveBeenCalled();
   });
 
-  it("releases the old pointer when Escape fails during a drag", async () => {
-    const { main } = mountOverlay();
-    const cancel = Promise.withResolvers<{ status: string; error: string }>();
-    commandsMock.cancelRegionSelection.mockReturnValueOnce(cancel.promise);
-    main.dispatchEvent(pointerEvent("pointerdown", { pointerId: 7, clientX: 10, clientY: 10 }));
-    pressEscape();
-    await vi.waitFor(() => expect(main.classList.contains("pending")).toBe(true));
-    main.dispatchEvent(pointerEvent("pointerup", { pointerId: 7, clientX: 30, clientY: 40 }));
-    cancel.resolve({ status: "error", error: "Could not cancel" });
-    await vi.waitFor(() => expect(main.classList.contains("pending")).toBe(false));
-    drag(main, [50, 60], [80, 90]);
-    expect(commandsMock.finishRegionSelection).toHaveBeenCalledWith({
-      x: 50,
-      y: 60,
-      width: 30,
-      height: 30,
-      scaleFactor: window.devicePixelRatio,
-    });
-  });
+  it.each([true, false])(
+    "drops the drag when Escape fails before pointerup = %s",
+    async (before) => {
+      const { main } = mountOverlay();
+      const cancel = Promise.withResolvers<{ status: string; error: string }>();
+      commandsMock.cancelRegionSelection.mockReturnValueOnce(cancel.promise);
+      main.dispatchEvent(pointerEvent("pointerdown", { pointerId: 7, clientX: 10, clientY: 10 }));
+      pressEscape();
+      await vi.waitFor(() => expect(main.classList.contains("pending")).toBe(true));
+      const up = () =>
+        main.dispatchEvent(pointerEvent("pointerup", { pointerId: 7, clientX: 30, clientY: 40 }));
+      if (!before) up();
+      cancel.resolve({ status: "error", error: "Could not cancel" });
+      await vi.waitFor(() => expect(main.classList.contains("pending")).toBe(false));
+      if (before) up();
+      expect(commandsMock.finishRegionSelection).not.toHaveBeenCalled();
+      drag(main, [50, 60], [80, 90]);
+      expect(commandsMock.finishRegionSelection).toHaveBeenCalledWith({
+        x: 50,
+        y: 60,
+        width: 30,
+        height: 30,
+        scaleFactor: window.devicePixelRatio,
+      });
+    },
+  );
 
   it("stops listening for Escape after unmount", async () => {
     const { unmount } = mountOverlay();

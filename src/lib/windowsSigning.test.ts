@@ -1,5 +1,6 @@
 import { spawnSync } from "node:child_process";
-import { readFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { mkdtempSync, rmSync, writeFileSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -185,6 +186,11 @@ describe("release workflow gates", () => {
   const release = read(".github/workflows/release.yml");
   const ci = read(".github/workflows/ci.yml");
 
+  function requireBlockingSteps(job: string) {
+    expect(job).not.toMatch(/^ {4}continue-on-error\s*:/m);
+    expect(job).not.toMatch(/^ {6}(?:- | {2})(?:if|continue-on-error)\s*:/m);
+  }
+
   // The commands of a job whose steps are single-line `run:` entries.
   function commands(job: string): string[] {
     return [...job.matchAll(/^ {8}run: (.+)$/gm)].map((match) => match[1]);
@@ -214,6 +220,11 @@ describe("release workflow gates", () => {
     );
     expect(test).toMatch(/^ {8}platform: \[macos-latest, windows-2025\]$/m);
 
+    requireBlockingSteps(test);
+    for (const job of jobs(ci).values()) {
+      expect(job).not.toMatch(/^ {4}if\s*:/m);
+      requireBlockingSteps(job);
+    }
     const wanted = commands(test);
     expect(wanted).toEqual([
       "npm ci",
@@ -235,6 +246,7 @@ describe("release workflow gates", () => {
 
   it("audits on every tag, with a released cargo-audit at a fixed version", () => {
     const audit = jobs(release).get("audit") ?? "";
+    requireBlockingSteps(audit);
     // No condition and no dependency: CI does not audit, so this is never skipped.
     expect(audit).not.toMatch(/^ {4}(if|needs):/m);
     expect(audit).toMatch(/^ {8}uses: taiki-e\/install-action@[0-9a-f]{40} # v\d+\.\d+\.\d+$/m);
@@ -309,22 +321,27 @@ describe("release workflow gates", () => {
     expect(job).toContain("uses: actions/checkout@");
     expect(check).toMatch(/^ {10}TAG_NAME: \$\{\{ github\.ref_name \}\}$/m);
     expect(check).toContain('gh release download "$TAG_NAME"');
-    expect(check).toContain('node tools/verify-updater-manifest.mjs "$TAG_NAME" < "$FILE"');
+    requireBlockingSteps(job);
+    expect(check).toContain("--pattern latest.json --pattern '*.sig'");
+    expect(check).toContain('gh release view "$TAG_NAME"');
+    expect(check).toContain(
+      'node tools/verify-updater-manifest.mjs "$TAG_NAME" "$GITHUB_REPOSITORY" "$RUNNER_TEMP/manifest" < "$RUNNER_TEMP/manifest/latest.json"',
+    );
     // No expression inside the script: values reach it through `env`.
     expect(check.slice(check.indexOf("run: |"))).not.toContain("${{");
   });
 
-  it("verifies the manifest entries installed clients select", () => {
+  it("verifies the manifest entries installed clients select", ({ onTestFinished }) => {
     const mac = {
-      url: "https://example.invalid/ScreenPick.app.tar.gz",
+      url: "https://github.com/example/app/releases/download/v1.0.0/ScreenPick.app.tar.gz",
       signature: "mac-signature",
     };
     const x64 = {
-      url: "https://example.invalid/ScreenPick_x64-setup.exe",
+      url: "https://github.com/example/app/releases/download/v1.0.0/ScreenPick_x64-setup.exe",
       signature: "x64-signature",
     };
     const arm = {
-      url: "https://example.invalid/ScreenPick_arm64-setup.exe",
+      url: "https://github.com/example/app/releases/download/v1.0.0/ScreenPick_arm64-setup.exe",
       signature: "arm-signature",
     };
     const platforms = {
@@ -335,17 +352,30 @@ describe("release workflow gates", () => {
       "windows-aarch64": arm,
       "windows-aarch64-nsis": arm,
     };
+    const dir = mkdtempSync(join(tmpdir(), "screenpick-manifest-"));
+    onTestFinished(() => rmSync(dir, { recursive: true, force: true }));
+    const assets: string[] = [];
+    for (const entry of [mac, x64, arm]) {
+      const name = entry.url.slice(entry.url.lastIndexOf("/") + 1);
+      assets.push(name, name + ".sig");
+      writeFileSync(join(dir, name + ".sig"), entry.signature + "\n");
+    }
+    writeFileSync(join(dir, "assets.txt"), assets.join("\n"));
     function verify(overrides: Record<string, unknown> = {}, version = "1.0.0") {
       const input = JSON.stringify({ version, platforms: { ...platforms, ...overrides } });
       return spawnSync(
         process.execPath,
-        [join(root, "tools/verify-updater-manifest.mjs"), "v1.0.0"],
+        [join(root, "tools/verify-updater-manifest.mjs"), "v1.0.0", "example/app", dir],
         { input, encoding: "utf8" },
       );
     }
     expect(verify().status).toBe(0);
     expect(verify({ "darwin-aarch64-app": mac, "darwin-x86_64-app": mac }).status).toBe(0);
+    const stale = { ...x64, url: x64.url.replace("v1.0.0", "v0.9.9") };
+    const forged = { ...arm, signature: x64.signature };
     const rejected = [
+      { "windows-x86_64": stale, "windows-x86_64-nsis": stale },
+      { "windows-aarch64": forged, "windows-aarch64-nsis": forged },
       { "windows-x86_64-nsis": arm },
       { "windows-aarch64-nsis": x64 },
       { "windows-aarch64-nsis": { ...arm, signature: x64.signature } },
@@ -364,6 +394,8 @@ describe("release workflow gates", () => {
       expect(verify(overrides).status, JSON.stringify(overrides)).toBe(1);
     }
     expect(verify({}, "2.0.0").status).toBe(1);
+    writeFileSync(join(dir, "assets.txt"), assets.slice(1).join("\n"));
+    expect(verify().status).toBe(1);
   });
 
   // The Apple secrets are optional so that a fork can build. In this

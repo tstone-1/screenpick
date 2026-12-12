@@ -11,6 +11,8 @@
 // `document`/`currentCapture`/`annotations` state, which stays in
 // EditorState because nearly every per-tool gesture method (out of scope for
 // this split) reads and writes it directly.
+import { SvelteMap } from "svelte/reactivity";
+import { errorText } from "./errorText";
 import { commands, type CaptureResult, type DocumentRecord } from "./bindings";
 import { saveDocument as saveDocumentIpc, toAssetUrl } from "./editorCommands";
 import { logError } from "./diagnosticsLog";
@@ -220,13 +222,23 @@ export function restoredAnnotationLayer(record: DocumentRecord): {
 
 export class DocumentStore {
   recentCaptures = $state<RecentCapture[]>([]);
-  // User-visible signal that the most recent document-persistence attempt
-  // (create, autosave, or crop/cut re-base) failed — sanitized message; full
-  // detail always goes to the diagnostics log (console + the on-disk log
-  // file, via logError) alongside it. Rendered as a status-bar badge
-  // (+page.svelte) next to the status line, which plays the same role for
-  // capture-side failures. Cleared on the next successful persist.
-  persistError = $state<string | null>(null);
+  // The status bar shows the latest unresolved failure. A successful write
+  // on another document cannot establish that the failed write recovered.
+  #errors = new SvelteMap<string, string>();
+  #loadError = $state<string | null>(null);
+  get persistError(): string | null {
+    return [...this.#errors.values()].at(-1) ?? this.#loadError;
+  }
+
+  errorFor(capture: RecentCapture) {
+    return this.#errors.get(workspaceKeyFor(capture));
+  }
+
+  #recordError(capture: RecentCapture, message: string) {
+    const key = workspaceKeyFor(capture);
+    this.#errors.delete(key);
+    this.#errors.set(key, message);
+  }
 
   // Session workspaces (annotations + view + undo/redo) for documents opened this
   // run, keyed by `workspaceKeyFor` (documentId when persisted, else path).
@@ -442,6 +454,7 @@ export class DocumentStore {
   // since nothing else would ever retry or even notice the delete didn't
   // happen.
   discardDocument(capture: RecentCapture): void {
+    this.#errors.delete(workspaceKeyFor(capture));
     this.#captureWorkspaces.delete(workspaceKeyFor(capture));
     if (capture.documentId) {
       const id = capture.documentId;
@@ -537,14 +550,15 @@ export class DocumentStore {
         // write, no crop re-base — so a refused create must not be silent the
         // way a thrown one already isn't.
         logError(`create_document failed (path=${capture.path}):`, result.error);
-        this.persistError = result.error || "Could not save this screenshot as a document.";
+        this.#recordError(capture, result.error || "Could not save this screenshot as a document.");
         return null;
       }
+      this.#errors.delete(workspaceKeyFor(capture));
       this.#rememberBaseFile(result.data);
       return result.data;
     } catch (error) {
       logError("Failed to persist capture as a document:", error);
-      this.persistError = "Could not save this screenshot as a document.";
+      this.#recordError(capture, "Could not save this screenshot as a document.");
       return null;
     }
   }
@@ -560,6 +574,7 @@ export class DocumentStore {
       const result = await listDocumentsIpc();
       if (result.status !== "ok") throw new Error(result.error);
       const records = result.data;
+      this.#loadError = null;
       this.clearSeededAnnotations();
       this.#savedRenders.clear();
       this.#incompleteRestores.clear();
@@ -626,7 +641,7 @@ export class DocumentStore {
       this.enforceRetention(openCapture, currentCapture);
     } catch (error) {
       logError("Failed to load persisted documents:", error);
-      this.persistError = "Could not load your saved screenshots.";
+      this.#loadError = "Could not load your saved screenshots.";
     }
   }
 
@@ -758,7 +773,7 @@ export class DocumentStore {
           // save because #lastPersistedBasePath is left untouched — so the
           // document silently stops persisting for the rest of the session.
           logError(`replace_document_base failed (id=${id}, path=${capture.path}):`, based.error);
-          this.persistError = based.error || "Could not save this screenshot's changes.";
+          this.#recordError(capture, based.error || "Could not save this screenshot's changes.");
           return null;
         }
         this.recordLastPersistedBasePath(id, capture.path);
@@ -773,19 +788,18 @@ export class DocumentStore {
       );
       if (saved.status !== "ok") {
         logError(`save_document failed (id=${id}):`, saved.error);
-        this.persistError = saved.error || "Could not save this screenshot's changes.";
+        this.#recordError(capture, saved.error || "Could not save this screenshot's changes.");
         return null;
       }
       this.#savedRenders.set(id, saved.data);
       this.#rememberBaseFile(saved.data);
       this.#incompleteRestores.delete(id);
       this.applyRecordToRecent(saved.data);
-      this.persistError = null;
+      this.#errors.delete(id);
       return saved.data;
     } catch (error) {
       logError("Failed to persist document:", error);
-      this.persistError =
-        error instanceof Error ? error.message : "Could not save this screenshot's changes.";
+      this.#recordError(capture, errorText(error, "Could not save this screenshot's changes."));
       return null;
     }
   }

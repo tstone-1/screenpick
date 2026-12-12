@@ -29,7 +29,9 @@ if (!edge.every((n, i) => n > 0 && n < 255 && (i === 0 || n > edge[i - 1]))) {
     throw new Error('Blurred edge has unexpected pixels: ' + edge);
 }
 if (pixel(31, 2) !== 0 || pixel(32, 2) !== 255) throw new Error('Pixels outside the blur changed');
-return edge.join(', ');
+const { checkPaint } = await import('/src/paint-probe.ts');
+await checkPaint();
+return edge.join(', ') + '. Text coverage and crop/cut stacking passed.';
 """
 
 final class Probe: NSObject, WKNavigationDelegate {
@@ -53,7 +55,7 @@ final class Probe: NSObject, WKNavigationDelegate {
 }
 
 let app = NSApplication.shared
-let view = WKWebView(frame: NSRect(x: 0, y: 0, width: 200, height: 200))
+let view = WKWebView(frame: NSRect(x: 0, y: 0, width: 980, height: 648))
 let probe = Probe()
 view.navigationDelegate = probe
 view.load(URLRequest(url: serverURL))

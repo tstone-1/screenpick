@@ -167,7 +167,7 @@
       <div class="crop-actions">
         <button
           type="button"
-          disabled={!editor.regionRect || editor.regionPending}
+          disabled={!editor.regionRect || editor.clipboardBusy}
           onclick={async () =>
             statusLine.set((await editor.copyRegion()) ?? "Selection copied. Paste to place it.")}
         >
@@ -175,7 +175,7 @@
         </button>
         <button
           type="button"
-          disabled={!editor.regionRect || editor.regionPending}
+          disabled={!editor.regionRect || editor.clipboardBusy}
           onclick={async () =>
             statusLine.set((await editor.copyRegion(true)) ?? "Selection cut. Paste to place it.")}
         >
@@ -183,7 +183,7 @@
         </button>
         <button
           type="button"
-          disabled={!editor.regionClipboard || editor.regionPending}
+          disabled={!editor.regionClipboard || editor.clipboardBusy}
           onclick={() => statusLine.set(editor.pasteRegion() ?? "Pasted section. Drag it to move.")}
         >
           Paste

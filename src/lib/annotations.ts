@@ -141,7 +141,7 @@ export type ImageAnnotation = {
   dataUrl: string | null;
 };
 
-export type Annotation =
+type Mark =
   | ImageAnnotation
   | PenStroke
   | ArrowAnnotation
@@ -151,6 +151,9 @@ export type Annotation =
   | BlurAnnotation
   | EraseStroke
   | CutSeamAnnotation;
+
+// Only needed where a removed paste used to separate two paint groups.
+export type Annotation = Mark & { startsGroup?: true };
 
 export type AnnotationBounds = CropRect;
 
@@ -318,7 +321,12 @@ const ANNOTATION_VALIDATORS: Record<AnnotationKind, AnnotationValidator> = {
     (entry.measuredWidth === undefined || isFiniteNumber(entry.measuredWidth)),
   highlight: (entry) =>
     isRect(entry.rect) && typeof entry.color === "string" && isFiniteNumber(entry.opacity),
-  blur: (entry) => isRect(entry.rect) && isFiniteNumber(entry.radius),
+  blur: (entry) =>
+    isRect(entry.rect) &&
+    entry.rect.width > 0 &&
+    entry.rect.height > 0 &&
+    isFiniteNumber(entry.radius) &&
+    entry.radius > 0,
   cut: (entry) =>
     (entry.orientation === "horizontal" || entry.orientation === "vertical") &&
     isFiniteNumber(entry.position) &&
@@ -406,6 +414,7 @@ function validAnnotationsIn(entries: unknown[]): Annotation[] {
     const candidate = entry as Record<string, unknown>;
     // Reject missing and non-finite IDs. Repair finite ID collisions below.
     if (!isFiniteNumber(candidate.id)) return false;
+    if (candidate.startsGroup !== undefined && candidate.startsGroup !== true) return false;
     const kind = candidate.kind;
     if (typeof kind !== "string" || !Object.hasOwn(ANNOTATION_VALIDATORS, kind)) return false;
     return ANNOTATION_VALIDATORS[kind as AnnotationKind](candidate);
@@ -470,9 +479,33 @@ export function annotationGroups(annotations: Annotation[]): Annotation[][] {
   const groups: Annotation[][] = [[]];
   for (const annotation of annotations) {
     if (annotation.kind === "image") groups.push([annotation], []);
+    else if (annotation.startsGroup && groups[groups.length - 1].length) groups.push([annotation]);
     else groups[groups.length - 1].push(annotation);
   }
   return groups;
+}
+
+// Filtering can remove a group separator, and reordering can move its
+// first mark. Transfer the boundary to the first survivor in the new order.
+// Keep no image bytes or invisible annotations for a deleted paste.
+export function preservePaintGroups(before: Annotation[], after: Annotation[]): Annotation[] {
+  if (!before.some((a) => a.kind === "image" || a.startsGroup)) return after;
+  const groupById = new Map<number, number>();
+  annotationGroups(before).forEach((group, index) => {
+    for (const mark of group) groupById.set(mark.id, index);
+  });
+  return after.map((mark, index) => {
+    const previous = after[index - 1];
+    const boundary =
+      previous &&
+      previous.kind !== "image" &&
+      mark.kind !== "image" &&
+      groupById.get(previous.id) !== groupById.get(mark.id);
+    if (boundary) return { ...mark, startsGroup: true };
+    if (!mark.startsGroup) return mark;
+    const { startsGroup: _removed, ...rest } = mark;
+    return rest;
+  });
 }
 
 export function annotationsInPaintOrder(annotations: Annotation[]): Annotation[] {
@@ -578,9 +611,12 @@ export function cropAnnotations(
   croppedHeight: number,
 ): Annotation[] {
   const cropBounds = { x: 0, y: 0, width: croppedWidth, height: croppedHeight };
-  return annotations
-    .map((annotation) => translateAnnotation(annotation, -cropX, -cropY))
-    .filter((annotation) => rectsIntersect(paintedBounds(annotation), cropBounds));
+  return preservePaintGroups(
+    annotations,
+    annotations
+      .map((annotation) => translateAnnotation(annotation, -cropX, -cropY))
+      .filter((annotation) => rectsIntersect(paintedBounds(annotation), cropBounds)),
+  );
 }
 
 export function cutoutAnnotations(
@@ -593,14 +629,27 @@ export function cutoutAnnotations(
 ): Annotation[] {
   const end = start + length;
   const newBounds = { x: 0, y: 0, width: newWidth, height: newHeight };
-  return annotations
-    .flatMap((annotation) => {
-      const bounds = paintedBounds(annotation);
-      const boundsStart = axis === "horizontal" ? bounds.y : bounds.x;
-      const boundsEnd = axis === "horizontal" ? bounds.y + bounds.height : bounds.x + bounds.width;
+  return preservePaintGroups(
+    annotations,
+    annotations
+      .flatMap((annotation) => {
+        const bounds = paintedBounds(annotation);
+        const boundsStart = axis === "horizontal" ? bounds.y : bounds.x;
+        const boundsEnd =
+          axis === "horizontal" ? bounds.y + bounds.height : bounds.x + bounds.width;
 
-      if (boundsEnd <= start) return [annotation];
-      if (boundsStart >= end) {
+        if (boundsEnd <= start) return [annotation];
+        if (boundsStart >= end) {
+          return [
+            translateAnnotation(
+              annotation,
+              axis === "horizontal" ? 0 : -length,
+              axis === "horizontal" ? -length : 0,
+            ),
+          ];
+        }
+        if (boundsStart >= start && boundsEnd <= end) return [];
+        if (boundsStart < start) return [annotation];
         return [
           translateAnnotation(
             annotation,
@@ -608,18 +657,9 @@ export function cutoutAnnotations(
             axis === "horizontal" ? -length : 0,
           ),
         ];
-      }
-      if (boundsStart >= start && boundsEnd <= end) return [];
-      if (boundsStart < start) return [annotation];
-      return [
-        translateAnnotation(
-          annotation,
-          axis === "horizontal" ? 0 : -length,
-          axis === "horizontal" ? -length : 0,
-        ),
-      ];
-    })
-    .filter((annotation) => rectsIntersect(paintedBounds(annotation), newBounds));
+      })
+      .filter((annotation) => rectsIntersect(paintedBounds(annotation), newBounds)),
+  );
 }
 
 // Shift-drag constraints (the Photoshop / PowerPoint / Figma convention). Both
@@ -898,15 +938,21 @@ export function shapeHitTest(shape: ShapeAnnotation, point: Point, tolerance: nu
   const ny = (point.y - (rect.y + ry)) / ry;
   const value = nx * nx + ny * ny;
   if (shape.fill && value <= 1) return true;
-  const outerRx = rx + tolerance;
-  const outerRy = ry + tolerance;
-  const innerRx = Math.max(1, rx - tolerance);
-  const innerRy = Math.max(1, ry - tolerance);
-  const outer =
-    ((point.x - (rect.x + rx)) / outerRx) ** 2 + ((point.y - (rect.y + ry)) / outerRy) ** 2;
-  const inner =
-    ((point.x - (rect.x + rx)) / innerRx) ** 2 + ((point.y - (rect.y + ry)) / innerRy) ** 2;
-  return outer <= 1 && inner >= 1;
+  // The stroke has constant normal width. Adding tolerance to the radii
+  // underestimates that width on a flat ellipse. Reflect into one quadrant
+  // and bisect the derivative of squared distance divided by 2 sin(t) cos(t).
+  // This expression increases throughout the quadrant, including axis cases
+  // where the minimum is at an endpoint.
+  const x = Math.abs(point.x - rect.x - rx);
+  const y = Math.abs(point.y - rect.y - ry);
+  let lo = 0,
+    hi = Math.PI / 2;
+  for (let i = 0; i < 40; i++) {
+    const t = (lo + hi) / 2;
+    if (ry * ry - rx * rx + (rx * x) / Math.cos(t) - (ry * y) / Math.sin(t) < 0) lo = t;
+    else hi = t;
+  }
+  return Math.hypot(rx * Math.cos(lo) - x, ry * Math.sin(lo) - y) <= tolerance + 1e-8;
 }
 
 function rectContains(rect: CropRect, point: Point): boolean {

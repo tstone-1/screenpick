@@ -617,6 +617,34 @@ describe("EditorState", () => {
     expect((state.annotations[0] as ArrowAnnotation).width).toBe(4);
   });
 
+  it("keeps earlier text below later marks across paste deletion, reorder and another deletion", () => {
+    const state = new EditorState();
+    state.openCapture(capture("/groups.png"));
+    state.annotations = [
+      textDraft(1, "covered"),
+      {
+        kind: "image",
+        id: 2,
+        rect: { x: 80, y: 80, width: 10, height: 10 },
+        dataUrl: "data:image/png;base64,AAAA",
+      },
+      shapeAnnotation(3),
+      shapeAnnotation(4),
+    ];
+    state.selectedAnnotationId = 2;
+    state.deleteSelectedAnnotation();
+    const order = () => annotationIds(annotationsInPaintOrder(state.annotations));
+    expect(order()).toEqual([1, 3, 4]);
+    state.selectedAnnotationId = 3;
+    state.bringSelectedToFront();
+    expect(order()).toEqual([1, 4, 3]);
+    state.selectedAnnotationId = 4;
+    state.deleteSelectedAnnotation();
+    expect(order()).toEqual([1, 3]);
+    state.undo();
+    expect(order()).toEqual([1, 4, 3]);
+  });
+
   it("reorders selected annotations within their layer", () => {
     const state = new EditorState();
     const a = shapeAnnotation(1);

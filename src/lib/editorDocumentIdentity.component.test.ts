@@ -789,7 +789,9 @@ describe("a gesture that outlasts the save debounce", () => {
 
   function lastSavedLayer(id: string): string {
     const calls = saveDocumentMock.mock.calls.filter((call) => call[0] === id);
-    return calls.at(-1)?.[1] ?? "<never saved>";
+    const layer = calls.at(-1)?.[1];
+    if (!layer) throw new Error("No saved layer for " + id);
+    return layer;
   }
 
   it("control: a drag inside the debounce saves its final position", async () => {
@@ -854,7 +856,7 @@ describe("a gesture that outlasts the save debounce", () => {
     editor.finishErase(pointer(140, 40));
     await editor.flushPendingSave();
     expect(editor.annotations).toHaveLength(0);
-    expect(lastSavedLayer("erase")).not.toContain('"kind":"shape"');
+    expect(JSON.parse(lastSavedLayer("erase"))).toEqual({ baseFile: "base.png", annotations: [] });
   });
 
   it("writes the final position of a long drag when another capture is opened", async () => {
@@ -942,6 +944,9 @@ describe("a gesture that outlasts the save debounce", () => {
     editor.updateErase(pointer(140, 40));
     editor.cancelErase();
     await editor.flushPendingSave();
-    expect(lastSavedLayer("erase-cancel")).not.toContain('"kind":"shape"');
+    expect(JSON.parse(lastSavedLayer("erase-cancel"))).toEqual({
+      baseFile: "base.png",
+      annotations: [],
+    });
   });
 });

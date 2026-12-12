@@ -91,3 +91,16 @@ pub(crate) fn capture_modes() -> &'static Vec<CaptureMode> {
         ]
     })
 }
+
+#[test]
+fn editor_dispatch_fixture_matches_native_modes() {
+    let ids: Vec<String> =
+        serde_json::from_str(include_str!("../../src/lib/captureModeIds.json")).unwrap();
+    assert_eq!(
+        capture_modes()
+            .iter()
+            .map(|mode| &mode.id)
+            .collect::<Vec<_>>(),
+        ids.iter().collect::<Vec<_>>()
+    );
+}

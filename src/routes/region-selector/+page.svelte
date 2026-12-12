@@ -10,6 +10,7 @@
 
   let start = $state<Point | null>(null);
   let current = $state<Point | null>(null);
+  let surface: HTMLElement;
   let activePointer: number | null = null;
   // Two flags, as in the other three overlays: a confirm in flight and a
   // cancel in flight each block the other, and each is released again only if
@@ -29,8 +30,8 @@
 
   function pointFromEvent(event: PointerEvent): Point {
     return {
-      x: event.clientX,
-      y: event.clientY,
+      x: Math.max(0, Math.min(window.innerWidth, event.clientX)),
+      y: Math.max(0, Math.min(window.innerHeight, event.clientY)),
     };
   }
 
@@ -53,10 +54,16 @@
   // overlay stays usable and nothing half-drawn is left on screen.
   function abortSelection(event: PointerEvent) {
     if (activePointer !== event.pointerId) return;
+    clearSelection();
+  }
+
+  function clearSelection() {
+    const pointer = activePointer;
     activePointer = null;
     start = null;
     current = null;
-    (event.currentTarget as HTMLElement).releasePointerCapture?.(event.pointerId);
+    if (pointer !== null && surface.hasPointerCapture?.(pointer))
+      surface.releasePointerCapture(pointer);
   }
 
   async function endSelection(event: PointerEvent) {
@@ -92,6 +99,7 @@
 
   async function cancelSelection() {
     if (locked) return;
+    clearSelection();
     selectionCancelling = true;
     try {
       const result = await commands.cancelRegionSelection();
@@ -119,6 +127,7 @@
 </svelte:head>
 
 <main
+  bind:this={surface}
   class:pending={locked}
   onpointerdown={beginSelection}
   onpointermove={updateSelection}

@@ -1,6 +1,6 @@
 {
   "$schema": "https://unpkg.com/knip@6/schema.json",
-  "entry": ["tools/public-safe-push.mjs"],
+  "entry": ["tools/public-safe-push.mjs", "src/paint-probe.ts"],
   "ignore": ["src/lib/bindings.ts"],
   "ignoreDependencies": ["@typescript/native"]
 }

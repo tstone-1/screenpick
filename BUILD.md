@@ -1026,8 +1026,22 @@ exists, carries the tag's version, has a signed entry for `darwin-aarch64`,
 each Windows key at its architecture's installer, and names no `-msi` key.
 Both Windows `-nsis` entries must match the URL and signature of their
 corresponding generic entries. Both macOS entries must describe the same
-universal archive, including any `-app` aliases present. The first three checks below repeat
-that on the published release, which is the address an installed copy asks.
+universal archive, including any `-app` aliases present. The verifier also
+matches the URLs to this repository and tag, checks the release asset list
+and compares each signature with the uploaded .sig file. To repeat that
+check after publication, run these commands from the repository root with
+TAG_NAME set to the published tag.
+
+```bash
+(
+  set -euo pipefail
+  dir=$(mktemp -d)
+  repo=$(gh repo view --json nameWithOwner --jq .nameWithOwner)
+  gh release download "$TAG_NAME" --pattern latest.json --pattern '*.sig' --dir "$dir"
+  gh release view "$TAG_NAME" --json assets --jq '.assets[].name' > "$dir/assets.txt"
+  node tools/verify-updater-manifest.mjs "$TAG_NAME" "$repo" "$dir" < "$dir/latest.json"
+)
+```
 
 - [ ] The release lists eight assets: `latest.json`, the `.dmg`, the
       `_x64-setup.exe` and its `.sig`, the `_arm64-setup.exe` and its `.sig`,
@@ -1123,11 +1137,10 @@ with the Tauri 2.13 step.
 One major is held back on purpose, and `npm outdated` lists it:
 
 - **`typescript` 6** — TypeScript 7 is installed as `@typescript/native` for the
-  tsgo pass. The `typescript` package itself stays on 6 because SvelteKit 3
-  peers on `typescript ^6` and svelte-check 4 on `^5 || ^6`; tried on
-  2026-11-05, TS 7 alone breaks `vite build` (see AGENTS.md). **Revisit** when
-  both accept 7 (`npm info @sveltejs/kit peerDependencies.typescript`,
-  `npm info svelte-check peerDependencies.typescript`).
+  tsgo pass. SvelteKit 3.5.2 accepts `^6.0.0 || ^7.1.0` and the installed
+  svelte-check 4.7.9 accepts `^5.0.0 || ^6.0.0`. Neither accepts 7.0.2.
+  Recheck both installed peer ranges when 7.1 is available. Verify the build
+  and both type checks before removing the separate 6.x installation.
 
 `@types/node` follows the Node major in `.nvmrc` and the workflows (26 since
 26.11.0), so it is not held back; move it together with them.

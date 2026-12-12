@@ -39,8 +39,8 @@ ScreenPick is an open-source cross-platform screenshot, annotation, and screen u
   and `svelte-kit sync` die with `Cannot read properties of undefined (reading
   'readFile')`, svelte-check refuses to start without TS 6 installed, and both
   packages declare a `^6` peer range. The tsgo pass still missed a missing
-  `.svelte` import that the classic pass caught. Recheck when those peer
-  ranges admit 7.
+  `.svelte` import that the classic pass caught. SvelteKit 3.5.2 now admits 7.1, but svelte-check 4.7.9 still
+  requires 5 or 6. Recheck both when 7.1 is available.
 
 ### Typed IPC contract
 
@@ -125,6 +125,10 @@ ScreenPick is an open-source cross-platform screenshot, annotation, and screen u
 - *Never compare `$state` objects with `===`* - Svelte deep-proxies `$state`, so identity never holds in the app; node-mode tests compile SSR and cannot see it. Identity tests need the jsdom docblock and the live-proxy control.
 
 ## Building & verifying
+
+- *Capture completion after timeout* - a picker can finish I/O after the watchdog admits a retry. Match terminal events and awaited continuations to the initiating request.
+
+- *Paint order after deleting an image* - preserve group boundaries when removing or moving a paste. Check an opaque mark over text before and after the edit in both stage and export.
 
 - For cumulative whole-codebase reviews, run `python3 tools/review-coverage.py
   --list remaining` before choosing the next batch. Each entry in

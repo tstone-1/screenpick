@@ -336,6 +336,7 @@
   }
 
   async function handleCopy() {
+    if (editor.clipboardBusy) return;
     clearCopyConfirmed();
     const error = await editor.copyToClipboard();
     statusLine.set(error ?? "Copied to clipboard.");
@@ -392,11 +393,13 @@
     const key = event.key.toLowerCase();
     if (key === "v" && editor.regionClipboard) {
       event.preventDefault();
+      if (editor.clipboardBusy) return true;
       statusLine.set(editor.pasteRegion() ?? "Pasted section. Drag it to move.");
       return true;
     }
     if (key === "x" && editor.activeTool === "region" && editor.regionRect) {
       event.preventDefault();
+      if (editor.clipboardBusy) return true;
       void editor
         .copyRegion(true)
         .then((error) => statusLine.set(error ?? "Selection cut. Paste to place it."));
@@ -872,7 +875,7 @@
         <button
           type="button"
           class:confirmed={copyConfirmed}
-          disabled={!editor.document || editor.copyPending}
+          disabled={!editor.document || editor.clipboardBusy}
           onclick={handleCopy}
           title="Copy to clipboard"
         >
@@ -883,7 +886,7 @@
           {/if}
           <span class="swap-label action-label">
             <span class="swap-sizer" aria-hidden="true">Copying...</span>
-            <span>{editor.copyPending ? "Copying..." : copyConfirmed ? "Copied" : "Copy"}</span>
+            <span>{editor.clipboardBusy ? "Copying..." : copyConfirmed ? "Copied" : "Copy"}</span>
           </span>
         </button>
         <button

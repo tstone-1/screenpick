@@ -6,6 +6,20 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project uses [CalVer](https://calver.org/) `YY.M.MICRO` versioning
 (see [BUILD.md](BUILD.md#version-management)).
 
+## [26.12.4] - Unreleased
+
+### Fixed
+
+- Region capture and QR scans stop at the edge of the display. Cancelling a
+  selection discards the drag even if the overlay stays open.
+- A late capture result no longer clears a newer request. Repeated clipboard
+  shortcuts no longer confirm work that was skipped.
+- Removing pasted images keeps the remaining marks in paint order. Crop and
+  cut controls stay above pasted images, and ellipse selection follows the outline.
+- Sharing checks the selected document for save failures and incomplete blur
+  layers. Releasing a drag or editing during preparation stops the handoff.
+- Manual update results remain visible and folder dialog failures are reported.
+
 ## [26.12.3] - 2026-12-11
 
 ### Security

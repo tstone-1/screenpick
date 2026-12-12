@@ -365,6 +365,15 @@ describe("a disabled mode with a blank row", () => {
     expect(s.getModeAccelerators("window")).toEqual([""]);
   });
 
+  it("reports folder dialog failures without saving", async () => {
+    const { pickDirectory } = await import("./editorCommands");
+    vi.mocked(pickDirectory).mockRejectedValueOnce(new Error("dialog unavailable"));
+    const s = await disabledWindowWithBlankRow();
+    await s.pickSaveDirectory();
+    expect(statusLine.message).toContain("dialog unavailable");
+    expect(commandsMock.updateSettings).not.toHaveBeenCalled();
+  });
+
   it("picking a save folder with a blank row in a disabled mode keeps the mode disabled", async () => {
     const { pickDirectory } = await import("./editorCommands");
     vi.mocked(pickDirectory).mockResolvedValueOnce("/picked/captures");

@@ -262,109 +262,404 @@
         "W4": "src/routes/+page.svelte, Screen Recording notice. A denied permission after an update did not establish the update revoked access. Give the enable step first and the remove-and-readd step when the switch is already on.",
         "N1": "src-tauri/src/document_store.rs, backup_corrupt_file. The helper comment said callers always proceed with an empty default. The annotation reader now stops if the backup fails. Corrected the comment."
       }
+    },
+    {
+      "report": "2026-12-12_1830_codebase_deep.md",
+      "baseline": "858049054237036c67da378c1f92f7f70ee09f09",
+      "full": {
+        "src/lib/ColorPicker.svelte": "5492d6cec4fb3df093cda7471adc02d896d6e582",
+        "src/lib/EditorStage.component.test.ts": "00bf4114be1893b3420bea6a80ed2088f1941a3d",
+        "src/lib/EditorStage.svelte": "25369514fde45bc625a74c1683c4aa0798956bd8",
+        "src/lib/ToolProperties.component.test.ts": "84fbbf8024a0eff48fd40c375c5968b0593b8805",
+        "src/lib/ToolProperties.svelte": "c132fef81ca99d72984381275bafbe9008bfb55e",
+        "src/lib/annotationRendering.test.ts": "9f1b800347498b779710cef2312fe5bc5736e895",
+        "src/lib/annotationRendering.ts": "b00c15468f3eaed6efabe82f9b86e15d6dec818b",
+        "src/lib/annotations.test.ts": "0615d31fe50b752e08e98fe869add6c04e25d7eb",
+        "src/lib/annotations.ts": "d05e5b759063fdc21bb5dd7fc7ce183864e3eec5",
+        "src/lib/canvasBlur.ts": "f9bd0a713df265181b24c4a171e6079da744784a",
+        "src/lib/documentStore.svelte.test.ts": "bf5306d343e4752a8dde928b99ec7c44331c9fe7",
+        "src/lib/documentStore.svelte.ts": "58114ee894ef78cb63cb19e143c50924fe0f497f",
+        "src/lib/domUtils.test.ts": "b5aa2426887f77aae218500828aaf15cf38f4d10",
+        "src/lib/domUtils.ts": "c57a4524c29dae9737059c45f20221b542e322f2",
+        "src/lib/dragPreview.test.ts": "e3b8cd01dd6cffc81fb0f73cf1846a2df7aad86f",
+        "src/lib/dragPreview.ts": "810906668e946564dbf78b3a5dfdb8800c38b4b9",
+        "src/lib/editor.svelte.test.ts": "63f51d3272c8acec4bd36620c69b3c00002a8efc",
+        "src/lib/editor.svelte.ts": "f3562885be227355f746493d3588be8f813be988",
+        "src/lib/editorBatchExport.test.ts": "68c4772952d2a99cfed1065f509b78255f302836",
+        "src/lib/editorCommands.test.ts": "690b229b539e0d639d113054f85b44e5c2de19b7",
+        "src/lib/editorCommands.ts": "0c56da6c122ed15f581d1ef072846ec61a77098d",
+        "src/lib/editorDocumentIdentity.component.test.ts": "ddeabce004c03bba749498dfe4f785d1625acf3b",
+        "src/lib/editorExport.ts": "c56fc79a0aeca72492db694bd338c2de1bd58f19",
+        "src/lib/editorRecentStrip.test.ts": "883d5d4a4ab2dcf642d2108271307a6a9752c9e5",
+        "src/lib/editorRegionCopy.test.ts": "2aada4281f5a54828c77dcae6ebd194db03afa61",
+        "src/lib/editorStyles.ts": "47ba84ba92b060219e1f11b05c116faafe83b2e8",
+        "src/lib/errorText.test.ts": "bbbdfc1a3f1e4c1551c66516fceb511a25865208",
+        "src/lib/errorText.ts": "6319008084da5571db34337458d9c7808a7944c4",
+        "src/lib/shutdown.test.ts": "ff381a255d4f074c5b41edde7ee5d64afc74fdf0",
+        "src/lib/strokeGeometry.ts": "4c8669993dc6e353d0117c3d9b856b8cc060675e"
+      },
+      "strategy": [
+        "Invalidate group drag preparation when edits or release intervene.",
+        "Keep paint boundaries independent of pasted image lifetime.",
+        "Exercise rendered stacking and exported pixels together in WebKit."
+      ],
+      "fixed_findings": {
+        "B1": "src/lib/editor.svelte.ts stops a group drag after release or a generation change before stale snapshots can overwrite a newer save.",
+        "B2": "src/lib/annotations.ts preserves group boundaries when a paste is removed. Cropping exposed 200 dark text pixels under a cover before the fix and zero after in WKWebView. Older versions ignore startsGroup.",
+        "W1": "src/lib/documentStore.svelte.ts tracks unresolved save errors by workspace. A success in another document cannot clear the failure.",
+        "W2": "src/lib/annotations.ts rejects ineffective restored blur geometry before sharing.",
+        "W3": "src/lib/EditorStage.svelte keeps crop and cut controls above pasted content. Verified both stacks in WebKit.",
+        "W4": "src/lib/annotations.ts uses nearest outline distance for ellipse hits.",
+        "W5": "src/lib/shutdown.test.ts now fails when the exit listener starts the flush without awaiting it.",
+        "W6": "src/lib/editorDocumentIdentity.component.test.ts requires a saved empty layer after erasure.",
+        "N1": "src/lib/editorBatchExport.test.ts drops obsolete adapter mocks."
+      }
+    },
+    {
+      "report": "2026-12-12_1837_codebase_deep.md",
+      "baseline": "858049054237036c67da378c1f92f7f70ee09f09",
+      "full": {
+        ".git-blame-ignore-revs": "11ff47d99a0cc81186ef7c8427073a24bafc26fc",
+        ".github/workflows/release.yml": "794d986c874e611ab802e71e88540fb08d177605",
+        ".prettierignore": "ba07f2bbddac2a85e385dbc1fb20dc6bb94c68aa",
+        ".prettierrc.json": "c527cd44f228506596fbb310f59f3b026c4be747",
+        ".vscode/extensions.json": "ebddbf0badb672fbd3bb4bfc157cc94ef01319ae",
+        "eslint.config.js": "6344d66d580cb2d73e7e61c4144eca03c54c599d",
+        "knip.json": "f3dc731ea2ae103eb13cda5bc726afe283a6b21b",
+        "package.json": "4cc83d20c3c65ded4a650a5677f84e6613f02f0f",
+        "src-tauri/Cargo.toml": "f7c5f684acd285f4bb571a6930d7694815e283f0",
+        "src-tauri/src/capture_modes.rs": "19a2dc95a168f6b943be9176f5aa988603e7e13f",
+        "src-tauri/src/events.rs": "f32a72913557df1a78907111099b5c996c6b7245",
+        "src-tauri/src/picker_session.rs": "e97ff841c0d827234ff31e7d1b2f15f74b0f047b",
+        "src-tauri/src/qr_scan.rs": "971a55bc878ec79d566b9ab0448466530d4a4ed0",
+        "src-tauri/src/region.rs": "02fe91b5366816b82657b2ed41f48aa88000ca6e",
+        "src-tauri/src/screen_picker.rs": "7cfa32ef1e6a9dc3d2278c61f7b3d64ce913e39b",
+        "src-tauri/src/window_picker.rs": "952dbcaabe7d824485aed444ba8b9cde562bb7a3",
+        "src-tauri/tauri.conf.json": "035c3cbc9c5988a49f87ca6b27b0e24bf15a5a5e",
+        "src/lib/SettingsPanel.svelte": "2450d7023f450a6c1cc84fdcee458e1704f9a27d",
+        "src/lib/ToolProperties.svelte": "f8d91fa2e1d351b0878dc22cefc2e1eaf8b44b1d",
+        "src/lib/captureModeIds.json": "8850a0fda51dc6cc7260398de1d5f1d939814ac0",
+        "src/lib/captureOrchestration.svelte.ts": "adf50a38060452b8a96a95e9b1e5321b1a9610e2",
+        "src/lib/captureOrchestration.test.ts": "03ec1228913e9869bbb82808c89f8fdc98dc99e2",
+        "src/lib/captureSound.ts": "b846952a03b36e01f5177185271c34c8d42f214c",
+        "src/lib/diagnosticsLog.ts": "10d462b3812529cd98d0aba24f8ff5c756e39d36",
+        "src/lib/editor.svelte.ts": "84ab597000cc74b64de0e4da749831f79af14187",
+        "src/lib/editorRecentStrip.test.ts": "c1cac5474c4f1ab1fd44b36a946612d5feec04d9",
+        "src/lib/qrReader.test.ts": "fe5b7da97d76accd10adaeff24712d6bbc839027",
+        "src/lib/qrSelectionCopy.component.test.ts": "6b5cb370c3185395845214f7ae8c712805ba17d3",
+        "src/lib/regionSelection.component.test.ts": "190b5435e185188ffd11fa3c34f0b684f274f3bf",
+        "src/lib/regionSelectorPage.component.test.ts": "c8995c2565a89412f75b0a814a2691e70c2e6566",
+        "src/lib/screenOverlayPage.component.test.ts": "5541bac20ce5f20bb3afd1539dc069169f909097",
+        "src/lib/screenPickerPage.component.test.ts": "03a73b2a85b2b868bd65c7d4e130ebbcffe8afc5",
+        "src/lib/screenRecordingNotice.component.test.ts": "bd477ccbed29259f60fe353bd34dba9e466341e1",
+        "src/lib/screenSelectionEvents.ts": "cc7b3784b2fd7e2077909e376c0938852028981c",
+        "src/lib/settingsState.svelte.ts": "02f3feb377081f5c8074f880f8f318101dc2123f",
+        "src/lib/settingsState.test.ts": "4ae882e8d1068f00e86ad98eebeb8281a63c0f94",
+        "src/lib/shortcutRecording.test.ts": "913fb76a977dee614674629f85f863f23926e38a",
+        "src/lib/shortcutRecording.ts": "fdeaad91db6904c6425e4fb8209e79c8efa57d30",
+        "src/lib/updateState.svelte.test.ts": "42e1e8d0fd537c8ccbde2a80ee702cab00faf605",
+        "src/lib/updateState.svelte.ts": "0881dbf0886b4823fda3fc4b7e188b94bf265d85",
+        "src/lib/updaterCommands.ts": "a975b644453d08f2f53f64d7284b6fea9e22d0d5",
+        "src/lib/versionSync.test.ts": "f794ddf87f34e7c5a28992fbb3dcad3fb5043088",
+        "src/lib/windowPickerCommands.ts": "29370ae97c01bdd28965bff7e553e2b531ca15b2",
+        "src/lib/windowSelectorPage.component.test.ts": "b3b47376a627d13ef711a8b687e319d9f6b94cf2",
+        "src/lib/windowsSigning.test.ts": "9e9fcb5d6e66ac11152970cb59a89617262fd816",
+        "src/paint-probe.ts": "79fe8d99f0fb0627539c8eec89cd5b9201c4c7ae",
+        "src/routes/+page.svelte": "76230e887d08474e6340b82bea43eae1858ba521",
+        "src/routes/region-selector/+page.svelte": "f3ecec96412bfc4e6e39e5ba3002a77aff8d5951",
+        "src/routes/screen-overlay/+page.svelte": "bb645d526d80a00b50a6dbc6ed5f54ff4bdd10b5",
+        "src/routes/screen-picker/+page.svelte": "fe744d85b6dce1d3caece16134b0058b5e836dbe",
+        "src/routes/window-selector/+page.svelte": "1a6d7399125fae1bbe68159ae92939f545215ee7",
+        "tools/agents-md.test.mjs": "84b9073369ced6230f62519e27d64f74db2194ce",
+        "tools/blur-export-probe.swift": "79796677f04587904786fb56a14fc5e188d17a21",
+        "tools/public-safe-push.mjs": "6e1b79c5e070a8ce894a12d0cca092bdc0639342",
+        "tools/public-safe-push.test.mjs": "6cf2713d65e417f1feeb11a3b7956d5420882b2b",
+        "tools/verify-updater-manifest.mjs": "6903d0a7cc9e627ec1f7706e78b1fad96e39d771",
+        "vitest.config.ts": "1400c69a3154e69d21f818f0d0454947220c4d38"
+      },
+      "strategy": [
+        "Carry one request ID through capture, cancellation and completion.",
+        "Reserve clipboard success for completed operations.",
+        "Match updater entries to uploaded release assets and signatures."
+      ],
+      "fixed_findings": {
+        "B1": "Clip both region endpoints in the overlay and native pixel conversion, rejecting empty intersections.",
+        "B2": "Block concurrent clipboard operations and report explicit errors for skipped actions.",
+        "W1": "Drop the old gesture before awaiting cancellation.",
+        "W2": "Correlate native results, pending starts and watchdog replies with the active request ID.",
+        "W3": "Keep manual update checks visible and prevent delayed startup checks replacing them.",
+        "W4": "Handle folder dialog errors without changing settings.",
+        "W5": "Match manifest URLs and signatures to the tagged release assets.",
+        "W6": "Reject skipped and failure-tolerant test steps in the workflow checks.",
+        "W7": "Check the mode fixture against both the native catalog and frontend dispatch.",
+        "N1": "Correct update signing and published upgrade status in ROADMAP.md."
+      }
     }
   ],
   "reassessment": {
-    "date": "2026-12-02",
-    "baseline": "ecb0d13c7df8364aaff83915c3e1a7b4755818e0",
-    "after_cycle": 4,
-    "eligible_files": 131,
-    "current_files": 131,
-    "excluded_files": 28,
+    "date": "2026-12-12",
+    "baseline": "858049054237036c67da378c1f92f7f70ee09f09",
+    "after_cycle": 6,
+    "eligible_files": 141,
+    "current_files": 141,
+    "excluded_files": 29,
     "fixed": {
-      "blockers": 10,
-      "warnings": 30,
-      "nitpicks": 3
+      "blockers": 14,
+      "warnings": 43,
+      "nitpicks": 5
     },
+    "fixed_cycles_5_and_6": {
+      "blockers": 4,
+      "warnings": 13,
+      "nitpicks": 2
+    },
+    "scale": "Added value at adoption. 5 prevents loss, exposure or broken delivery. 4 protects a common workflow. 3 improves future detection. 2 is marginal. 1 duplicates existing work.",
     "decisions": [
       {
         "cycle": 1,
         "recommendation": "Give outgoing capture artifacts one freshness contract.",
-        "decision": "implemented for copy, export and reveal",
-        "reason": "Capture the selected raster and layer before waiting. A failed save or incomplete restoration stops the handoff. Native drag has a separate timing constraint.",
-        "follow_up_issue": "https://github.com/tstone-1/screenpick/issues/1"
+        "added_value": 5,
+        "decision": "implemented",
+        "reason": "Copy, export, reveal and drag wait for the intended image. Group drag now stops on release or intervening edits."
       },
       {
         "cycle": 1,
         "recommendation": "Keep raster and annotation recovery in the existing store.",
+        "added_value": 5,
         "decision": "implemented",
         "reason": "The store preserves unreadable layers and checks that the current base decodes before pruning its predecessor."
       },
       {
         "cycle": 1,
         "recommendation": "Validate the release manifest against the entries installed clients select.",
+        "added_value": 5,
         "decision": "implemented",
         "reason": "The manifest gate checks client-preferred installer aliases and their signatures as well as generic platform entries. The published 26.11.3 manifest passed."
       },
       {
         "cycle": 1,
         "recommendation": "Choose the display under the cursor in one native coordinate system.",
-        "decision": "implemented with a hardware check remaining",
-        "reason": "The macOS picker now uses Core Graphics points throughout. Verify a physical mixed-scale pair and background window focus when that setup is available.",
-        "follow_up_issue": "https://github.com/tstone-1/screenpick/issues/2"
+        "added_value": 4,
+        "decision": "implemented and measured",
+        "reason": "The physical Retina and 1x display test recorded in docs/lessons.md passed at the centers and both sides of the seam, including focus."
       },
       {
         "cycle": 2,
         "recommendation": "Preserve edit order across settings writes and status refresh.",
+        "added_value": 4,
         "decision": "implemented",
         "reason": "Queued writes preserve newer per-mode edits. Shortcut-status refresh cannot undo a successful settings write."
       },
       {
         "cycle": 2,
         "recommendation": "Model capture readiness separately from the stored update preference.",
+        "added_value": 4,
         "decision": "implemented",
         "reason": "Capture starts after its completion listeners exist. The startup update check waits for the stored preference."
       },
       {
         "cycle": 2,
         "recommendation": "Derive the mode coverage test from the native mode catalog.",
-        "decision": "recommend when capture modes next change",
-        "reason": "Frontend tests still supply their own list of modes. Tie the coverage fixture to the Rust catalog on the next mode change so additions cannot silently escape it."
+        "added_value": 3,
+        "decision": "implemented",
+        "reason": "A native test compares the shared IDs with capture_modes(). The frontend dispatch test checks the same IDs."
       },
       {
         "cycle": 3,
         "recommendation": "Own hit-testing and painted extents with the same geometry used to render.",
+        "added_value": 4,
         "decision": "implemented",
         "reason": "Crop, cut and hit-testing use painted geometry for thick outlines, curved strokes and arrowheads."
       },
       {
         "cycle": 3,
         "recommendation": "Bind the selected raster and annotation layer as one snapshot before awaiting.",
+        "added_value": 5,
         "decision": "implemented",
         "reason": "Batch export binds each raster to its annotation layer before the first dialog or write."
       },
       {
         "cycle": 3,
         "recommendation": "Verify the exported blur in a real webview.",
+        "added_value": 5,
         "decision": "implemented and measured",
         "reason": "The original export preserved a sharp edge in WKWebView. The corrected export softened all five sampled pixels while leaving the control pixels unchanged. The native regression probe is reusable."
       },
       {
         "cycle": 3,
         "recommendation": "Measure the documented native drag race with an actual receiving application.",
-        "decision": "highest-priority follow-up",
-        "reason": "Drag must begin synchronously. A receiver can open the handed-out path before the write completes. Measure the dropped PNG in a real receiving application immediately after an edit and before initial persistence. Use the result to decide whether to require a prepared file before dragging.",
-        "follow_up_issue": "https://github.com/tstone-1/screenpick/issues/1"
+        "added_value": 5,
+        "decision": "implemented and measured",
+        "reason": "Immediate drops exposed stale Windows images. The repaired drops matched exports in both native receivers as recorded in docs/lessons.md."
       },
       {
         "cycle": 4,
         "recommendation": "Keep restore completeness with the document until a successful edit save.",
+        "added_value": 5,
         "decision": "implemented",
         "reason": "An incomplete restore stays marked across opens and workspace switches. Sharing fails before a write or an OS handoff, and explicit edits can establish a newly saved layer."
       },
       {
         "cycle": 4,
         "recommendation": "Test native drag timing at the receiving application.",
-        "decision": "covered by cycle 3 drag follow-up",
-        "reason": "Use one receiving-application test for both recommendations.",
-        "follow_up_issue": "https://github.com/tstone-1/screenpick/issues/1"
+        "added_value": 1,
+        "decision": "duplicate of cycle 3",
+        "reason": "The same receiver experiment answers both questions. A second identical test adds little."
       },
       {
         "cycle": 4,
         "recommendation": "Exercise capture-folder recovery against the actual Tauri asset scope.",
+        "added_value": 4,
         "decision": "implemented and measured",
         "reason": "The Tauri scope test covers recovery, direct-child access, unrelated and nested paths, and an explicit deny rule."
+      },
+      {
+        "cycle": 5,
+        "recommendation": "Invalidate group drag preparation when edits or release intervene.",
+        "added_value": 5,
+        "decision": "implemented",
+        "reason": "Aborting between renders prevents a stale snapshot overwriting a newer edit or preparing files after release."
+      },
+      {
+        "cycle": 5,
+        "recommendation": "Keep paint boundaries independent of pasted image lifetime.",
+        "added_value": 5,
+        "decision": "implemented",
+        "reason": "An optional group marker stops unrelated deletions exposing covered text. Older readers ignore the marker."
+      },
+      {
+        "cycle": 5,
+        "recommendation": "Exercise rendered stacking and exported pixels together in WebKit.",
+        "added_value": 4,
+        "decision": "implemented and measured",
+        "reason": "The WKWebView probe fails on exposed text, then on hidden crop controls with only the first fix, and passes after both fixes."
+      },
+      {
+        "cycle": 6,
+        "recommendation": "Carry one request ID through capture, cancellation and completion.",
+        "added_value": 4,
+        "decision": "implemented",
+        "reason": "A delayed start, terminal event or watchdog reply cannot consume the next capture."
+      },
+      {
+        "cycle": 6,
+        "recommendation": "Reserve clipboard success for completed operations.",
+        "added_value": 4,
+        "decision": "implemented",
+        "reason": "Skipped clipboard work cannot confirm success while the initial render can still fail."
+      },
+      {
+        "cycle": 6,
+        "recommendation": "Match updater entries to uploaded release assets and signatures.",
+        "added_value": 5,
+        "decision": "implemented and measured",
+        "reason": "The published 26.12.3 files passed. Reusing the same signed pairs with a newer version failed. This checks consistency, not cryptographic verification of the binaries."
       }
     ]
-  }
+  },
+  "previous_reassessments": [
+    {
+      "date": "2026-12-02",
+      "baseline": "ecb0d13c7df8364aaff83915c3e1a7b4755818e0",
+      "after_cycle": 4,
+      "eligible_files": 131,
+      "current_files": 131,
+      "excluded_files": 28,
+      "fixed": {
+        "blockers": 10,
+        "warnings": 30,
+        "nitpicks": 3
+      },
+      "decisions": [
+        {
+          "cycle": 1,
+          "recommendation": "Give outgoing capture artifacts one freshness contract.",
+          "decision": "implemented for copy, export and reveal",
+          "reason": "Capture the selected raster and layer before waiting. A failed save or incomplete restoration stops the handoff. Native drag has a separate timing constraint.",
+          "follow_up_issue": "https://github.com/tstone-1/screenpick/issues/1"
+        },
+        {
+          "cycle": 1,
+          "recommendation": "Keep raster and annotation recovery in the existing store.",
+          "decision": "implemented",
+          "reason": "The store preserves unreadable layers and checks that the current base decodes before pruning its predecessor."
+        },
+        {
+          "cycle": 1,
+          "recommendation": "Validate the release manifest against the entries installed clients select.",
+          "decision": "implemented",
+          "reason": "The manifest gate checks client-preferred installer aliases and their signatures as well as generic platform entries. The published 26.11.3 manifest passed."
+        },
+        {
+          "cycle": 1,
+          "recommendation": "Choose the display under the cursor in one native coordinate system.",
+          "decision": "implemented with a hardware check remaining",
+          "reason": "The macOS picker now uses Core Graphics points throughout. Verify a physical mixed-scale pair and background window focus when that setup is available.",
+          "follow_up_issue": "https://github.com/tstone-1/screenpick/issues/2"
+        },
+        {
+          "cycle": 2,
+          "recommendation": "Preserve edit order across settings writes and status refresh.",
+          "decision": "implemented",
+          "reason": "Queued writes preserve newer per-mode edits. Shortcut-status refresh cannot undo a successful settings write."
+        },
+        {
+          "cycle": 2,
+          "recommendation": "Model capture readiness separately from the stored update preference.",
+          "decision": "implemented",
+          "reason": "Capture starts after its completion listeners exist. The startup update check waits for the stored preference."
+        },
+        {
+          "cycle": 2,
+          "recommendation": "Derive the mode coverage test from the native mode catalog.",
+          "decision": "recommend when capture modes next change",
+          "reason": "Frontend tests still supply their own list of modes. Tie the coverage fixture to the Rust catalog on the next mode change so additions cannot silently escape it."
+        },
+        {
+          "cycle": 3,
+          "recommendation": "Own hit-testing and painted extents with the same geometry used to render.",
+          "decision": "implemented",
+          "reason": "Crop, cut and hit-testing use painted geometry for thick outlines, curved strokes and arrowheads."
+        },
+        {
+          "cycle": 3,
+          "recommendation": "Bind the selected raster and annotation layer as one snapshot before awaiting.",
+          "decision": "implemented",
+          "reason": "Batch export binds each raster to its annotation layer before the first dialog or write."
+        },
+        {
+          "cycle": 3,
+          "recommendation": "Verify the exported blur in a real webview.",
+          "decision": "implemented and measured",
+          "reason": "The original export preserved a sharp edge in WKWebView. The corrected export softened all five sampled pixels while leaving the control pixels unchanged. The native regression probe is reusable."
+        },
+        {
+          "cycle": 3,
+          "recommendation": "Measure the documented native drag race with an actual receiving application.",
+          "decision": "highest-priority follow-up",
+          "reason": "Drag must begin synchronously. A receiver can open the handed-out path before the write completes. Measure the dropped PNG in a real receiving application immediately after an edit and before initial persistence. Use the result to decide whether to require a prepared file before dragging.",
+          "follow_up_issue": "https://github.com/tstone-1/screenpick/issues/1"
+        },
+        {
+          "cycle": 4,
+          "recommendation": "Keep restore completeness with the document until a successful edit save.",
+          "decision": "implemented",
+          "reason": "An incomplete restore stays marked across opens and workspace switches. Sharing fails before a write or an OS handoff, and explicit edits can establish a newly saved layer."
+        },
+        {
+          "cycle": 4,
+          "recommendation": "Test native drag timing at the receiving application.",
+          "decision": "covered by cycle 3 drag follow-up",
+          "reason": "Use one receiving-application test for both recommendations.",
+          "follow_up_issue": "https://github.com/tstone-1/screenpick/issues/1"
+        },
+        {
+          "cycle": 4,
+          "recommendation": "Exercise capture-folder recovery against the actual Tauri asset scope.",
+          "decision": "implemented and measured",
+          "reason": "The Tauri scope test covers recovery, direct-child access, unrelated and nested paths, and an explicit deny rule."
+        }
+      ]
+    }
+  ]
 }

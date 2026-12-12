@@ -26,6 +26,7 @@
 // `settings` for autoOpenEditor / playCaptureSound / copyToClipboard.
 import { commands, type CaptureMode, type CaptureSettings, type ShortcutStatus } from "./bindings";
 import { pickDirectory } from "./editorCommands";
+import { errorText } from "./errorText";
 import { statusLine } from "./statusLine.svelte";
 import { acceleratorKey } from "./shortcutRecording";
 
@@ -272,7 +273,13 @@ export class SettingsState {
   }
 
   async pickSaveDirectory() {
-    const dir = await pickDirectory("Choose save folder for captures");
+    let dir;
+    try {
+      dir = await pickDirectory("Choose save folder for captures");
+    } catch (error) {
+      statusLine.set(errorText(error, "Could not open the folder dialog."));
+      return;
+    }
     if (!dir) return;
     await this.#enqueueSettingsTask(async () => {
       this.settings = { ...this.settings, saveDirectory: dir };

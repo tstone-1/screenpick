@@ -35,14 +35,14 @@ export const commands = {
 	updateTransition: () => __TAURI_INVOKE<UpdateTransition_Serialize>("update_transition"),
 	autostartEnabled: () => typedError<boolean, string>(__TAURI_INVOKE("autostart_enabled")),
 	setAutostart: (enabled: boolean) => typedError<boolean, string>(__TAURI_INVOKE("set_autostart", { enabled })),
-	startRegionSelection: () => typedError<null, string>(__TAURI_INVOKE("start_region_selection")),
+	startRegionSelection: (id: number) => typedError<null, string>(__TAURI_INVOKE("start_region_selection", { id })),
 	finishRegionSelection: (selection: RegionSelection) => typedError<null, string>(__TAURI_INVOKE("finish_region_selection", { selection })),
 	cancelRegionSelection: () => typedError<null, string>(__TAURI_INVOKE("cancel_region_selection")),
-	startWindowSelection: () => typedError<null, string>(__TAURI_INVOKE("start_window_selection")),
+	startWindowSelection: (id: number) => typedError<null, string>(__TAURI_INVOKE("start_window_selection", { id })),
 	finishWindowPointSelection: (x: number | null, y: number | null) => typedError<CaptureResult, string>(__TAURI_INVOKE("finish_window_point_selection", { x, y })),
 	windowRectAtPoint: (x: number | null, y: number | null) => typedError<WindowBounds | null, string>(__TAURI_INVOKE("window_rect_at_point", { x, y })),
 	cancelWindowSelection: () => typedError<null, string>(__TAURI_INVOKE("cancel_window_selection")),
-	startScreenSelection: () => typedError<null, string>(__TAURI_INVOKE("start_screen_selection")),
+	startScreenSelection: (id: number) => typedError<null, string>(__TAURI_INVOKE("start_screen_selection", { id })),
 	/**
 	 *  Capture the display under the mouse cursor immediately, with no picker UI.
 	 * 
@@ -52,11 +52,11 @@ export const commands = {
 	 *  always-show-picker behaviour was a problem. The picker is still reachable on
 	 *  its own hotkey (the `screen-pick` mode) and from the in-app Screen button.
 	 */
-	captureScreenUnderCursor: () => typedError<null, string>(__TAURI_INVOKE("capture_screen_under_cursor")),
+	captureScreenUnderCursor: (id: number) => typedError<null, string>(__TAURI_INVOKE("capture_screen_under_cursor", { id })),
 	listScreensForSelection: () => typedError<CapturableMonitor[], string>(__TAURI_INVOKE("list_screens_for_selection")),
 	finishScreenSelection: (monitorId: number) => typedError<CaptureResult, string>(__TAURI_INVOKE("finish_screen_selection", { monitorId })),
 	cancelScreenSelection: () => typedError<null, string>(__TAURI_INVOKE("cancel_screen_selection")),
-	startQrScan: () => typedError<null, string>(__TAURI_INVOKE("start_qr_scan")),
+	startQrScan: (id: number) => typedError<null, string>(__TAURI_INVOKE("start_qr_scan", { id })),
 	decodeQrInCapture: (path: string) => typedError<QrScanResult, string>(__TAURI_INVOKE("decode_qr_in_capture", { path })),
 	openQrUrl: (url: string) => typedError<null, string>(__TAURI_INVOKE("open_qr_url", { url })),
 	quitApp: () => __TAURI_INVOKE<void>("quit_app"),
@@ -88,9 +88,9 @@ export type CapturableMonitor = {
 	primary: boolean,
 };
 
-export type CaptureCancelled = string;
+export type CaptureCancelled = [number, string];
 
-export type CaptureCompleted = CaptureResult;
+export type CaptureCompleted = [number, CaptureResult];
 
 export type CaptureMode = {
 	id: string,
@@ -155,7 +155,7 @@ export type QrCode = {
 	isUrl: boolean,
 };
 
-export type QrScanCompleted = QrScanResult;
+export type QrScanCompleted = [number, QrScanResult];
 
 export type QrScanResult = {
 	codes: QrCode[],

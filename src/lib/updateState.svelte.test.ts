@@ -59,6 +59,9 @@ describe("UpdateState.check", () => {
     await state.check("manual");
 
     expect(state.phase).toEqual({ kind: "upToDate" });
+    expect((await import("./statusLine.svelte")).statusLine.message).toBe(
+      "ScreenPick is up to date.",
+    );
     expect(state.showBanner).toBe(false);
   });
 
@@ -112,6 +115,29 @@ describe("UpdateState.check", () => {
 
     release(null);
     await first;
+  });
+
+  it("shows a manual check failure after dismissing an earlier notice", async () => {
+    const state = new UpdateState();
+    checkMock.mockResolvedValueOnce(pending("26.8.0"));
+    await state.check("manual");
+    state.dismiss();
+    checkMock.mockRejectedValueOnce(new Error("offline"));
+    await state.check("manual");
+    expect(state.phase.kind).toBe("error");
+    expect(state.showBanner).toBe(true);
+  });
+
+  it("keeps a manual result when the startup timer fires later", async () => {
+    vi.useFakeTimers();
+    const state = new UpdateState();
+    state.scheduleStartupCheck({ settingsLoaded: true, settings: {} });
+    const update = pending("26.8.0");
+    checkMock.mockResolvedValueOnce(update).mockRejectedValue(new Error("offline"));
+    await state.check("manual");
+    await vi.advanceTimersByTimeAsync(STARTUP_CHECK_DELAY_MS);
+    expect(update.close).not.toHaveBeenCalled();
+    expect(state.phase.kind).toBe("available");
   });
 
   it("clears a previous dismissal when a new update appears", async () => {

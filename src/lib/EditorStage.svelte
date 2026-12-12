@@ -894,6 +894,7 @@
 
   .crop-selection {
     position: absolute;
+    z-index: 5;
     pointer-events: none;
     border: 2px solid #ffffff;
     box-shadow:
@@ -916,6 +917,7 @@
 
   .cut-selection {
     position: absolute;
+    z-index: 5;
     pointer-events: none;
     background: rgba(240, 180, 41, 0.2);
     border: 1px solid rgba(32, 36, 42, 0.32);

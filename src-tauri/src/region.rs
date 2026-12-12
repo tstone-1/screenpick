@@ -92,13 +92,17 @@ pub(crate) struct RegionSelection {
 
 #[tauri::command]
 #[specta::specta]
-pub(crate) fn start_region_selection(app: AppHandle) -> Result<(), String> {
-    begin_region_selection(app, RegionPurpose::Capture)
+pub(crate) fn start_region_selection(app: AppHandle, id: u32) -> Result<(), String> {
+    begin_region_selection(app, id, RegionPurpose::Capture)
 }
 
 /// Open the region overlay for `purpose`. Shared by `start_region_selection`
 /// and `start_qr_scan`, so the two cannot differ in how the overlay is placed.
-pub(crate) fn begin_region_selection(app: AppHandle, purpose: RegionPurpose) -> Result<(), String> {
+pub(crate) fn begin_region_selection(
+    app: AppHandle,
+    id: u32,
+    purpose: RegionPurpose,
+) -> Result<(), String> {
     ensure_screen_capture_access()?;
 
     app.state::<RegionPickerSession>()
@@ -113,8 +117,6 @@ pub(crate) fn begin_region_selection(app: AppHandle, purpose: RegionPurpose) -> 
         .ok_or_else(|| "No primary display available for capture.".to_string())?;
     let position = *tauri_primary.position();
     let size = *tauri_primary.size();
-
-    let id = app.state::<RegionPickerSession>().session().next_id();
 
     if let Some(window) = app.get_webview_window("main") {
         let _ = window.hide();
@@ -132,7 +134,7 @@ pub(crate) fn begin_region_selection(app: AppHandle, purpose: RegionPurpose) -> 
 
 async fn create_region_window(
     app: AppHandle,
-    id: u64,
+    id: u32,
     position: PhysicalPosition<i32>,
     size: PhysicalSize<u32>,
 ) {
@@ -161,7 +163,7 @@ async fn create_region_window(
         Err(err) => {
             let message = error_message(err);
             if end_region_session(&app, Some(id)) {
-                emit_capture_cancelled(&app, message);
+                emit_capture_cancelled(&app, id, message);
             }
             return;
         }
@@ -173,7 +175,7 @@ async fn create_region_window(
     window.on_window_event(move |event| {
         if matches!(event, WindowEvent::Destroyed) && end_region_session(&app_for_handler, Some(id))
         {
-            emit_capture_cancelled(&app_for_handler, "Region capture cancelled.");
+            emit_capture_cancelled(&app_for_handler, id, "Region capture cancelled.");
         }
     });
 }
@@ -228,13 +230,16 @@ pub(crate) async fn finish_region_selection(
 #[tauri::command]
 #[specta::specta]
 pub(crate) fn cancel_region_selection(app: AppHandle) -> Result<(), String> {
-    if end_region_session(&app, None) {
-        emit_capture_cancelled(&app, "Region capture cancelled.");
+    let Some(id) = app.state::<RegionPickerSession>().session().current() else {
+        return Ok(());
+    };
+    if end_region_session(&app, Some(id)) {
+        emit_capture_cancelled(&app, id, "Region capture cancelled.");
     }
     Ok(())
 }
 
-fn end_region_session(app: &AppHandle, expected_id: Option<u64>) -> bool {
+fn end_region_session(app: &AppHandle, expected_id: Option<u32>) -> bool {
     let session = app.state::<RegionPickerSession>();
     let ended = session.session().end(app, REGION_WINDOW, expected_id);
     if ended {
@@ -243,7 +248,7 @@ fn end_region_session(app: &AppHandle, expected_id: Option<u64>) -> bool {
     ended
 }
 
-fn finish_region_session(app: &AppHandle, expected_id: Option<u64>) -> bool {
+fn finish_region_session(app: &AppHandle, expected_id: Option<u32>) -> bool {
     let session = app.state::<RegionPickerSession>();
     let ended = session
         .session()
@@ -297,22 +302,33 @@ fn region_pixels(
     let scale_factor =
         region_coordinate_scale_factor(preferred_region_scale(&monitor, selection.scale_factor));
 
-    let x = (selection.x * scale_factor)
-        .round()
-        .clamp(0.0, f64::from(monitor_width.saturating_sub(1))) as u32;
-    let y = (selection.y * scale_factor)
-        .round()
-        .clamp(0.0, f64::from(monitor_height.saturating_sub(1))) as u32;
-    let available_width = monitor_width.saturating_sub(x).max(1);
-    let available_height = monitor_height.saturating_sub(y).max(1);
-    let width = (selection.width * scale_factor)
-        .round()
-        .clamp(1.0, f64::from(available_width)) as u32;
-    let height = (selection.height * scale_factor)
-        .round()
-        .clamp(1.0, f64::from(available_height)) as u32;
-
+    let (x, width) = clipped_axis(selection.x, selection.width, scale_factor, monitor_width)?;
+    let (y, height) = clipped_axis(selection.y, selection.height, scale_factor, monitor_height)?;
     Ok((monitor, x, y, width, height))
+}
+
+fn clipped_axis(start: f64, length: f64, scale: f64, limit: u32) -> Result<(u32, u32), String> {
+    let pixel = |v: f64| (v * scale).round().clamp(0.0, f64::from(limit)) as u32;
+    let left = pixel(start);
+    let right = pixel(start + length);
+    if !start.is_finite()
+        || !length.is_finite()
+        || !scale.is_finite()
+        || scale <= 0.0
+        || right <= left
+    {
+        return Err("Selection is outside the capture monitor.".into());
+    }
+    Ok((left, right - left))
+}
+
+#[test]
+fn selection_intersects_both_monitor_edges() {
+    assert_eq!(clipped_axis(-50., 150., 1., 200), Ok((0, 100)));
+    assert_eq!(clipped_axis(0.5, 9., 1.5, 200), Ok((1, 13)));
+    assert_eq!(clipped_axis(90., 30., 2., 200), Ok((180, 20)));
+    assert!(clipped_axis(-30., 10., 1., 200).is_err());
+    assert!(clipped_axis(200., 10., 1., 200).is_err());
 }
 
 /// Look up the monitor that the overlay was sized to at start time. Falls

@@ -9,18 +9,10 @@ import type { RecentCapture } from "./editor.svelte";
 // whole module also sidesteps the partial-mock-leak sharp edge where a spread of
 // `importActual` lets the real module reach the code under test.
 vi.mock("./editorCommands", () => ({
-  copyImageToClipboard: vi.fn(),
   copyPngBytesToClipboard: vi.fn(),
-  createDocument: vi.fn(),
-  cropCapture: vi.fn(),
-  cutoutCapture: vi.fn(),
-  deleteDocument: vi.fn(),
-  listDocuments: vi.fn(),
   loadImage: vi.fn(),
   pickDirectory: vi.fn(),
   pickPngSavePath: vi.fn(),
-  replaceDocumentBase: vi.fn(),
-  revealInDir: vi.fn(),
   saveDocument: vi.fn(),
   savePngBytes: vi.fn(),
   savePngBytesNew: vi.fn(),

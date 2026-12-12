@@ -32,7 +32,7 @@ impl ScreenPickerSession {
 
 #[tauri::command]
 #[specta::specta]
-pub(crate) async fn start_screen_selection(app: AppHandle) -> Result<(), String> {
+pub(crate) async fn start_screen_selection(app: AppHandle, id: u32) -> Result<(), String> {
     app.state::<ScreenPickerSession>()
         .session()
         .close_existing(&app, SCREEN_PICKER);
@@ -46,7 +46,7 @@ pub(crate) async fn start_screen_selection(app: AppHandle) -> Result<(), String>
     if monitors.len() == 1 {
         // Button/in-app path: the user is looking at ScreenPick, so put the
         // window back exactly as the multi-display picker does at finish time.
-        return capture_monitor_now(&app, monitors[0].id, MainWindowRestore::Always).await;
+        return capture_monitor_now(&app, id, monitors[0].id, MainWindowRestore::Always).await;
     }
 
     // Enumerate displays before hiding the main window or recording a session.
@@ -73,7 +73,6 @@ pub(crate) async fn start_screen_selection(app: AppHandle) -> Result<(), String>
             restore_main_window(&app);
         })?;
 
-    let id = app.state::<ScreenPickerSession>().session().next_id();
     app.state::<ScreenPickerSession>().session().record(id);
 
     for (index, (monitor_id, position, size)) in overlay_targets.into_iter().enumerate() {
@@ -100,7 +99,7 @@ pub(crate) async fn start_screen_selection(app: AppHandle) -> Result<(), String>
 /// its own hotkey (the `screen-pick` mode) and from the in-app Screen button.
 #[tauri::command]
 #[specta::specta]
-pub(crate) async fn capture_screen_under_cursor(app: AppHandle) -> Result<(), String> {
+pub(crate) async fn capture_screen_under_cursor(app: AppHandle, id: u32) -> Result<(), String> {
     app.state::<ScreenPickerSession>()
         .session()
         .close_existing(&app, SCREEN_PICKER);
@@ -117,7 +116,7 @@ pub(crate) async fn capture_screen_under_cursor(app: AppHandle) -> Result<(), St
         .or_else(|| monitors.iter().find(|m| m.primary).map(|m| m.id))
         .unwrap_or(monitors[0].id);
 
-    capture_monitor_now(&app, target, MainWindowRestore::HotkeyGated).await
+    capture_monitor_now(&app, id, target, MainWindowRestore::HotkeyGated).await
 }
 
 /// Whether an immediate (picker-less) capture puts the main window back.
@@ -211,6 +210,7 @@ fn monitor_in_display_points(cursor: (f64, f64), monitors: &[CapturableMonitor])
 /// the capture-under-cursor hotkey.
 async fn capture_monitor_now(
     app: &AppHandle,
+    id: u32,
     monitor_id: u32,
     restore: MainWindowRestore,
 ) -> Result<(), String> {
@@ -220,12 +220,7 @@ async fn capture_monitor_now(
         .map(WindowBeforeCapture::observe)
         .transpose()?
         .unwrap_or(WindowBeforeCapture::HiddenOrMinimized);
-    let id = {
-        let session = app.state::<ScreenPickerSession>();
-        let id = session.session().next_id();
-        session.session().record(id);
-        id
-    };
+    app.state::<ScreenPickerSession>().session().record(id);
 
     let app = app.clone();
     // Off the UI thread: the settle sleep below would otherwise block the very
@@ -286,7 +281,7 @@ async fn capture_monitor_now(
             }
         }
 
-        emit_capture_outcome(&app, still_active, result).map(|_| ())
+        emit_capture_outcome(&app, still_active.then_some(id), result).map(|_| ())
     })
     .await
 }
@@ -338,7 +333,7 @@ fn screen_overlay_targets(
     })
 }
 
-async fn create_screen_picker_window(app: AppHandle, id: u64) {
+async fn create_screen_picker_window(app: AppHandle, id: u32) {
     let app_for_load = app.clone();
     let picker = match WebviewWindowBuilder::new(
         &app,
@@ -371,7 +366,7 @@ async fn create_screen_picker_window(app: AppHandle, id: u64) {
         Err(err) => {
             let message = error_message(err);
             if end_screen_session(&app, Some(id)) {
-                emit_capture_cancelled(&app, message);
+                emit_capture_cancelled(&app, id, message);
                 retry_close_screen_overlays(app.clone());
             }
             return;
@@ -382,14 +377,14 @@ async fn create_screen_picker_window(app: AppHandle, id: u64) {
     picker.on_window_event(move |event| {
         if matches!(event, WindowEvent::Destroyed) && end_screen_session(&app_for_handler, Some(id))
         {
-            emit_capture_cancelled(&app_for_handler, "Screen capture cancelled.");
+            emit_capture_cancelled(&app_for_handler, id, "Screen capture cancelled.");
         }
     });
 }
 
 async fn create_screen_overlay_window(
     app: AppHandle,
-    id: u64,
+    id: u32,
     index: usize,
     monitor_id: u32,
     position: PhysicalPosition<i32>,
@@ -438,7 +433,7 @@ async fn create_screen_overlay_window(
         Err(err) => {
             let message = error_message(err);
             if end_screen_session(&app, Some(id)) {
-                emit_capture_cancelled(&app, message);
+                emit_capture_cancelled(&app, id, message);
                 retry_close_screen_overlays(app.clone());
             }
             return;
@@ -450,7 +445,7 @@ async fn create_screen_overlay_window(
     overlay.on_window_event(move |event| {
         if matches!(event, WindowEvent::Destroyed) && end_screen_session(&app_for_handler, Some(id))
         {
-            emit_capture_cancelled(&app_for_handler, "Screen capture cancelled.");
+            emit_capture_cancelled(&app_for_handler, id, "Screen capture cancelled.");
         }
     });
 }
@@ -495,8 +490,11 @@ pub(crate) async fn finish_screen_selection(
 #[tauri::command]
 #[specta::specta]
 pub(crate) fn cancel_screen_selection(app: AppHandle) -> Result<(), String> {
-    if end_screen_session(&app, None) {
-        emit_capture_cancelled(&app, "Screen capture cancelled.");
+    let Some(id) = app.state::<ScreenPickerSession>().session().current() else {
+        return Ok(());
+    };
+    if end_screen_session(&app, Some(id)) {
+        emit_capture_cancelled(&app, id, "Screen capture cancelled.");
     }
     Ok(())
 }
@@ -505,7 +503,7 @@ pub(crate) fn cancel_screen_selection(app: AppHandle) -> Result<(), String> {
 // only when this call ended it: each overlay's Destroyed handler calls
 // `end_screen_session` itself. See `end_then_teardown` for what the other
 // order costs.
-fn end_screen_session(app: &AppHandle, expected_id: Option<u64>) -> bool {
+fn end_screen_session(app: &AppHandle, expected_id: Option<u32>) -> bool {
     end_then_teardown(
         || {
             app.state::<ScreenPickerSession>()
@@ -516,7 +514,7 @@ fn end_screen_session(app: &AppHandle, expected_id: Option<u64>) -> bool {
     )
 }
 
-fn finish_screen_session(app: &AppHandle, expected_id: Option<u64>) -> bool {
+fn finish_screen_session(app: &AppHandle, expected_id: Option<u32>) -> bool {
     end_then_teardown(
         || {
             app.state::<ScreenPickerSession>()

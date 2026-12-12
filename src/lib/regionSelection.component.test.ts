@@ -48,6 +48,20 @@ describe("rectangular selection", () => {
     expect(state.regionRect).not.toBe(rect);
   });
 
+  it("never confirms skipped clipboard work during a failing copy", async () => {
+    const state = setup();
+    await state.copyRegion();
+    const gate = Promise.withResolvers<string>();
+    vi.mocked(renderSelectionPng).mockReturnValueOnce(gate.promise);
+    const copy = state.copyRegion();
+    expect(await state.copyToClipboard()).toMatch(/in progress/);
+    expect(await state.copyRegion(true)).toMatch(/in progress/);
+    expect(state.pasteRegion()).toMatch(/in progress/);
+    gate.reject(new Error("render failed"));
+    expect(await copy).toBe("render failed");
+    expect(state.annotations).toEqual([]);
+  });
+
   it("copies the rendered rectangle to the clipboard and pastes a movable, persistent object", async () => {
     const state = setup();
     expect(await state.copyRegion()).toBeNull();

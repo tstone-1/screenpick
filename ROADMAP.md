@@ -112,16 +112,16 @@ as a retrofit: those two builds can never be reached by the updater and must be
 replaced manually once.
 
 - ~~Adopt `tauri-plugin-updater`.~~ — done, plus `tauri-plugin-process` for the relaunch.
-- ~~Sign update manifests with a Tauri update key.~~ — done. Private key + password kept by the maintainer and in the `TAURI_SIGNING_PRIVATE_KEY`/`_PASSWORD` repo secrets; public key committed in `tauri.conf.json`.
+- ~~Sign update packages with a Tauri update key.~~ - done. The public verification key is in `tauri.conf.json`.
 - ~~Host manifests on GitHub Releases or a static endpoint.~~ — done. `tauri-action` generates `latest.json` per release; the endpoint is `releases/latest/download/latest.json`, which only resolves once the draft is published.
 - ~~UI: passive update banner; optional "Check for updates" in settings.~~ — done, plus a tray item and a startup-check opt-out.
 
-Verified end-to-end against a local signed manifest before release (the recipe is
+Verified end-to-end with locally signed packages before release (the recipe is
 in [BUILD.md](BUILD.md#verifying-the-updater-locally)).
 
-**Remaining:** confirm a real published release updates an installed build on
-both platforms — the one thing a local test cannot prove, since it can't
-exercise `tauri-action`'s `latest.json` generation or the GitHub endpoint.
+Installed copies on macOS and Windows x64 updated through GitHub Releases
+from 26.11.3 to 26.12.0 and again to 26.12.1. Both versions relaunched
+successfully on both platforms.
 
 ---
 

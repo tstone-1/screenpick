@@ -1,6 +1,6 @@
 use std::{
     sync::{
-        atomic::{AtomicU64, Ordering},
+        atomic::{AtomicU32, Ordering},
         Mutex,
     },
     thread,
@@ -20,18 +20,18 @@ use crate::main_window::restore_main_window;
 /// the re-entry guard cannot drift between region/window/screen.
 pub(crate) fn emit_capture_outcome(
     app: &AppHandle,
-    still_active: bool,
+    id: Option<u32>,
     result: Result<CaptureResult, String>,
 ) -> Result<CaptureResult, String> {
-    if still_active {
+    if let Some(id) = id {
         match &result {
             Ok(capture) => {
-                if let Err(err) = CaptureCompleted(capture.clone()).emit_to(app, "main") {
+                if let Err(err) = CaptureCompleted(id, capture.clone()).emit_to(app, "main") {
                     log::warn!("failed to emit capture completed event: {err}");
                 }
             }
             Err(error) => {
-                if let Err(err) = CaptureCancelled(error.clone()).emit_to(app, "main") {
+                if let Err(err) = CaptureCancelled(id, error.clone()).emit_to(app, "main") {
                     log::warn!("failed to emit capture cancelled event: {err}");
                 }
             }
@@ -42,8 +42,8 @@ pub(crate) fn emit_capture_outcome(
 
 /// Emit a `CaptureCancelled` to the main window. Shared by every picker's cancel
 /// command, overlay-build error path, and overlay-destroyed handler.
-pub(crate) fn emit_capture_cancelled(app: &AppHandle, message: impl Into<String>) {
-    if let Err(err) = CaptureCancelled(message.into()).emit_to(app, "main") {
+pub(crate) fn emit_capture_cancelled(app: &AppHandle, id: u32, message: impl Into<String>) {
+    if let Err(err) = CaptureCancelled(id, message.into()).emit_to(app, "main") {
         log::warn!("failed to emit capture cancelled event: {err}");
     }
 }
@@ -139,10 +139,10 @@ where
 ///   session was replaced/cancelled during the hide window.
 pub(crate) fn finish_capture(
     app: &AppHandle,
-    session_id: Option<u64>,
+    session_id: Option<u32>,
     cancelled_message: &str,
     hide: impl FnOnce(&AppHandle),
-    end_session: impl FnOnce(&AppHandle, Option<u64>) -> bool,
+    end_session: impl FnOnce(&AppHandle, Option<u32>) -> bool,
     capture: impl FnOnce(&AppHandle) -> Result<CaptureResult, String>,
 ) -> Result<CaptureResult, String> {
     finish_picker(
@@ -162,12 +162,12 @@ pub(crate) fn finish_capture(
 /// and must emit nothing when it did not.
 pub(crate) fn finish_picker<T>(
     app: &AppHandle,
-    session_id: Option<u64>,
+    session_id: Option<u32>,
     cancelled_message: &str,
     hide: impl FnOnce(&AppHandle),
-    end_session: impl FnOnce(&AppHandle, Option<u64>) -> bool,
+    end_session: impl FnOnce(&AppHandle, Option<u32>) -> bool,
     capture: impl FnOnce(&AppHandle) -> Result<T, String>,
-    emit: impl FnOnce(&AppHandle, bool, Result<T, String>) -> Result<T, String>,
+    emit: impl FnOnce(&AppHandle, Option<u32>, Result<T, String>) -> Result<T, String>,
 ) -> Result<T, String> {
     let Some((still_active, result)) = finish_sequence(
         session_id,
@@ -185,7 +185,7 @@ pub(crate) fn finish_picker<T>(
         restore_main_window(app);
     }
 
-    emit(app, still_active, result)
+    emit(app, session_id.filter(|_| still_active), result)
 }
 
 /// The order of a finish, without the windows: refuse a finish that saw no
@@ -196,10 +196,10 @@ pub(crate) fn finish_picker<T>(
 /// Returns `None` when the finish was refused before anything ran, otherwise
 /// whether this call ended the session together with the capture result.
 pub(crate) fn finish_sequence<T>(
-    session_id: Option<u64>,
+    session_id: Option<u32>,
     cancelled_message: &str,
     hide_and_settle: impl FnOnce(),
-    end_session: impl FnOnce(Option<u64>) -> bool,
+    end_session: impl FnOnce(Option<u32>) -> bool,
     capture: impl FnOnce() -> Result<T, String>,
 ) -> Option<(bool, Result<T, String>)> {
     if !finish_may_proceed(session_id) {
@@ -246,7 +246,7 @@ pub(crate) fn end_then_teardown(end: impl FnOnce() -> bool, teardown: impl FnOnc
 /// on to `should_end`, where it means the opposite thing: the unconditional
 /// cancel the explicit cancel commands pass. A stale finish would then end
 /// whichever session happens to be active by the time its settle sleep is over.
-fn finish_may_proceed(session_id: Option<u64>) -> bool {
+fn finish_may_proceed(session_id: Option<u32>) -> bool {
     session_id.is_some()
 }
 
@@ -258,7 +258,7 @@ fn finish_may_proceed(session_id: Option<u64>) -> bool {
 /// or when a *different* session has since replaced the one the caller saw —
 /// the re-entry guard that stops a global shortcut firing twice during the hide
 /// delay from emitting a capture on the newer session.
-fn should_end(current: Option<u64>, expected: Option<u64>) -> bool {
+fn should_end(current: Option<u32>, expected: Option<u32>) -> bool {
     match (current, expected) {
         (None, _) => false,
         (Some(_), None) => true,
@@ -268,42 +268,40 @@ fn should_end(current: Option<u64>, expected: Option<u64>) -> bool {
 
 #[derive(Default)]
 pub(crate) struct PickerSession {
-    current_id: Mutex<Option<u64>>,
-    next_id: AtomicU64,
+    current_id: Mutex<Option<u32>>,
+    latest_id: AtomicU32,
 }
 
 impl PickerSession {
-    pub(crate) fn next_id(&self) -> u64 {
-        self.next_id.fetch_add(1, Ordering::SeqCst)
-    }
-
-    pub(crate) fn record(&self, id: u64) {
-        *self
+    pub(crate) fn record(&self, id: u32) {
+        let mut current = self
             .current_id
             .lock()
-            .unwrap_or_else(|poisoned| poisoned.into_inner()) = Some(id);
+            .unwrap_or_else(|poisoned| poisoned.into_inner());
+        self.latest_id.store(id, Ordering::SeqCst);
+        *current = Some(id);
     }
 
     /// Snapshot the active session id so a finish/cancel path can detect
     /// re-entry (e.g. a global shortcut firing twice during the hide-and-
     /// capture window) and refuse to emit events for a session that has
     /// since been replaced.
-    pub(crate) fn current(&self) -> Option<u64> {
+    pub(crate) fn current(&self) -> Option<u32> {
         *self
             .current_id
             .lock()
             .unwrap_or_else(|poisoned| poisoned.into_inner())
     }
 
-    pub(crate) fn is_current(&self, id: u64) -> bool {
+    pub(crate) fn is_current(&self, id: u32) -> bool {
         self.current() == Some(id)
     }
 
     // A finish releases current_id before doing the capture I/O. Once a newer
     // request has started, even if it already ended, a late result cannot
     // restore a window or report completion on its behalf.
-    pub(crate) fn is_latest(&self, id: u64) -> bool {
-        self.next_id.load(Ordering::SeqCst) == id.wrapping_add(1)
+    pub(crate) fn is_latest(&self, id: u32) -> bool {
+        self.latest_id.load(Ordering::SeqCst) == id
     }
 
     pub(crate) fn close_existing(&self, app: &AppHandle, label: &str) {
@@ -316,7 +314,7 @@ impl PickerSession {
         }
     }
 
-    pub(crate) fn end(&self, app: &AppHandle, label: &str, expected_id: Option<u64>) -> bool {
+    pub(crate) fn end(&self, app: &AppHandle, label: &str, expected_id: Option<u32>) -> bool {
         self.end_inner(app, label, expected_id, true)
     }
 
@@ -324,7 +322,7 @@ impl PickerSession {
         &self,
         app: &AppHandle,
         label: &str,
-        expected_id: Option<u64>,
+        expected_id: Option<u32>,
     ) -> bool {
         self.end_inner(app, label, expected_id, false)
     }
@@ -332,7 +330,7 @@ impl PickerSession {
     /// Clear the active session if `expected_id` may end it (see `should_end`).
     /// The check and the clear happen under one lock, so of two callers racing
     /// to end the same session exactly one gets `true`.
-    fn release(&self, expected_id: Option<u64>) -> bool {
+    fn release(&self, expected_id: Option<u32>) -> bool {
         let mut current = self
             .current_id
             .lock()
@@ -348,7 +346,7 @@ impl PickerSession {
         &self,
         app: &AppHandle,
         label: &str,
-        expected_id: Option<u64>,
+        expected_id: Option<u32>,
         restore_main: bool,
     ) -> bool {
         if !self.release(expected_id) {
@@ -377,7 +375,7 @@ mod tests {
     type FinishOutcome = Option<(bool, Result<u8, String>)>;
 
     // Runs `finish_sequence` with steps that only write their name down.
-    fn recorded_finish(session_id: Option<u64>, ends: bool) -> (Vec<&'static str>, FinishOutcome) {
+    fn recorded_finish(session_id: Option<u32>, ends: bool) -> (Vec<&'static str>, FinishOutcome) {
         let steps = RefCell::new(Vec::new());
         let outcome = finish_sequence(
             session_id,
@@ -421,7 +419,7 @@ mod tests {
     #[test]
     fn teardown_runs_after_the_session_ended_and_only_for_its_owner() {
         let session = PickerSession::default();
-        let id = session.next_id();
+        let id = 1;
         session.record(id);
 
         // What a window's Destroyed handler does while the teardown closes it.
@@ -436,7 +434,7 @@ mod tests {
         assert_eq!(handler_ended_it.into_inner(), Some(false));
 
         // A caller that does not own the session tears nothing down.
-        session.record(session.next_id());
+        session.record(2);
         let tore_down = RefCell::new(false);
         assert!(!end_then_teardown(
             || session.release(Some(id)),
@@ -473,12 +471,12 @@ mod tests {
     #[test]
     fn released_capture_cannot_restore_over_a_newer_request() {
         let session = PickerSession::default();
-        let first = session.next_id();
+        let first = 1;
         session.record(first);
         assert!(session.release(Some(first)));
         assert!(session.is_latest(first));
 
-        let next = session.next_id();
+        let next = 2;
         session.record(next);
         assert!(!session.is_latest(first));
         assert!(session.release(Some(next)));
@@ -493,10 +491,10 @@ mod tests {
     fn current_reflects_recorded_id() {
         let session = PickerSession::default();
         assert_eq!(session.current(), None);
-        let id1 = session.next_id();
+        let id1 = 1;
         session.record(id1);
         assert_eq!(session.current(), Some(id1));
-        let id2 = session.next_id();
+        let id2 = 2;
         session.record(id2);
         // record overwrites — re-entry replaces the active session.
         assert_eq!(session.current(), Some(id2));

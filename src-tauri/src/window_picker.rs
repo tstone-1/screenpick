@@ -29,7 +29,7 @@ impl WindowPickerSession {
 
 #[tauri::command]
 #[specta::specta]
-pub(crate) fn start_window_selection(app: AppHandle) -> Result<(), String> {
+pub(crate) fn start_window_selection(app: AppHandle, id: u32) -> Result<(), String> {
     // Fail loudly before showing the overlay so the user gets the permission
     // prompt instead of a transparent overlay that errors only on click.
     ensure_screen_capture_access()?;
@@ -44,7 +44,6 @@ pub(crate) fn start_window_selection(app: AppHandle) -> Result<(), String> {
         let _ = window.hide();
     }
 
-    let id = app.state::<WindowPickerSession>().session().next_id();
     app.state::<WindowPickerSession>().session().record(id);
     tauri::async_runtime::spawn(create_window_picker(app.clone(), id, position, size));
     Ok(())
@@ -87,7 +86,7 @@ fn virtual_desktop_bounds(
 
 async fn create_window_picker(
     app: AppHandle,
-    id: u64,
+    id: u32,
     position: PhysicalPosition<i32>,
     size: PhysicalSize<u32>,
 ) {
@@ -118,7 +117,7 @@ async fn create_window_picker(
         Err(err) => {
             let message = error_message(err);
             if end_window_session(&app, Some(id)) {
-                emit_capture_cancelled(&app, message);
+                emit_capture_cancelled(&app, id, message);
             }
             return;
         }
@@ -129,7 +128,7 @@ async fn create_window_picker(
     picker.on_window_event(move |event| {
         if matches!(event, WindowEvent::Destroyed) && end_window_session(&app_for_handler, Some(id))
         {
-            emit_capture_cancelled(&app_for_handler, "Window capture cancelled.");
+            emit_capture_cancelled(&app_for_handler, id, "Window capture cancelled.");
         }
     });
 }
@@ -250,19 +249,22 @@ pub(crate) fn window_rect_at_point(
 #[tauri::command]
 #[specta::specta]
 pub(crate) fn cancel_window_selection(app: AppHandle) -> Result<(), String> {
-    if end_window_session(&app, None) {
-        emit_capture_cancelled(&app, "Window capture cancelled.");
+    let Some(id) = app.state::<WindowPickerSession>().session().current() else {
+        return Ok(());
+    };
+    if end_window_session(&app, Some(id)) {
+        emit_capture_cancelled(&app, id, "Window capture cancelled.");
     }
     Ok(())
 }
 
-fn end_window_session(app: &AppHandle, expected_id: Option<u64>) -> bool {
+fn end_window_session(app: &AppHandle, expected_id: Option<u32>) -> bool {
     app.state::<WindowPickerSession>()
         .session()
         .end(app, WINDOW_PICKER, expected_id)
 }
 
-fn finish_window_session(app: &AppHandle, expected_id: Option<u64>) -> bool {
+fn finish_window_session(app: &AppHandle, expected_id: Option<u32>) -> bool {
     app.state::<WindowPickerSession>()
         .session()
         .end_without_restore(app, WINDOW_PICKER, expected_id)

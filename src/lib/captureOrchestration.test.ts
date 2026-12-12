@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import nativeModes from "./captureModeIds.json";
 import type { CaptureMode, CaptureSettings, ShortcutStatus } from "./bindings";
 
 // Mock the modules the orchestrator imports BEFORE importing the class
@@ -499,11 +500,12 @@ describe("requestCapture", () => {
     commandsMock.startScreenSelection.mockResolvedValue({ status: "ok", data: null });
     commandsMock.startQrScan.mockResolvedValue({ status: "ok", data: null });
 
+    expect(modes.map((mode) => mode.id)).toEqual(nativeModes);
     for (const mode of modes) {
       const o = new CaptureOrchestration();
       o.captureModes = modes;
       await o.requestCapture(mode.id, "button");
-      expect(statusLine.message, `mode ${mode.id}`).not.toContain("not available");
+      expect(o.capturePending, mode.id).toBe(true);
     }
 
     expect(logError).not.toHaveBeenCalled();
@@ -529,7 +531,11 @@ describe("requestCapture", () => {
     expect(o.capturePending).toBe(true);
 
     const result = { codes: [{ text: "https://example.com", isUrl: true }], copied: true };
-    onScan({ payload: result });
+    const id = commandsMock.startQrScan.mock.calls[0][0] as number;
+    onScan({ payload: [id - 1, result] });
+    expect(o.capturePending).toBe(true);
+    expect(qrReader.result).toBeNull();
+    onScan({ payload: [id, result] });
 
     expect(o.capturePending).toBe(false);
     expect(qrReader.result).toEqual(result);
@@ -631,6 +637,56 @@ describe("capture watchdog", () => {
 
   afterEach(() => {
     vi.useRealTimers();
+  });
+
+  it("ignores an old start failure after a watchdog retry", async () => {
+    const first = Promise.withResolvers<never>();
+    commandsMock.startRegionSelection
+      .mockReturnValueOnce(first.promise)
+      .mockResolvedValueOnce({ status: "ok", data: null });
+    const o = new CaptureOrchestration();
+    const old = o.requestCapture("region", "button");
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(o.capturePending).toBe(false);
+    await o.requestCapture("region", "button");
+    first.reject(new Error("late"));
+    await old;
+    expect(o.capturePending).toBe(true);
+    expect(statusLine.message).not.toBe("late");
+  });
+
+  it("keeps the retry pending across a late event and cancel reply", async () => {
+    const o = new CaptureOrchestration();
+    const teardown = o.setup();
+    await vi.waitFor(() => expect(eventsMock.qrScanCompleted.listen).toHaveBeenCalledOnce());
+    const cancel = Promise.withResolvers<null>();
+    commandsMock.cancelRegionSelection.mockReturnValueOnce(cancel.promise);
+    commandsMock.startRegionSelection.mockResolvedValue({ status: "ok", data: null });
+    const cancelled = eventsMock.captureCancelled.listen.mock.calls[0][0] as (event: {
+      payload: unknown;
+    }) => void;
+    const completed = eventsMock.captureCompleted.listen.mock.calls[0][0] as (event: {
+      payload: unknown;
+    }) => void;
+    await o.requestCapture("region", "button");
+    const id = commandsMock.startRegionSelection.mock.calls[0][0] as number;
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(commandsMock.cancelRegionSelection).toHaveBeenCalledOnce();
+    cancelled({ payload: [id, "timeout"] });
+    expect(o.capturePending).toBe(false);
+    await o.requestCapture("region", "button");
+    cancel.resolve(null);
+    await vi.advanceTimersByTimeAsync(0);
+    expect(o.capturePending).toBe(true);
+    cancelled({ payload: [id, "late"] });
+    completed({ payload: [id, { path: "old" }] });
+    expect(editorMock.ingestCompleted).not.toHaveBeenCalled();
+    expect(o.capturePending).toBe(true);
+    const retry = commandsMock.startRegionSelection.mock.calls[1][0] as number;
+    completed({ payload: [retry, { path: "new" }] });
+    expect(editorMock.ingestCompleted).toHaveBeenCalledExactlyOnceWith({ path: "new" });
+    expect(o.capturePending).toBe(false);
+    teardown();
   });
 
   // Regression: `screen-pick` used to fall through `#cancelPendingCapture`'s

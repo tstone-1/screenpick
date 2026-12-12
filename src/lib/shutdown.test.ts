@@ -37,21 +37,14 @@ async function attach(flush: () => Promise<void>) {
 
 describe("listenForExit", () => {
   it("flushes before confirming the exit", async () => {
-    const order: string[] = [];
-    confirmExitMock.mockImplementation(async () => {
-      order.push("confirm");
-    });
-    const flush = vi.fn(async () => {
-      order.push("flush");
-    });
-
+    const pending = Promise.withResolvers<void>();
+    const flush = vi.fn(() => pending.promise);
     const { fire } = await attach(flush);
     fire();
-    await vi.waitFor(() => expect(confirmExitMock).toHaveBeenCalled());
-
-    // Order is the whole point: confirming first would release the quit while
-    // the write was still in flight, which is the bug this exists to prevent.
-    expect(order).toEqual(["flush", "confirm"]);
+    await vi.waitFor(() => expect(flush).toHaveBeenCalledOnce());
+    expect(confirmExitMock).not.toHaveBeenCalled();
+    pending.resolve();
+    await vi.waitFor(() => expect(confirmExitMock).toHaveBeenCalledOnce());
   });
 
   it("still confirms the exit when the flush fails", async () => {

@@ -54,13 +54,13 @@ fn copy_texts(codes: &[QrCode]) -> bool {
 // longer owns.
 pub(crate) fn emit_qr_scan_outcome(
     app: &AppHandle,
-    still_active: bool,
+    id: Option<u32>,
     result: Result<QrScanResult, String>,
 ) -> Result<QrScanResult, String> {
-    if still_active {
+    if let Some(id) = id {
         let emitted = match &result {
-            Ok(scan) => QrScanCompleted(scan.clone()).emit_to(app, "main"),
-            Err(error) => CaptureCancelled(error.clone()).emit_to(app, "main"),
+            Ok(scan) => QrScanCompleted(id, scan.clone()).emit_to(app, "main"),
+            Err(error) => CaptureCancelled(id, error.clone()).emit_to(app, "main"),
         };
         if let Err(err) = emitted {
             log::warn!("failed to emit the QR scan outcome: {err}");
@@ -72,8 +72,8 @@ pub(crate) fn emit_qr_scan_outcome(
 // Open the region overlay; the selection is decoded, not saved.
 #[tauri::command]
 #[specta::specta]
-pub(crate) fn start_qr_scan(app: AppHandle) -> Result<(), String> {
-    begin_region_selection(app, RegionPurpose::QrScan)
+pub(crate) fn start_qr_scan(app: AppHandle, id: u32) -> Result<(), String> {
+    begin_region_selection(app, id, RegionPurpose::QrScan)
 }
 
 // Decode the QR codes in a capture the editor has open. The path passes the
