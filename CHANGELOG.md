@@ -6,7 +6,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project uses [CalVer](https://calver.org/) `YY.M.MICRO` versioning
 (see [BUILD.md](BUILD.md#version-management)).
 
-## [26.12.4] - Unreleased
+## [26.12.4] - 2026-12-12
 
 ### Fixed
 
@@ -19,6 +19,11 @@ and this project uses [CalVer](https://calver.org/) `YY.M.MICRO` versioning
 - Sharing checks the selected document for save failures and incomplete blur
   layers. Releasing a drag or editing during preparation stops the handoff.
 - Manual update results remain visible and folder dialog failures are reported.
+
+### Changed
+
+- Updated frontend and Rust dependencies within their ranges, including jiff
+  1.1.1, rand 0.10.5 and unicode-segmentation 1.14.0.
 
 ## [26.12.3] - 2026-12-11
 
