@@ -16,7 +16,7 @@
 // From 26.7.6 onward the DR is anchored to a stable Team ID, so ordinary
 // update-to-update transitions no longer drop the grant. The frontend uses this
 // flag to re-check the permission and explain the fix, instead of leaving the
-// user with an app that captures black frames. See BACKLOG P0 #1 and
+// user with an app that captures black frames. See
 // BUILD.md#macos-code-signing-and-notarization.
 //
 // Ungated module, so its tests run on Windows too — same split as

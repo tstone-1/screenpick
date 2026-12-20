@@ -17,111 +17,15 @@ Nothing in flight.
 
 ## P0 — Ship-blocking
 
-### 1. Package and release workflow
-ScreenPick now has published builds — installers ship via tagged GitHub Releases (first cut: v26.7.4). What remains is hardening that release path, not creating it.
-
-**Decision (2026-05-30): ship unsigned.** *Superseded for macOS on 2026-07-25
-and for Windows on 2026-10-08 — see below.* No $99/year Apple Developer ID and no
-Windows code-signing cert. Builds are ad-hoc-signed so they run on Apple
-Silicon; users bypass Gatekeeper / SmartScreen on first launch (steps in
-`README.md`). Channel is **GitHub Releases**, built by
-`.github/workflows/release.yml` on tag push. Remaining work below.
-
-- Validate `npm run tauri build` end-to-end on macOS (Apple Silicon and Intel) and Windows (x64; ARM64 from 26.10.4).
-- App metadata, icons, version strings, bundle identifiers.
-- ~~Decide and document the distribution channel~~ — done: GitHub Releases, unsigned.
-- ~~Wire CI to build on tag pushes and upload artefacts~~ — done: `release.yml`.
-- Verify the published draft release attaches both the universal macOS `.dmg` and the Windows installers.
-
-**macOS signing — decision reversed 2026-07-25, and now done.** Apple Developer
-Program enrolment (Individual, $99/yr) paid; the recurring TCC breakage below is
-what justified the cost, not Gatekeeper.
-
-- [x] Developer ID Application certificate created and installed, valid to
-      2031-07-26.
-- [x] `.p12` exported, restore-tested, and backed up.
-- [x] App Store Connect API key for notarization created and authenticated.
-- [x] Signed + notarized **locally first** — notarization Accepted, stapled,
-      `spctl` reports `source=Notarized Developer ID`, universal (x86_64 +
-      arm64). Necessary because notarization failure is a *warning*, not a build
-      error, so an unverified "successful" build proves nothing.
-- [x] Confirmed the updater's `.app.tar.gz` inherits the staple, which is the
-      whole point — that is what makes the TCC grant survive an update.
-- [x] Six repo secrets added; `release.yml` exports them conditionally (forks
-      without secrets still build ad-hoc) and gates the macOS leg on the
-      verified result.
-- [x] `README.md`'s *macOS first launch* section rewritten; the `xattr -dr
-      com.apple.quarantine` workaround is now collapsed under a note for 26.7.5
-      and earlier.
-- [x] Release notes and `README.md` warn that this build breaks the Screen
-      Recording grant one final time, because the signing identity changes.
-- [x] Released to users as **26.7.6** on 2026-07-25.
-
-Procedure and gotchas: [BUILD.md](BUILD.md#macos-code-signing-and-notarization).
-
-**Windows signing — wired into `release.yml` on 2026-10-08, first used by the
-release after 26.10.2.** A Certum Open Source Code Signing certificate, subject
-*Open Source Developer Timo Stein*, valid until 2027-10-07; the same certificate
-signs the maintainer's other projects. It is not an EV certificate, so
-SmartScreen can keep warning until the certificate has built reputation. There
-is no `.msi` any more, because the signing client cannot sign one. Procedure and
-rules: [BUILD.md](BUILD.md#windows-code-signing).
-
-- [x] First release with a signed installer, `screenpick.exe` and uninstaller,
-      read back by the Windows leg: 26.10.3 (2026-10-09).
-
-**~~Concrete recurring cost of staying ad-hoc-signed — the macOS Screen Recording
-grant dies on every version bump.~~ Resolved by signing, from 26.7.6.** Kept here
-because it is the reason the cert was bought and the reason the #2 banner exists.
-macOS TCC keys the Screen Recording
-permission to the app's code-signature Designated Requirement. Under ad-hoc
-signing (`bundle.macOS.signingIdentity: "-"`) that DR is a per-build cdhash, so
-each new release is a *different app* to TCC: System Settings still shows the
-toggle ON, but capture is denied until the user **removes ScreenPick from the
-list and re-adds it** (re-granting via the in-app banner alone does not always
-take without a relaunch). A stable Developer ID identity + notarization yields a
-fixed DR anchored to the Team ID, so the grant survives version bumps. This — not
-Gatekeeper first-launch friction — is the main day-to-day reason to revisit the
-deferral, and it's why the #2 permission banner tells users a relaunch may still
-be needed.
-
-**The updater (#3) made this recurring rather than occasional.** Before, a user
-only lost the grant when they went and reinstalled; now every accepted update
-does it, automatically, without them connecting cause and effect. The
-post-update banner variant added in v26.7.6 explains the remove-and-re-add fix,
-but that is a mitigation, not a fix. Signing is what actually removed the
-problem — landing in the same 26.7.6 release, which itself breaks the grant one
-final time since it changes the signature identity. Keep the banner: it is still
-correct for that update, and for anyone arriving from an older unsigned build.
+### 1. Run a release build on the hardware nobody has tested
+Releases build, sign and publish for macOS (universal) and Windows (x64 and ARM64),
+and run on Apple Silicon Macs and Windows x64 PCs. No release has yet been run on
+an Intel Mac or on a Windows ARM64 PC.
 
 ### 2. macOS screen-recording permission onboarding
 On macOS, capture silently produces a black/empty image until the user grants Screen Recording permission. First-time users would otherwise see "ScreenPick is broken" and uninstall.
 
-**Largely delivered in v26.7.1.** The denied state is now detected and surfaced
-with an actionable banner:
-- ~~Detect `CGPreflightScreenCaptureAccess` state on startup and before each capture.~~ — done. `screen_recording_access` command (non-prompting preflight) polled on startup, on window focus, and after every failed capture; `ensure_screen_capture_access` still guards each capture command in Rust.
-- ~~Onboarding card that explains the permission, deep-links into System Settings, and re-checks on window focus.~~ — done. Banner in the capture panel with an "Open Screen Recording settings" button (`open_screen_recording_settings` deep-links via `x-apple.systempreferences`), re-checked on focus so it clears on return.
-- ~~Surface a clear error (not a blank image) when capture runs without permission.~~ — done. The permission `Err` propagates to the UI and re-surfaces the banner instead of a silent no-op.
-
-Remaining: proactive first-run onboarding *before* the first capture attempt (today the banner appears after the first denied capture / on the startup poll), and the relaunch caveat that will disappear once signing is stable (see #1).
-
-### 3. Auto-update channel
-**Delivered in v26.7.6.** Without an updater, every released version was the last
-version a user ran. Releases v26.7.4/v26.7.5 shipped without one, so this landed
-as a retrofit: those two builds can never be reached by the updater and must be
-replaced manually once.
-
-- ~~Adopt `tauri-plugin-updater`.~~ — done, plus `tauri-plugin-process` for the relaunch.
-- ~~Sign update packages with a Tauri update key.~~ - done. The public verification key is in `tauri.conf.json`.
-- ~~Host manifests on GitHub Releases or a static endpoint.~~ — done. `tauri-action` generates `latest.json` per release; the endpoint is `releases/latest/download/latest.json`, which only resolves once the draft is published.
-- ~~UI: passive update banner; optional "Check for updates" in settings.~~ — done, plus a tray item and a startup-check opt-out.
-
-Verified end-to-end with locally signed packages before release (the recipe is
-in [BUILD.md](BUILD.md#verifying-the-updater-locally)).
-
-Installed copies on macOS and Windows x64 updated through GitHub Releases
-from 26.11.3 to 26.12.0 and again to 26.12.1. Both versions relaunched
-successfully on both platforms.
+Remaining: proactive first-run onboarding *before* the first capture attempt (today the banner appears after the first denied capture / on the startup poll).
 
 ---
 
@@ -170,12 +74,9 @@ Capturing a full webpage or chat history is the biggest feature gap between Scre
 - Stitching pipeline: sliding-window pixel-row match between consecutive frames; reject low-confidence matches.
 - This is multi-week work. Build behind a feature flag and ship to opt-in users first.
 
-### 10. Structured logging fields + IPC error codes (file sink shipped)
-The core of this item, from the 2026-05-30 review, is **done**: `eprintln!` was replaced
-with the `log` facade behind `tauri-plugin-log`, writing to a rotating file in
-the platform log dir (plus stderr), and a settings-load failure now surfaces a
-system notification instead of silently resetting to defaults. What remains is
-the richer, optional work:
+### 10. Structured logging fields + IPC error codes
+Logging goes through the `log` facade to a rotating file (`tauri-plugin-log`).
+What remains is optional:
 
 - Include session ids, monitor ids, window labels as structured fields (the
   `log` facade carries plain messages today; this would want `tracing` spans).
@@ -186,7 +87,7 @@ the richer, optional work:
   i.e. a `bindings.ts` regen on macOS).
 
 ### 11. Remaining test-coverage leftovers
-The 2026-05-30 review's test-coverage gap is closed: orchestration, editor state, `EditorStage`, and (since 2026-08-18) all four picker routes have direct behavior tests -- `regionSelectorPage` / `screenOverlayPage` / `screenPickerPage` / `windowSelectorPage` `.component.test.ts` mount the real routes with the IPC boundary mocked and cover Escape-cancels, confirm-commits, the `selectionPending` double-submit guard, the region minimum-size rule, the overlay's `monitorId` parse guard, and the window-query single-flight rule. What is left:
+What is left:
 
 - Color-sample race guards (`#sampleRequestId` staleness in `editor.svelte.ts`) are untested.
 - `EditorStage` has no component-level coverage of paint-order parity with `annotationsInPaintOrder` or crop overlay geometry.
@@ -244,14 +145,10 @@ Imgur, S3, or a generic POST endpoint. One-click share is what makes CleanShot's
 "Copy text from this screenshot" is a high-value workflow. macOS has Vision framework (free, accurate); Windows has Windows.Media.Ocr. Per-OS implementations behind a single `commands.ocrRegion` command.
 
 ### 17. System tray / menu-bar quick access
-**Delivered in part.** `src-tauri/src/tray.rs` ships an always-present tray icon (Show / Check for Updates... / Quit menu, left-click restores the window) so the app is reachable without the main window open. Remaining: capture-mode entries directly on the tray menu (region/window/screen) and a recent-captures submenu — no capture can be started from the tray today, so it still has to go through the global shortcuts or the main window.
+The tray icon (`src-tauri/src/tray.rs`) offers Show / Check for Updates... / Quit. Remaining: capture-mode entries directly on the tray menu (region/window/screen) and a recent-captures submenu — no capture can be started from the tray today, so it still has to go through the global shortcuts or the main window.
 
 ### 18. Recent-captures persistence + management
-**Persistence and delete-from-list are done.** The document store
-(`src-tauri/src/documents.rs` + `src/lib/documentStore.svelte.ts`) persists the
-strip across restarts, with retention/eviction of clean documents, and
-`editor.closeDocument` removes an entry from the list and disk. Remaining:
-pagination and search by filename for the strip.
+Remaining: pagination and search by filename for the Recent strip.
 
 ### 19. Color palette / swatches
 The color picker now keeps auto-recents in the `ToolProperties` panel. Remaining gap: a saved/pinned palette for colors users want to keep across sessions.

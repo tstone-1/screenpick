@@ -118,6 +118,10 @@ Artifacts land in `src-tauri/target/release/bundle/`:
 
 ## Updater
 
+Installed copies on macOS and Windows x64 updated through GitHub Releases
+from 26.11.3 to 26.12.0 and again to 26.12.1. Both versions relaunched
+successfully on both platforms.
+
 ### Updater signing key
 
 Every update payload is signed with a **minisign** keypair (Tauri's updater
@@ -226,10 +230,36 @@ both wired into `release.yml`; verified end to end on a local universal build
 ID`). Ships from 26.7.6.
 
 The motivation is not Gatekeeper friction — it is that ad-hoc signing makes the
-macOS Screen Recording grant die on every update (BACKLOG P0 #1 has the TCC
-detail). A Developer ID identity is stable across versions, so the grant
+macOS Screen Recording grant die on every update (see [Why signing: the Screen Recording grant](#why-signing-the-screen-recording-grant)
+below). A Developer ID identity is stable across versions, so the grant
 survives. The first signed release still breaks it one final time, because the
 signature identity itself changes.
+
+### Why signing: the Screen Recording grant
+
+**~~Concrete recurring cost of staying ad-hoc-signed — the macOS Screen Recording
+grant dies on every version bump.~~ Resolved by signing, from 26.7.6.** Kept here
+because it is the reason the cert was bought and the reason the permission banner exists.
+macOS TCC keys the Screen Recording
+permission to the app's code-signature Designated Requirement. Under ad-hoc
+signing (`bundle.macOS.signingIdentity: "-"`) that DR is a per-build cdhash, so
+each new release is a *different app* to TCC: System Settings still shows the
+toggle ON, but capture is denied until the user **removes ScreenPick from the
+list and re-adds it** (re-granting via the in-app banner alone does not always
+take without a relaunch). A stable Developer ID identity + notarization yields a
+fixed DR anchored to the Team ID, so the grant survives version bumps. This — not
+Gatekeeper first-launch friction — is the main day-to-day reason to revisit the
+deferral, and it's why the permission banner tells users a relaunch may still
+be needed.
+
+**The updater made this recurring rather than occasional.** Before, a user
+only lost the grant when they went and reinstalled; now every accepted update
+does it, automatically, without them connecting cause and effect. The
+post-update banner variant added in v26.7.6 explains the remove-and-re-add fix,
+but that is a mitigation, not a fix. Signing is what actually removed the
+problem — landing in the same 26.7.6 release, which itself breaks the grant one
+final time since it changes the signature identity. Keep the banner: it is still
+correct for that update, and for anyone arriving from an older unsigned build.
 
 This is **independent of the updater's minisign key** — different key, different
 purpose, different failure mode. See [Updater signing key](#updater-signing-key).
@@ -1096,7 +1126,7 @@ TAG_NAME set to the published tag.
       banner correctly explains the remove-and-re-add fix. From 26.7.6 the
       Developer ID identity is stable, so the grant should now *survive* an
       update — **updating to 26.7.6 itself is the exception**, because the
-      signing identity changes on that one hop (BACKLOG P0 #1). Treat a lost
+      signing identity changes on that one hop (see [Why signing](#why-signing-the-screen-recording-grant)). Treat a lost
       grant on any later update as a regression, not as expected behaviour.
 
 ## Version Management
@@ -1182,7 +1212,7 @@ install the runtime from
 ### macOS capture produces a black image
 The app lacks Screen-Recording permission. Grant it under **System Settings →
 Privacy & Security → Screen Recording**, then relaunch. (First-run onboarding for
-this is tracked in BACKLOG P0 #2.)
+this is tracked in BACKLOG.md, P0 #2.)
 
 ## Quick Reference
 
