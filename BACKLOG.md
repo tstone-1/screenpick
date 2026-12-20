@@ -4,7 +4,7 @@ Live forward-looking plan for ScreenPick. Shipped work is tracked in the [CHANGE
 
 ## Priority levels
 
-- **P0 — Ship-blocking.** Required before any public release; nothing else should compete for time.
+- **P0 — Blocks the next release.** A security or data-loss defect, or a broken release or update path; nothing else should compete for time.
 - **P1 — Next up.** Material user value or structural risk; sequence immediately after P0.
 - **P2 — Later.** Useful features and quality investments; sequence by demand or when adjacent work touches the area.
 - **P3 — Speculative.** Worth doing only if a real user asks; document so we do not forget the idea.
@@ -15,7 +15,43 @@ Nothing in flight.
 
 ---
 
-## P0 — Ship-blocking
+## P0 — Blocks the next release
+
+### 23. Ignore inherited WebView2 settings on Windows
+
+tpdf (commit `89b28460`) and dblitz (commit `73df0d6`), both unreleased as of
+2026-12-20, remove every `WEBVIEW2_*` environment
+variable before Tauri starts; ScreenPick does not. A program that launches
+ScreenPick (a script running `screenpick capture ...`, a launcher, a terminal)
+passes on its environment, and WebView2 reads these variables over what Tauri
+asks for: they can choose the browser runtime and profile folder or enable
+remote debugging. In tpdf an inherited
+`WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS=--remote-debugging-port=9334` made a
+normal release build serve its page on `127.0.0.1:9334`. Here that page holds
+the captures and the Tauri commands. Values set by Windows policy (registry)
+still apply and stay.
+
+Reference implementation: dblitz `src-tauri/src/webview_env.rs`, its call in
+`main.rs` and the `checks` cargo feature (commit `73df0d6`):
+
+- `webview_env::remove_inherited()` as the first statement of `main()`,
+  before `screenpick_lib::run()` starts threads. The prefix match is ASCII
+  case-insensitive on the encoded bytes, so `webview2_user_data_folder` and a
+  name that is not valid Unicode are removed too.
+- Gated `#[cfg(all(windows, not(all(debug_assertions, feature = "checks"))))]`,
+  so only a debug build with the `checks` feature keeps the variables for
+  local WebView2 inspection; an `--all-features` release still removes them.
+- Test: dblitz `src-tauri/tests/webview_startup.rs` builds the real `main.rs`
+  with `run()` replaced by an observer and asserts the variables are gone (and
+  kept in a debug checks build). It needs no desktop, so it runs in the Windows
+  `cargo test` that skips the GUI modules. Prove it goes red with the call
+  removed.
+- CHANGELOG `### Fixed` entry in the wording dblitz used, and a line in
+  `AGENTS.md` next to the Windows notes.
+
+---
+
+## P1 — Next up
 
 ### 1. Run a release build on the hardware nobody has tested
 Releases build, sign and publish for macOS (universal) and Windows (x64 and ARM64),
@@ -26,10 +62,6 @@ an Intel Mac or on a Windows ARM64 PC.
 On macOS, capture silently produces a black/empty image until the user grants Screen Recording permission. First-time users would otherwise see "ScreenPick is broken" and uninstall.
 
 Remaining: proactive first-run onboarding *before* the first capture attempt (today the banner appears after the first denied capture / on the startup poll).
-
----
-
-## P1 — Next up
 
 ### 4. Drag-and-drop / paste image import
 Today the only way to get an image into the editor is to capture one. Users routinely want to annotate an image they already have (downloaded PNG, screenshot from another tool, image from clipboard).
@@ -93,38 +125,6 @@ What is left:
 - `EditorStage` has no component-level coverage of paint-order parity with `annotationsInPaintOrder` or crop overlay geometry.
 - The main `+page.svelte` has no component harness (the picker suites are the model), so its Recent-card wiring -- e.g. cancelling a pending drag when the pointer is released -- is covered only at the `EditorState` level.
 
-### 23. Ignore inherited WebView2 settings on Windows
-
-tpdf (commit `89b28460`) and dblitz (commit `73df0d6`), both unreleased as of
-2026-12-20, remove every `WEBVIEW2_*` environment
-variable before Tauri starts; ScreenPick does not. A program that launches
-ScreenPick (a script running `screenpick capture ...`, a launcher, a terminal)
-passes on its environment, and WebView2 reads these variables over what Tauri
-asks for: they can choose the browser runtime and profile folder or enable
-remote debugging. In tpdf an inherited
-`WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS=--remote-debugging-port=9334` made a
-normal release build serve its page on `127.0.0.1:9334`. Here that page holds
-the captures and the Tauri commands. Values set by Windows policy (registry)
-still apply and stay.
-
-Reference implementation: dblitz `src-tauri/src/webview_env.rs`, its call in
-`main.rs` and the `checks` cargo feature (commit `73df0d6`):
-
-- `webview_env::remove_inherited()` as the first statement of `main()`,
-  before `screenpick_lib::run()` starts threads. The prefix match is ASCII
-  case-insensitive on the encoded bytes, so `webview2_user_data_folder` and a
-  name that is not valid Unicode are removed too.
-- Gated `#[cfg(all(windows, not(all(debug_assertions, feature = "checks"))))]`,
-  so only a debug build with the `checks` feature keeps the variables for
-  local WebView2 inspection; an `--all-features` release still removes them.
-- Test: dblitz `src-tauri/tests/webview_startup.rs` builds the real `main.rs`
-  with `run()` replaced by an observer and asserts the variables are gone (and
-  kept in a debug checks build). It needs no desktop, so it runs in the Windows
-  `cargo test` that skips the GUI modules. Prove it goes red with the call
-  removed.
-- CHANGELOG `### Fixed` entry in the wording dblitz used, and a line in
-  `AGENTS.md` next to the Windows notes.
-
 ---
 
 ## P2 — Later
@@ -157,7 +157,12 @@ The color picker now keeps auto-recents in the `ToolProperties` panel. Remaining
 Pixel-perfect region selection currently has no magnifier. Hover loupe showing the pixel under the cursor at, say, 8x makes precise selections possible.
 
 ### 21. Dark theme
-Single-theme apps feel dated. Defer until packaging is done — theming churn during an active design phase wastes work.
+Single-theme apps feel dated. The first step is useful on its own: the UI
+has no colour variables, and 55 distinct colours are hard-coded across 9
+`.svelte` files (counted 2026-12-20). Move them into CSS custom properties, then
+add a dark set behind `prefers-color-scheme`. Only editor chrome follows the
+theme; annotation colours and the capture itself are exported and stay as they
+are.
 
 ### 22. Telemetry and crash reporting
 Sentry or a self-hosted PostHog. Opt-in. Without this, every released version is shipped blind.

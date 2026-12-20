@@ -1212,7 +1212,7 @@ install the runtime from
 ### macOS capture produces a black image
 The app lacks Screen-Recording permission. Grant it under **System Settings →
 Privacy & Security → Screen Recording**, then relaunch. (First-run onboarding for
-this is tracked in BACKLOG.md, P0 #2.)
+this is tracked in BACKLOG.md, P1 #2.)
 
 ## Quick Reference
 
