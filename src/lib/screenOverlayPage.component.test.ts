@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 //
-// ROADMAP #11, screen-overlay leg. This route is the per-display overlay the
+// BACKLOG #11, screen-overlay leg. This route is the per-display overlay the
 // screen picker puts on every monitor, so it carries two things worth pinning
 // down beyond the usual Escape/confirm/pending trio:
 //

@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 //
-// ROADMAP #11, window-selector leg. Beyond the Escape/confirm/pending trio,
+// BACKLOG #11, window-selector leg. Beyond the Escape/confirm/pending trio,
 // this overlay is the only picker that talks to the backend *while* the
 // pointer moves: every pointermove can trigger a window_rect_at_point query
 // that enumerates all windows. The route throttles that to one query per

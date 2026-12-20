@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 //
-// ROADMAP #11: the four picker routes had no tests at all, so the three
+// BACKLOG #11: the four picker routes had no tests at all, so the three
 // behaviors every overlay depends on -- Escape cancels, a completed gesture
 // commits, and `selectionPending` prevents a double-submit -- were only ever
 // verified by hand. This suite covers the region overlay through the mocked

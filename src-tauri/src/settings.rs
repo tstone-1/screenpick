@@ -50,7 +50,7 @@ pub(crate) struct CaptureSettings {
     // Version of the last build that ran. Written by Rust at startup, not by the
     // frontend, so the UI can tell "we just updated" from "same build as before"
     // and re-check the macOS Screen Recording grant, which an ad-hoc-signed
-    // update invalidates (see ROADMAP P0 #1). `None` on a first run.
+    // update invalidates (see BACKLOG P0 #1). `None` on a first run.
     #[serde(default)]
     pub(crate) last_run_version: Option<String>,
     #[serde(default)]

@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 //
-// ROADMAP #11, screen-picker leg. This is the picker *window* (the list of
+// BACKLOG #11, screen-picker leg. This is the picker *window* (the list of
 // displays), as opposed to the per-display overlays. Beyond the
 // Escape/confirm/pending trio it owns two things nothing else covers: the
 // display list it loads on mount (including the error path, where a failed

@@ -226,7 +226,7 @@ both wired into `release.yml`; verified end to end on a local universal build
 ID`). Ships from 26.7.6.
 
 The motivation is not Gatekeeper friction — it is that ad-hoc signing makes the
-macOS Screen Recording grant die on every update (ROADMAP P0 #1 has the TCC
+macOS Screen Recording grant die on every update (BACKLOG P0 #1 has the TCC
 detail). A Developer ID identity is stable across versions, so the grant
 survives. The first signed release still breaks it one final time, because the
 signature identity itself changes.
@@ -1096,7 +1096,7 @@ TAG_NAME set to the published tag.
       banner correctly explains the remove-and-re-add fix. From 26.7.6 the
       Developer ID identity is stable, so the grant should now *survive* an
       update — **updating to 26.7.6 itself is the exception**, because the
-      signing identity changes on that one hop (ROADMAP P0 #1). Treat a lost
+      signing identity changes on that one hop (BACKLOG P0 #1). Treat a lost
       grant on any later update as a regression, not as expected behaviour.
 
 ## Version Management
@@ -1182,7 +1182,7 @@ install the runtime from
 ### macOS capture produces a black image
 The app lacks Screen-Recording permission. Grant it under **System Settings →
 Privacy & Security → Screen Recording**, then relaunch. (First-run onboarding for
-this is tracked in ROADMAP P0 #2.)
+this is tracked in BACKLOG P0 #2.)
 
 ## Quick Reference
 

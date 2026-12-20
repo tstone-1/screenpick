@@ -318,7 +318,7 @@
           (value) => editor.updateSelectedAnnotation({ opacity: value }, { commitHistory: false }),
         )}
       {:else if editor.selectedAnnotation.kind === "text"}
-        <!-- TODO(ROADMAP "Technical debt log"): re-editing placed text CONTENT
+        <!-- TODO(BACKLOG "Technical debt log"): re-editing placed text CONTENT
              (vs. style) needs its own draft/commit flow. -->
         {@render colorRow("Text color", editor.selectedAnnotation.color)}
         {@render rangeRow(
