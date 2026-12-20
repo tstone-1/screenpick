@@ -1,0 +1,60 @@
+version: 2
+
+# The workflows pin every action to a full commit SHA, and
+# `src/lib/windowsSigning.test.ts` holds CI and both signing workflows to that.
+# The point is who controls the code: the release job holds the updater's
+# minisign private key, the Apple Developer ID material (exported to the job's
+# environment) and, on the Windows legs, the Certum signing login, and every
+# action it runs can read them. Whoever can move a
+# mutable tag would choose that code; a SHA pin makes an upstream change arrive
+# as a reviewable diff instead.
+#
+# The cost of pinning is that the pins go stale silently, security fixes
+# included, so this file turns each stale pin into a pull request. Dependabot
+# rewrites the SHA and the trailing `# vX.Y.Z` comment together, which keeps
+# the comment honest.
+#
+# That only works for a SHA that names a TAG. Dependabot resolves a pinned SHA
+# against the action's tags, so a SHA that is merely a branch head is
+# invisible to it and stays frozen while the comment beside it goes stale.
+# `dtolnay/rust-toolchain` was pinned that way, to a `stable` branch head with
+# a `# stable` comment. The repository has one tag, `v1`, so the workflows pin
+# its SHA and pass `toolchain: stable` explicitly. That `with:` is required:
+# the `stable` branch is a one-commit patch that sets `default: stable` on the
+# input, and at the v1 tag the input is `required: true` with no default.
+# Without it every Install Rust step exits 1 with "'toolchain' is a required
+# input".
+#
+# Before adding a new action, check `gh api repos/<owner>/<repo>/tags`. If it
+# has none, its SHA pin is a manual chore; say so in a comment here rather than
+# relying on a group that never fires.
+#
+# Actions only. npm and cargo updates are applied by hand during release prep
+# (BUILD.md, "Pre-release Checklist"), where a held-back major is a decision
+# rather than a pull request to merge.
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly
+    commit-message:
+      prefix: ci
+    groups:
+      # Everything except tauri-action, in one pull request. A bad bump here
+      # reddens CI or a release run, which is visible.
+      actions:
+        patterns:
+          - "*"
+        exclude-patterns:
+          - "tauri-apps/tauri-action"
+      # tauri-action gets its own group because it is the action that receives
+      # the updater's minisign private key, the Apple credentials, the Certum
+      # login on Windows and a contents-write token, and because its breakage
+      # can be silent: a release with no `latest.json` updates nobody and still
+      # finishes green (AGENTS.md and docs/lessons.md, "A release with no
+      # `latest.json` updates nobody"). Alone in its own pull request it cannot
+      # ride along with routine bumps, and a major (the pin is on v0, v1
+      # exists) is reviewed on its own.
+      release-critical:
+        patterns:
+          - "tauri-apps/tauri-action"

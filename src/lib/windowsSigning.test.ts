@@ -116,7 +116,7 @@ describe("windows signing configuration", () => {
       // At job level, six spaces in: the `env` context of a cache key does not
       // see a variable that one step sets for itself.
       expect(text).toMatch(/^ {6}SSIGN_REV: [0-9a-f]{40}$/m);
-      expect(text).toMatch(/uses: actions\/cache@[0-9a-f]{40} # v6\n/);
+      expect(text).toMatch(/uses: actions\/cache@[0-9a-f]{40} # v6\.\d+\.\d+\n/);
       expect(text).toContain("path: ${{ runner.temp }}\\ssign-client\n");
       expect(text).toContain(
         "key: ssign-${{ runner.os }}-${{ runner.arch }}-${{ env.SSIGN_REV }}\n",
