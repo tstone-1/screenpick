@@ -1167,10 +1167,9 @@ with the Tauri 2.13 step.
 One major is held back on purpose, and `npm outdated` lists it:
 
 - **`typescript` 6** — TypeScript 7 is installed as `@typescript/native` for the
-  tsgo pass. SvelteKit 3.5.2 accepts `^6.0.0 || ^7.1.0` and the installed
-  svelte-check 4.7.9 accepts `^5.0.0 || ^6.0.0`. Neither accepts 7.0.2.
-  Recheck both installed peer ranges when 7.1 is available. Verify the build
-  and both type checks before removing the separate 6.x installation.
+  tsgo pass. SvelteKit 3.5.2 and svelte-check 4.8.1 accept 7.1; typescript-eslint
+  8.76.0 requires `<6.1.0` and is what holds 6. Recheck its peer range. Verify
+  the build, lint and both type checks before removing the separate 6.x installation.
 
 `@types/node` follows the Node major in `.nvmrc` and the workflows (26 since
 26.11.0), so it is not held back; move it together with them.

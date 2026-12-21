@@ -28,19 +28,16 @@ ScreenPick is an open-source cross-platform screenshot, annotation, and screen u
 - Vite build tooling; Vitest for frontend unit tests, `cargo test` for Rust.
 - npm is the JavaScript package manager for this repo.
 - TypeScript 7 is installed as `@typescript/native` (npm alias); TypeScript 6
-  remains installed for Svelte's JavaScript compiler API. `npm run check` runs
-  both `--tsgo` and the classic checker: with svelte-check 4.7.6, a missing
-  `.svelte` import passes tsgo but fails the classic check (measured using an
-  isolated synthetic component). Keep both until that gap is fixed; recheck
-  with a failing control before removing the classic pass. Watch mode uses
-  the classic checker.
-  `typescript` itself cannot move to 7 yet (measured 2026-11-05 with SvelteKit
-  3.1.1 and svelte-check 4.7.8): TS 7 has no JavaScript API, so `vite build`
-  and `svelte-kit sync` die with `Cannot read properties of undefined (reading
-  'readFile')`, svelte-check refuses to start without TS 6 installed, and both
-  packages declare a `^6` peer range. The tsgo pass still missed a missing
-  `.svelte` import that the classic pass caught. SvelteKit 3.5.2 now admits 7.1, but svelte-check 4.7.9 still
-  requires 5 or 6. Recheck both when 7.1 is available.
+  remains installed because typescript-eslint 8.76 requires `<6.1.0`
+  (typescript-eslint#10940). SvelteKit 3.5.2 and svelte-check 4.8.1 accept 7.1.
+  TypeScript 7.1 reads `.svelte` files through `@sveltejs/ts-content-mapper`
+  (`contentMappers` in `tsconfig.json`). `npm run check` runs both `--tsgo`
+  and the classic checker. The gap that kept the classic pass, a missing
+  `.svelte` import that passed tsgo, is closed: with 7.1.2 both passes report it
+  (2026-12-21). Watch mode uses the classic checker. `--tsgo` blanks the ambient
+  `*.svelte` module in `node_modules/svelte/types/index.d.ts` on purpose, so
+  ESLint sees no type for the component `src/paint-probe.ts` mounts, and that
+  file is in the `eslint.config.js` block without the no-unsafe rules.
 
 ### Typed IPC contract
 

@@ -80,7 +80,9 @@ export default tseslint.config(
     // imported into another .svelte file, so callbacks passed as props read as
     // `any`. svelte-check types those props; these rules would only report the
     // parser's blind spot.
-    files: ["**/*.svelte"],
+    // svelte-check --tsgo on TypeScript 7.1 blanks the ambient '*.svelte' module
+    // in node_modules/svelte, so the component paint-probe.ts mounts has no type here.
+    files: ["**/*.svelte", "src/paint-probe.ts"],
     rules: {
       "@typescript-eslint/no-unsafe-assignment": "off",
       "@typescript-eslint/no-unsafe-member-access": "off",
