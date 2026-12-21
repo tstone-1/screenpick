@@ -53,8 +53,10 @@ updates:
       # can be silent: a release with no `latest.json` updates nobody and still
       # finishes green (AGENTS.md and docs/lessons.md, "A release with no
       # `latest.json` updates nobody"). Alone in its own pull request it cannot
-      # ride along with routine bumps, and a major (the pin is on v0, v1
-      # exists) is reviewed on its own.
+      # ride along with routine bumps, and a major is reviewed on its own. CI
+      # does not run it, so a green pull request says nothing about a release:
+      # v1.0 changed the addresses in `latest.json`, which only
+      # `tools/verify-updater-manifest.mjs` in the release run would have met.
       release-critical:
         patterns:
           - "tauri-apps/tauri-action"

@@ -7,7 +7,17 @@ import { join } from "node:path";
 try {
   const manifest = JSON.parse(readFileSync(0, "utf8"));
   const [tag, repository, directory] = process.argv.slice(2);
-  const assets = new Set(readFileSync(join(directory, "assets.txt"), "utf8").split(/\r?\n/));
+  // One release asset per line: its name, a tab and its API address. Since v1.0
+  // tauri-action names each payload in latest.json by that address, which holds
+  // an id and no file name; the id stays the same when the draft is published.
+  const assets = new Map(
+    readFileSync(join(directory, "assets.txt"), "utf8")
+      .split(/\r?\n/)
+      .filter(Boolean)
+      .map((line) => line.split("\t")),
+  );
+  const names = new Map([...assets].map(([name, url]) => [url, name]));
+  const api = `https://api.github.com/repos/${repository}/releases/assets/`;
   if (!tag?.startsWith("v") || manifest.version !== tag.slice(1)) {
     throw new Error("latest.json does not match the release tag");
   }
@@ -15,24 +25,23 @@ try {
 
   function signedEntry(key, suffix) {
     const entry = platforms?.[key];
+    const name = names.get(entry?.url);
     if (
-      typeof entry?.url !== "string" ||
-      !entry.url.endsWith(suffix) ||
+      name === undefined ||
+      !entry.url.startsWith(api) ||
+      !name.endsWith(suffix) ||
       typeof entry.signature !== "string" ||
       !entry.signature.trim()
     ) {
-      throw new Error(`expected a signed ${suffix} entry for ${key}`);
+      throw new Error(`expected a signed ${suffix} asset of this release for ${key}`);
     }
-    const name = entry.url.split("/").at(-1);
     const signature = name + ".sig";
     if (
       !/^[A-Za-z0-9._-]+$/.test(name) ||
-      entry.url !== "https://github.com/" + repository + "/releases/download/" + tag + "/" + name ||
-      !assets.has(name) ||
       !assets.has(signature) ||
       entry.signature.trim() !== readFileSync(join(directory, signature), "utf8").trim()
     ) {
-      throw new Error("URL or signature does not match the release assets for " + key);
+      throw new Error("signature does not match the release assets for " + key);
     }
     return entry;
   }

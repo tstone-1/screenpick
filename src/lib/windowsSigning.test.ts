@@ -324,6 +324,7 @@ describe("release workflow gates", () => {
     requireBlockingSteps(job);
     expect(check).toContain("--pattern latest.json --pattern '*.sig'");
     expect(check).toContain('gh release view "$TAG_NAME"');
+    expect(check).toContain("--jq '.assets[] | [.name, .apiUrl] | @tsv'");
     expect(check).toContain(
       'node tools/verify-updater-manifest.mjs "$TAG_NAME" "$GITHUB_REPOSITORY" "$RUNNER_TEMP/manifest" < "$RUNNER_TEMP/manifest/latest.json"',
     );
@@ -332,18 +333,10 @@ describe("release workflow gates", () => {
   });
 
   it("verifies the manifest entries installed clients select", ({ onTestFinished }) => {
-    const mac = {
-      url: "https://github.com/example/app/releases/download/v1.0.0/ScreenPick.app.tar.gz",
-      signature: "mac-signature",
-    };
-    const x64 = {
-      url: "https://github.com/example/app/releases/download/v1.0.0/ScreenPick_x64-setup.exe",
-      signature: "x64-signature",
-    };
-    const arm = {
-      url: "https://github.com/example/app/releases/download/v1.0.0/ScreenPick_arm64-setup.exe",
-      signature: "arm-signature",
-    };
+    const api = "https://api.github.com/repos/example/app/releases/assets/";
+    const mac = { url: api + "11", signature: "mac-signature" };
+    const x64 = { url: api + "12", signature: "x64-signature" };
+    const arm = { url: api + "13", signature: "arm-signature" };
     const platforms = {
       "darwin-x86_64": mac,
       "darwin-aarch64": mac,
@@ -355,9 +348,12 @@ describe("release workflow gates", () => {
     const dir = mkdtempSync(join(tmpdir(), "screenpick-manifest-"));
     onTestFinished(() => rmSync(dir, { recursive: true, force: true }));
     const assets: string[] = [];
-    for (const entry of [mac, x64, arm]) {
-      const name = entry.url.slice(entry.url.lastIndexOf("/") + 1);
-      assets.push(name, name + ".sig");
+    for (const [name, entry] of [
+      ["ScreenPick_1.0.0_universal.app.tar.gz", mac],
+      ["ScreenPick_1.0.0_x64-setup.exe", x64],
+      ["ScreenPick_1.0.0_arm64-setup.exe", arm],
+    ] as const) {
+      assets.push(`${name}\t${entry.url}`, `${name}.sig\t${entry.url}0`);
       writeFileSync(join(dir, name + ".sig"), entry.signature + "\n");
     }
     writeFileSync(join(dir, "assets.txt"), assets.join("\n"));
@@ -371,10 +367,17 @@ describe("release workflow gates", () => {
     }
     expect(verify().status).toBe(0);
     expect(verify({ "darwin-aarch64-app": mac, "darwin-x86_64-app": mac }).status).toBe(0);
-    const stale = { ...x64, url: x64.url.replace("v1.0.0", "v0.9.9") };
+    // An asset of an earlier release: well formed, but not on this one.
+    const stale = { ...x64, url: api + "7" };
+    // The address before tauri-action v1.0, by file name.
+    const byName = {
+      ...x64,
+      url: "https://github.com/example/app/releases/download/v1.0.0/ScreenPick_1.0.0_x64-setup.exe",
+    };
     const forged = { ...arm, signature: x64.signature };
     const rejected = [
       { "windows-x86_64": stale, "windows-x86_64-nsis": stale },
+      { "windows-x86_64": byName, "windows-x86_64-nsis": byName },
       { "windows-aarch64": forged, "windows-aarch64-nsis": forged },
       { "windows-x86_64-nsis": arm },
       { "windows-aarch64-nsis": x64 },
@@ -396,6 +399,14 @@ describe("release workflow gates", () => {
     expect(verify({}, "2.0.0").status).toBe(1);
     writeFileSync(join(dir, "assets.txt"), assets.slice(1).join("\n"));
     expect(verify().status).toBe(1);
+    // The same ids listed for another repository's release.
+    const foreign = assets.join("\n").replaceAll("example/app", "example/other");
+    writeFileSync(join(dir, "assets.txt"), foreign);
+    const other = (entry: typeof mac) => ({ ...entry, url: entry.url.replace("/app/", "/other/") });
+    const moved = Object.fromEntries(
+      Object.entries(platforms).map(([key, entry]) => [key, other(entry)]),
+    );
+    expect(verify(moved).status).toBe(1);
   });
 
   // The Apple secrets are optional so that a fork can build. In this
