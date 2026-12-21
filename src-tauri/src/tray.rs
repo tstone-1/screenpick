@@ -41,7 +41,7 @@ fn try_build(app: &AppHandle) -> Result<(), Box<dyn std::error::Error>> {
     // than shipping an unclickable icon the user can't find.
     //
     // macOS menu bar: use a dedicated monochrome silhouette rendered as a
-    // template image (see `icon_as_template` below). The full-colour app icon
+    // template image (see `icon_templated` below). The full-colour app icon
     // can't be a template — its opaque rounded-square background fills the whole
     // alpha mask, so macOS would draw it as a solid white box. The template asset
     // is just the capture-frame + plus on transparency, so only that shape shows.
@@ -67,10 +67,11 @@ fn try_build(app: &AppHandle) -> Result<(), Box<dyn std::error::Error>> {
     let quit = MenuItem::with_id(app, "quit", "Quit ScreenPick", true, None::<&str>)?;
     let menu = Menu::with_items(app, &[&show, &check_updates, &separator, &quit])?;
 
-    #[allow(unused_mut)]
-    let mut builder = TrayIconBuilder::with_id(TRAY_ID)
+    let builder = TrayIconBuilder::with_id(TRAY_ID)
         .tooltip("ScreenPick")
-        .icon(icon)
+        // On the macOS menu bar, render as a template image so the icon adapts to
+        // light/dark and matches native menu-bar items. Same as `icon` elsewhere.
+        .icon_templated(icon)
         .menu(&menu)
         // Left-click restores the window; the menu is reserved for right-click.
         .show_menu_on_left_click(false)
@@ -98,13 +99,6 @@ fn try_build(app: &AppHandle) -> Result<(), Box<dyn std::error::Error>> {
                 restore_main_window(tray.app_handle());
             }
         });
-
-    // On the macOS menu bar, render as a template image so the icon adapts to
-    // light/dark and matches native menu-bar items.
-    #[cfg(target_os = "macos")]
-    {
-        builder = builder.icon_as_template(true);
-    }
 
     builder.build(app)?;
     Ok(())

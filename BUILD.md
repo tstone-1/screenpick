@@ -1156,6 +1156,8 @@ Tauri's bundler requires matching major and minor versions. A Tauri minor can
 move the Linux GTK crates, and `tauri-plugin-drag` links the same native
 library: until its 2.2.0 (2026-12-15) Cargo refused Tauri 2.13, even for macOS
 and Windows builds. Check the plugin's `drag` crate before the next minor.
+Run clippy on macOS as well before pushing a Tauri minor: 2.13 deprecated a tray
+method used only there, and the Windows checks passed.
 `@tauri-apps/plugin-dialog` is held on `~2.9.0` for the same reason: a plain
 `npm update` once installed it with a nested `@tauri-apps/api` one minor ahead of
 the Rust `tauri-plugin-dialog` (2026-12-05). Move both sides together.
