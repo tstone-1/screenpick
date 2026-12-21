@@ -822,13 +822,9 @@ copy on an ARM PC remain unverified.
       clean, want them?" is the answer being looked for; a bare list is not.
 - [ ] `cargo audit -f Cargo.lock` (install: `cargo install cargo-audit`) — run from
       `src-tauri/` so it picks up `.cargo/audit.toml`. Expect a **clean exit** (only the
-      "allowed warnings": as of 26.11.3 seven: `glib`, `paste`, `proc-macro-error`
-      and the `zbus`/`zvariant` family, all Linux or build-time crates of Tauri's
-      stack and none actionable, and `chrono` (RUSTSEC-2026-0543, unmaintained
-      since 2026-11-17), which is in the lockfile only as an optional dependency
-      of `serde_with` and is compiled for no target: `cargo tree --target all -i
-      chrono` prints nothing. Re-check that at each release; output there means
-      it is built and needs replacing). If `cargo audit` reports a
+      "allowed warnings": since Tauri 2.13 (2026-12-21) four: `paste` and the
+      `zbus`/`zvariant` family, all Linux or build-time crates of Tauri's
+      stack and none actionable). If `cargo audit` reports a
       new, non-allow-listed vulnerability, that is a real release blocker: do not add it to
       `.cargo/audit.toml` without recording, next to the entry, why it was reviewed and
       accepted and under which condition it is revisited (its ignore list is empty
@@ -1057,7 +1053,8 @@ each Windows key at its architecture's installer, and names no `-msi` key.
 Both Windows `-nsis` entries must match the URL and signature of their
 corresponding generic entries. Both macOS entries must describe the same
 universal archive, including any `-app` aliases present. The verifier also
-matches the URLs to this repository and tag, checks the release asset list
+matches each URL to the API address of an asset of this release (what
+`tauri-action` writes since v1.0, instead of a `releases/download/` URL)
 and compares each signature with the uploaded .sig file. To repeat that
 check after publication, run these commands from the repository root with
 TAG_NAME set to the published tag.
@@ -1068,15 +1065,15 @@ TAG_NAME set to the published tag.
   dir=$(mktemp -d)
   repo=$(gh repo view --json nameWithOwner --jq .nameWithOwner)
   gh release download "$TAG_NAME" --pattern latest.json --pattern '*.sig' --dir "$dir"
-  gh release view "$TAG_NAME" --json assets --jq '.assets[].name' > "$dir/assets.txt"
+  gh release view "$TAG_NAME" --json assets --jq '.assets[] | [.name, .apiUrl] | @tsv' > "$dir/assets.txt"
   node tools/verify-updater-manifest.mjs "$TAG_NAME" "$repo" "$dir" < "$dir/latest.json"
 )
 ```
 
 - [ ] The release lists eight assets: `latest.json`, the `.dmg`, the
       `_x64-setup.exe` and its `.sig`, the `_arm64-setup.exe` and its `.sig`,
-      and the `.app.tar.gz` and its `.sig`. There
-      is no `.msi`. **No `latest.json` means no update reaches anyone** — the
+      and the `_universal.app.tar.gz` (with the version in its name since
+      `tauri-action` v1.0) and its `.sig`. There is no `.msi`. **No `latest.json` means no update reaches anyone** — the
       most likely cause is a missing/empty signing secret, since `tauri-action`
       logs "Signature not found for the updater JSON. Skipping upload..." and
       still finishes green.
@@ -1085,8 +1082,9 @@ TAG_NAME set to the published tag.
       `windows-x86_64` and `windows-aarch64` keys.
       A manifest with only one platform means the release matrix raced (see the
       `max-parallel: 1` comment in `release.yml`) — re-run the missing leg.
-- [ ] The `windows-x86_64` and `windows-x86_64-nsis` URLs both point at the
-      `_x64-setup.exe`, the `windows-aarch64` and `windows-aarch64-nsis` URLs at
+- [ ] By their asset ids (`gh release view "$TAG_NAME" --json assets` lists
+      each `apiUrl`), the `windows-x86_64` and `windows-x86_64-nsis` URLs both
+      point at the `_x64-setup.exe`, the `windows-aarch64` and `windows-aarch64-nsis` URLs at
       the `_arm64-setup.exe`, and there is no `-msi` key. An MSI update on
       top of an NSIS install creates a second parallel installation instead of
       upgrading.
@@ -1153,16 +1151,14 @@ release, or version file behind on an older value.
 Every pin in `src-tauri/Cargo.toml` carries its own why/when-to-revisit comment
 inline — that's the source of truth on the Rust side. `package.json` has no
 comment syntax, so anything pinned there is documented here instead. Keep
-`@tauri-apps/api` on 2.12.x while the Rust crate resolves to 2.12.x.
-Tauri's bundler requires matching major and minor versions. With Rust Tauri
-2.13.0, WebKitGTK 3 requires gdk-sys 0.19 while the drag plugin requires
-0.18. Cargo refuses the two native links even for macOS and Windows builds.
-Recheck the Rust graph when the drag plugin updates, then move both sides together.
-`@tauri-apps/plugin-dialog` is held on `~2.8.4` for the same reason: its 2.9.0
-needs `@tauri-apps/api ^2.13` on npm and `tauri ^2.13` on the Rust side, so a
-plain `npm update` installed a nested `@tauri-apps/api` 2.13.0 and an npm plugin
-one minor ahead of the Rust `tauri-plugin-dialog` 2.8.4 (2026-12-05). Move it
-with the Tauri 2.13 step.
+`@tauri-apps/api` on 2.13.x while the Rust crate resolves to 2.13.x.
+Tauri's bundler requires matching major and minor versions. A Tauri minor can
+move the Linux GTK crates, and `tauri-plugin-drag` links the same native
+library: until its 2.2.0 (2026-12-15) Cargo refused Tauri 2.13, even for macOS
+and Windows builds. Check the plugin's `drag` crate before the next minor.
+`@tauri-apps/plugin-dialog` is held on `~2.9.0` for the same reason: a plain
+`npm update` once installed it with a nested `@tauri-apps/api` one minor ahead of
+the Rust `tauri-plugin-dialog` (2026-12-05). Move both sides together.
 
 One major is held back on purpose, and `npm outdated` lists it:
 

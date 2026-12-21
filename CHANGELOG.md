@@ -6,6 +6,16 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project uses [CalVer](https://calver.org/) `YY.M.MICRO` versioning
 (see [BUILD.md](BUILD.md#version-management)).
 
+## [26.12.5] - Unreleased
+
+### Changed
+
+- Updated Tauri to 2.13, with the dialog plugin 2.9 and the drag plugin 2.2.
+- The macOS update archive on the release page carries the version in its name,
+  and an installed ScreenPick downloads updates through GitHub's API address for
+  the file. The signature check is unchanged.
+- Type checking runs on TypeScript 7.1.
+
 ## [26.12.4] - 2026-12-12
 
 ### Fixed

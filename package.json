@@ -35,8 +35,8 @@
   "dependencies": {
     "@crabnebula/tauri-plugin-drag": "^2.1.0",
     "@lucide/svelte": "^1.46.0",
-    "@tauri-apps/api": "~2.12.5",
-    "@tauri-apps/plugin-dialog": "~2.8.4",
+    "@tauri-apps/api": "~2.13.0",
+    "@tauri-apps/plugin-dialog": "~2.9.0",
     "@tauri-apps/plugin-log": "^2.9.1",
     "@tauri-apps/plugin-process": "^2.3.1",
     "@tauri-apps/plugin-updater": "^2.11.0"
@@ -47,7 +47,7 @@
     "@sveltejs/kit": "^3.0.1",
     "@sveltejs/ts-content-mapper": "^0.2.1",
     "@sveltejs/vite-plugin-svelte": "^7.3.0",
-    "@tauri-apps/cli": "^2.11.4",
+    "@tauri-apps/cli": "^2.13.1",
     "@testing-library/svelte": "^5.4.2",
     "@types/node": "^26.6.6",
     "@typescript/native": "npm:typescript@^7.1.2",
