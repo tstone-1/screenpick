@@ -78,7 +78,8 @@ ScreenPick is an open-source cross-platform screenshot, annotation, and screen u
 - Frontend dev server: `npm run dev`
 - Tauri desktop dev app: `npm run tauri dev`
 - Frontend build: `npm run build`
-- Gate before every commit: `npm run check` runs `typecheck` (svelte-check, tsgo and classic),
+- Gate before every commit: `npm run check` runs `typecheck` (svelte-check, tsgo and classic,
+  through `tools/svelte-check.mjs`, which fails a run that exits 0 without saying it finished),
   `lint` (ESLint, type-aware, `--max-warnings 0`), `format:check` (Prettier) and `deadcode`
   (knip). `npm run format` applies Prettier. `npm run check:rust` runs `cargo fmt --check` and
   clippy exactly as CI does.

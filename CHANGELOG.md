@@ -6,6 +6,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project uses [CalVer](https://calver.org/) `YY.M.MICRO` versioning
 (see [BUILD.md](BUILD.md#version-management)).
 
+## [Unreleased]
+
+### Changed
+
+- The type check fails when `svelte-check` stops without saying that it finished.
+  Its exit code alone could report such a run as passed.
+
 ## [26.12.5] - 2026-12-22
 
 ### Fixed
