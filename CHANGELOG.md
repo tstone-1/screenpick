@@ -8,6 +8,12 @@ and this project uses [CalVer](https://calver.org/) `YY.M.MICRO` versioning
 
 ## [26.12.5] - Unreleased
 
+### Fixed
+
+- On Windows, ScreenPick ignores WebView2 environment settings inherited from the
+  program that opened it. They could enable remote debugging or change the
+  browser runtime or profile. Administrator policies still apply.
+
 ### Changed
 
 - Updated Tauri to 2.13, with the dialog plugin 2.9 and the drag plugin 2.2.

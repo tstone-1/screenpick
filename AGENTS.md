@@ -154,6 +154,12 @@ ScreenPick is an open-source cross-platform screenshot, annotation, and screen u
   `target\release\screenpick.exe`; the failure only surfaces after the full compile).
 - The maintainer's custody notes for the signing material and the export
   commands live in the untracked, gitignored `AGENTS.local.md` at the repo root.
+- On Windows, `main()` removes every inherited `WEBVIEW2_*` variable before Tauri
+  starts (`webview_env.rs`), because a launcher could otherwise choose the runtime
+  and profile or open a debugging port on the page that holds the captures. Only a
+  debug build with the `checks` feature keeps them, for local inspection; an
+  `--all-features` release does not. `tests/webview_startup.rs` compiles the real
+  `main.rs` with `run()` replaced, so it runs on Windows too.
 - *Windows HDR capture* - advanced-color displays go through float scRGB WGC normalised by the SDR white level; xcap's 8-bit output clips; reproduce with the failing window, using the color probe.
 - *Verifying capture-backend changes* - use the color probe through `capture_backend`, not the picker overlay or `Window::capture_image()`, and look at the output PNGs.
 - *The updater's minisign private key* - the most safety-critical secret: losing it orphans every installed copy. Never print it; rotation is in BUILD.md.

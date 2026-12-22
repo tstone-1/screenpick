@@ -6,6 +6,10 @@ authors = ["tstone-1"]
 license = "MIT"
 edition = "2021"
 
+[features]
+# Local WebView2 inspection only. Ignored unless debug assertions are enabled.
+checks = []
+
 # See more keys and their definitions at https://doc.rust-lang.org/cargo/reference/manifest.html
 
 [lib]
