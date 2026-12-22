@@ -6,7 +6,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project uses [CalVer](https://calver.org/) `YY.M.MICRO` versioning
 (see [BUILD.md](BUILD.md#version-management)).
 
-## [26.12.5] - Unreleased
+## [26.12.5] - 2026-12-22
 
 ### Fixed
 
@@ -21,6 +21,7 @@ and this project uses [CalVer](https://calver.org/) `YY.M.MICRO` versioning
   and an installed ScreenPick downloads updates through GitHub's API address for
   the file. The signature check is unchanged.
 - Type checking runs on TypeScript 7.1.
+- Updated frontend and Rust dependencies within their ranges.
 
 ## [26.12.4] - 2026-12-12
 

@@ -14,22 +14,14 @@ import { tick } from "svelte";
 import EditorStage from "./EditorStage.svelte";
 import { editor, type RecentCapture } from "./editor.svelte";
 
-// jsdom has no PointerEvent constructor and doesn't implement the pointer
-// capture API at all (a long-standing jsdom gap:
-// https://github.com/jsdom/jsdom/issues/2527) — EditorStage's pointer
-// handlers call set/release/hasPointerCapture unconditionally, so without
-// this polyfill every pointer gesture throws "not a function" the instant it
-// starts, before any of the tool logic under test even runs.
+// jsdom's pointer capture knows one mouse and throws NotFoundError for every
+// other pointer id (since 31.3; before that it had none), so a gesture the test
+// dispatches would stop before the tool logic runs. Always replace it: stubs
+// installed only when the method is missing stopped applying with 31.3.
 beforeAll(() => {
-  if (!HTMLElement.prototype.setPointerCapture) {
-    HTMLElement.prototype.setPointerCapture = vi.fn();
-  }
-  if (!HTMLElement.prototype.releasePointerCapture) {
-    HTMLElement.prototype.releasePointerCapture = vi.fn();
-  }
-  if (!HTMLElement.prototype.hasPointerCapture) {
-    HTMLElement.prototype.hasPointerCapture = vi.fn().mockReturnValue(false);
-  }
+  HTMLElement.prototype.setPointerCapture = vi.fn();
+  HTMLElement.prototype.releasePointerCapture = vi.fn();
+  HTMLElement.prototype.hasPointerCapture = vi.fn().mockReturnValue(false);
 });
 
 afterEach(() => {

@@ -27,16 +27,11 @@ vi.mock("./bindings", () => ({
 
 import WindowSelectorPage from "../routes/window-selector/+page.svelte";
 
-// The route itself never calls the pointer capture API, but keep the jsdom gap
-// (https://github.com/jsdom/jsdom/issues/2527) covered so a future capture call
-// in this route fails as a red test rather than a thrown "not a function".
+// The route itself never calls the pointer capture API. Stubbed as in
+// EditorStage.component.test.ts, so a future call does not meet jsdom's own.
 beforeAll(() => {
-  if (!HTMLElement.prototype.setPointerCapture) {
-    HTMLElement.prototype.setPointerCapture = vi.fn();
-  }
-  if (!HTMLElement.prototype.releasePointerCapture) {
-    HTMLElement.prototype.releasePointerCapture = vi.fn();
-  }
+  HTMLElement.prototype.setPointerCapture = vi.fn();
+  HTMLElement.prototype.releasePointerCapture = vi.fn();
 });
 
 afterEach(() => {

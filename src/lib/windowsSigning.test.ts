@@ -407,7 +407,8 @@ describe("release workflow gates", () => {
       Object.entries(platforms).map(([key, entry]) => [key, other(entry)]),
     );
     expect(verify(moved).status).toBe(1);
-  });
+    // Starts node once per case; 5 s was not enough on a loaded computer.
+  }, 30_000);
 
   // The Apple secrets are optional so that a fork can build. In this
   // repository a missing one is a mistake, and the notarization check further

@@ -28,18 +28,11 @@ vi.mock("./bindings", () => ({
 
 import RegionSelectorPage from "../routes/region-selector/+page.svelte";
 
-// jsdom implements neither PointerEvent nor the pointer capture API
-// (https://github.com/jsdom/jsdom/issues/2527); the route calls
-// set/releasePointerCapture unconditionally, so without these the very first
-// pointerdown throws before any selection logic runs. Same polyfill as
-// EditorStage.component.test.ts.
+// jsdom's pointer capture refuses the ids these tests use; same stubs, always
+// installed, as in EditorStage.component.test.ts.
 beforeAll(() => {
-  if (!HTMLElement.prototype.setPointerCapture) {
-    HTMLElement.prototype.setPointerCapture = vi.fn();
-  }
-  if (!HTMLElement.prototype.releasePointerCapture) {
-    HTMLElement.prototype.releasePointerCapture = vi.fn();
-  }
+  HTMLElement.prototype.setPointerCapture = vi.fn();
+  HTMLElement.prototype.releasePointerCapture = vi.fn();
 });
 
 afterEach(() => {
