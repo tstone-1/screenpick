@@ -361,3 +361,14 @@ merge their groups and expose the text. Keep the boundary on the following
 mark with `startsGroup` and move it forward if that mark is removed.
 Older readers ignore this optional field. A JSON round trip cannot show
 whether the text remains covered. Check the exported pixels and stage.
+
+## A jsdom stub installed only when the method is missing
+
+Three component tests stubbed `setPointerCapture` and its siblings behind
+`if (!HTMLElement.prototype.setPointerCapture)`. jsdom 31.3.0 added its own
+versions, which know one mouse and throw `NotFoundError` for every other pointer
+id. The stubs stopped applying without a word, and a test using pointer id 7 hit
+the real ones. The exception was uncaught inside an event handler, so all 652
+tests passed and only the exit code was 1 (2026-12-22). The stubs are now
+installed always. The app was not at fault: in a browser the pointer of a
+running event is active.

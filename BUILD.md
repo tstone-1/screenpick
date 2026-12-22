@@ -800,6 +800,12 @@ The same installer, update and capture checks passed for 26.12.0 to
 System Events, assign `entire contents of window 1` to a list first, then
 iterate over the list and read each button's name.
 
+26.12.5 is the first release built with `tauri-action` v1, whose `latest.json`
+names GitHub API addresses. Downloaded from those with
+`Accept: application/octet-stream`, which the updater in 26.12.4 sends, the two
+Windows installers and the macOS archive matched the release's SHA-256 digests.
+An in-app update from 26.12.4 through them has not been seen yet.
+
 Native testing on Windows ARM64 and installing ARM64 over an existing x64
 copy on an ARM PC remain unverified.
 
@@ -1040,6 +1046,15 @@ A draft left behind by a failed leg is deleted, never published. The matrix is
 `fail-fast: false`, so the other legs' assets stay in that draft, and the
 manifest job is skipped rather than red; a draft without it has no
 `latest.json` and updates nobody.
+
+**A leg that never got a machine is rerun, and its draft is kept.** For 26.12.5
+(2026-12-22) the macOS leg read `cancelled` after 15 minutes: no runner name, no
+steps, and the annotation "The job was not acquired by Runner of type hosted".
+That is GitHub's macOS capacity, not the build. `gh run rerun <run-id> --failed`
+repeated that leg alone, added its files and its `latest.json` entries to the
+draft with the two finished Windows legs, and then ran the manifest check.
+Read the cause first:
+`gh api repos/tstone-1/screenpick/actions/runs/<run-id>/jobs`.
 
 **Updater checks — after publishing the draft, not before.** The endpoint
 resolves `releases/latest`, which ignores drafts and prereleases, so the update

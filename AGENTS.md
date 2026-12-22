@@ -120,6 +120,7 @@ ScreenPick is an open-source cross-platform screenshot, annotation, and screen u
   `lib.rs`, `capture.rs`, `settings.rs`, `region.rs`, etc. A green Windows
   `cargo test` only covers the pure modules — verify the rest with `cargo check`
   (or a real build), not `cargo test`.
+- *A jsdom stub installed only when the method is missing* - it stops applying the day jsdom gains the method; install it always. Read the exit code of `npm run test:unit`, not only the test count.
 - *Never compare `$state` objects with `===`* - Svelte deep-proxies `$state`, so identity never holds in the app; node-mode tests compile SSR and cannot see it. Identity tests need the jsdom docblock and the live-proxy control.
 
 ## Building & verifying
@@ -228,10 +229,16 @@ The user-facing description is the README's *Command line* section.
   it, so read the exit code through `| Out-Host` or `Start-Process -Wait`.
 - **Driving the app from a script without touching the installed copy:** build
   with another identifier, `npx tauri build --no-bundle --config <file>` where
-  the file holds `{"identifier":"com.tstone1.screenpick.demo"}`. The identifier
-  keys the data directory and the single-instance lock, so that build has its
-  own settings, an empty Recent list, and does not hand its commands to the
-  installed ScreenPick. The installed copy still owns the global shortcuts.
+  the file holds
+  `{"identifier":"com.tstone1.screenpick.demo","productName":"ScreenPickDemo"}`.
+  The identifier keys the data directory and the single-instance lock, so that
+  build has its own settings and Recent list and does not hand its commands to
+  the installed ScreenPick. The product name keys the Windows autostart entry:
+  without it, startup refreshes the installed copy's entry to point at the demo.
+  The demo takes every global shortcut the installed copy has not registered.
+- **To drive that build's window over CDP**, build it with `--debug --features
+  checks` and start it with `WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS=--remote-debugging-port=<n>`.
+  The release build ignored the same variable (port closed, 2026-12-22).
 
 ## Platform Notes
 
