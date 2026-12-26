@@ -45,6 +45,8 @@ export const commands = {
 	windowRectAtPoint: (x: number | null, y: number | null) => typedError<WindowBounds | null, string>(__TAURI_INVOKE("window_rect_at_point", { x, y })),
 	cancelWindowSelection: () => typedError<null, string>(__TAURI_INVOKE("cancel_window_selection")),
 	startScreenSelection: (id: number) => typedError<null, string>(__TAURI_INVOKE("start_screen_selection", { id })),
+	startDelayedScreenCapture: (id: number, fromShortcut: boolean) => typedError<null, string>(__TAURI_INVOKE("start_delayed_screen_capture", { id, fromShortcut })),
+	cancelDelayedCapture: () => typedError<null, string>(__TAURI_INVOKE("cancel_delayed_capture")),
 	/**
 	 *  Capture the display under the mouse cursor immediately, with no picker UI.
 	 * 
@@ -117,6 +119,7 @@ export type CaptureSettings_Deserialize = {
 	playCaptureSound?: boolean,
 	autoOpenEditor?: boolean,
 	bringToFrontOnHotkeyCapture?: boolean,
+	captureDelaySeconds?: number,
 	closeToTray?: boolean,
 	checkForUpdatesOnStartup?: boolean,
 	lastRunVersion?: string | null,
@@ -130,6 +133,7 @@ export type CaptureSettings_Serialize = {
 	playCaptureSound: boolean,
 	autoOpenEditor: boolean,
 	bringToFrontOnHotkeyCapture: boolean,
+	captureDelaySeconds: number,
 	closeToTray: boolean,
 	checkForUpdatesOnStartup: boolean,
 	lastRunVersion: string | null,

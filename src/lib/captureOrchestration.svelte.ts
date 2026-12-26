@@ -37,7 +37,7 @@ const CAPTURE_WATCHDOG_MS = 60_000;
 // without a table entry is a compile error (a missing `Record` key). A mode
 // added only in Rust fails the shared captureModeIds.json fixture check.
 // The runtime guard also reports unknown modes in the log and status line.
-type KnownCaptureModeId = "region" | "window" | "screen" | "screen-pick" | "qr";
+type KnownCaptureModeId = "region" | "window" | "screen" | "screen-delay" | "screen-pick" | "qr";
 
 // A start either hands the interaction to an overlay — the shot arrives later
 // as a `CaptureCompleted` event, so the pending flag stays up — or captures
@@ -100,6 +100,18 @@ const captureDispatch: Record<KnownCaptureModeId, CaptureModeDispatch> = {
     }),
     cancel: () => commands.cancelScreenSelection(),
   },
+  "screen-delay": {
+    // The display under the cursor, once the countdown is over. Rust reads the
+    // delay from the settings, shows the badge and hides this window meanwhile.
+    activity: () => "Countdown running. Click it to cancel.",
+    start: async (source, id) => ({
+      kind: "pending",
+      result: await commands.startDelayedScreenCapture(id, source === "shortcut"),
+    }),
+    // Not cancelScreenSelection, which always brings this window forward: a
+    // countdown started by a shortcut leaves it where it was.
+    cancel: () => commands.cancelDelayedCapture(),
+  },
   "screen-pick": {
     // Dedicated "choose a display" path (its own hotkey + in-app fallback):
     // always opens the picker overlays.
@@ -134,6 +146,9 @@ export class CaptureOrchestration {
   }
 
   capturePending = $state(false);
+  #pendingMode = $state<string | null>(null);
+  // While this holds, requesting the delayed mode again cancels it.
+  countdownRunning = $derived(this.capturePending && this.#pendingMode === "screen-delay");
   dismissedConflicts = $state(false);
   // macOS Screen Recording (TCC) permission state, polled from the backend
   // (`screen_recording_access`, which never prompts). Default granted so the
@@ -166,7 +181,6 @@ export class CaptureOrchestration {
   #pendingSource: CaptureSource | null = null;
 
   #captureWatchdog: ReturnType<typeof setTimeout> | null = null;
-  #pendingMode: string | null = null;
 
   get isMac(): boolean {
     return isMacPlatform;
@@ -268,7 +282,10 @@ export class CaptureOrchestration {
   }
 
   async requestCapture(modeId: string, source: CaptureSource) {
-    if (this.capturePending) return;
+    if (this.capturePending) {
+      if (this.countdownRunning && modeId === "screen-delay") await this.#stopCountdown();
+      return;
+    }
     const mode = this.captureModes.find((entry) => entry.id === modeId);
     // A native picker releases its session before capture I/O completes.
     // The watchdog may have admitted another request before the result arrives.
@@ -308,6 +325,17 @@ export class CaptureOrchestration {
       }
     } catch (error) {
       if (this.#owns(id)) this.#failCapture(error instanceof Error ? error.message : null);
+    }
+  }
+
+  // Only asks: the pending flag drops when Rust reports the end, after it has
+  // put the main window back.
+  async #stopCountdown() {
+    try {
+      const result = await commands.cancelDelayedCapture();
+      if (result.status === "error") statusLine.set(result.error);
+    } catch (error) {
+      logError("Cancelling the countdown failed", error);
     }
   }
 
@@ -362,7 +390,8 @@ export class CaptureOrchestration {
         if (this.#isRegisteredAccelerator(accelerator, mode.id)) continue;
         if (acceleratorMatches(event, accelerator, this.isMac)) {
           event.preventDefault();
-          void this.requestCapture(mode.id, "fallback");
+          // A held key would start a countdown and cancel it again.
+          if (!event.repeat) void this.requestCapture(mode.id, "fallback");
           return true;
         }
       }

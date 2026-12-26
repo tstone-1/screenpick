@@ -419,3 +419,26 @@ Tauri sends a request as raw bytes only when the payload itself is a
 generated `commands.*` build, the bytes become a JSON array of decimal numbers,
 several times their size. `import_image` therefore reads the request body
 (`ImageBytes`) and `importImage` in `editorCommands.ts` calls `invoke` directly.
+
+## The countdown badge must never take the focus
+
+`start_delayed_screen_capture` (`screen_picker.rs`) exists so that a menu or a
+tooltip can be set up before the picture. Either closes when another window is
+activated, so the badge is built with `focused(false)` and `focusable(false)` and
+is shown through `set_background_window_visible`. It has to be hidden through the
+same function: tao is not told that the window is visible, so `hide()` returns
+without doing anything and the badge would be in the picture.
+
+- There is no Escape. The page has no focus to receive it, and a global Escape
+  would be taken from the menu that is being set up. A click on the badge or a
+  second request for the same mode cancels.
+- There is no default shortcut: a global chord is taken from every other program.
+- The command waits for the end of the countdown itself. A cancel or a closed
+  badge only releases the session; the waiting command puts the main window back
+  and sends the terminal event. The mode has its own cancel command because
+  `cancel_screen_selection` always brings the main window forward.
+- The display is chosen when the picture is taken, not when the countdown starts,
+  and the badge moves to the display under the cursor so that this is visible.
+- On macOS the badge is placed in display points. tao converts a physical position
+  with the scale of the display the window is still on, which is wrong when it
+  moves between displays of different scale.

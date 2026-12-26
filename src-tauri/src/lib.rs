@@ -3,6 +3,7 @@ mod atomic_write;
 mod capture_backend;
 #[cfg(target_os = "windows")]
 mod capture_color;
+mod capture_delay;
 mod capture_modes;
 mod capture_trust;
 mod cli;
@@ -361,6 +362,8 @@ fn specta_builder() -> Builder<tauri::Wry> {
             window_picker::window_rect_at_point,
             window_picker::cancel_window_selection,
             screen_picker::start_screen_selection,
+            screen_picker::start_delayed_screen_capture,
+            screen_picker::cancel_delayed_capture,
             screen_picker::capture_screen_under_cursor,
             screen_picker::list_screens_for_selection,
             screen_picker::finish_screen_selection,

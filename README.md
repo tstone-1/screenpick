@@ -20,6 +20,8 @@ it. It contacts GitHub to check for updates and download an update you choose to
 
 - **Capture modes** — region select, window pick (click the window you want),
   full screen, pick-a-display, and a screen color picker.
+- **Delayed capture** - a countdown of 3, 5 or 10 seconds before the full-screen
+  capture, to open a menu or a tooltip first. Click the countdown to cancel.
 - **QR reader** - drag around a QR code on screen (or use Read QR in the
   editor) to copy its text; links get an Open button and never open by
   themselves.
@@ -184,12 +186,15 @@ stream-deck button can drive it.
 screenpick capture region        # open the region selector
 screenpick capture window        # capture the active window
 screenpick capture screen        # capture the display under the cursor
+screenpick capture screen-delay  # the same after a countdown; again to cancel
 screenpick capture screen-pick   # open the display picker
 screenpick capture qr            # scan a QR code in a selected region
 ```
 
 These do what the mode's global shortcut does, in the running ScreenPick. If it
-is not running, the command starts it in the tray first.
+is not running, the command starts it in the tray first. `screen-delay` waits as
+long as chosen in the capture list and has no shortcut until you give it one in
+Settings.
 
 With `--output`, the capture is taken at once, without any window, and written
 to a PNG. ScreenPick does not need to be running, and the capture does not

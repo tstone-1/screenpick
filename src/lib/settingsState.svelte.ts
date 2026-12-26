@@ -30,12 +30,17 @@ import { errorText } from "./errorText";
 import { statusLine } from "./statusLine.svelte";
 import { acceleratorKey } from "./shortcutRecording";
 
+// The delays Rust accepts (CAPTURE_DELAYS in capture_delay.rs); it replaces any
+// other value by the default.
+export const CAPTURE_DELAYS = [3, 5, 10];
+
 const defaultSettings: CaptureSettings = {
   saveDirectory: null,
   copyToClipboard: false,
   playCaptureSound: false,
   autoOpenEditor: true,
   bringToFrontOnHotkeyCapture: false,
+  captureDelaySeconds: 5,
   closeToTray: false,
   checkForUpdatesOnStartup: true,
   shortcutOverrides: {},
@@ -298,6 +303,13 @@ export class SettingsState {
   ) {
     await this.#enqueueSettingsTask(async () => {
       this.settings = { ...this.settings, [key]: !this.settings[key] };
+      await this.#saveAndApplySettings();
+    });
+  }
+
+  async setCaptureDelay(seconds: number) {
+    await this.#enqueueSettingsTask(async () => {
+      this.settings = { ...this.settings, captureDelaySeconds: seconds };
       await this.#saveAndApplySettings();
     });
   }

@@ -70,6 +70,15 @@ pub(crate) fn capture_modes() -> &'static Vec<CaptureMode> {
                 label: "Screen".to_string(),
                 accelerators: owned(default_accelerators::SCREEN),
             },
+            // The display under the cursor, after a countdown (screen_picker.rs).
+            // No default shortcut: a global chord is taken from every other
+            // program, and the button is enough for a mode one starts at leisure.
+            // It can be given one in Settings.
+            CaptureMode {
+                id: "screen-delay".to_string(),
+                label: "Delayed screen".to_string(),
+                accelerators: Vec::new(),
+            },
             // Opens the display picker. The plain "screen" hotkey captures the
             // display under the cursor instantly (no focus-stealing UI, so an
             // open context menu survives); this dedicated mode is the explicit

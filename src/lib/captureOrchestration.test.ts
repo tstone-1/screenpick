@@ -30,6 +30,8 @@ const commandsMock = vi.hoisted(() => ({
   startWindowSelection: vi.fn(),
   startScreenSelection: vi.fn(),
   startQrScan: vi.fn(),
+  startDelayedScreenCapture: vi.fn(),
+  cancelDelayedCapture: vi.fn(),
   captureScreenUnderCursor: vi.fn(),
   cancelRegionSelection: vi.fn(),
   cancelWindowSelection: vi.fn(),
@@ -101,6 +103,7 @@ const modes: CaptureMode[] = [
     accelerators: ["CommandOrControl+Shift+W", "CommandOrControl+Alt+W"],
   },
   { id: "screen", label: "Screen", accelerators: ["CommandOrControl+Shift+S"] },
+  { id: "screen-delay", label: "Delayed screen", accelerators: [] },
   { id: "screen-pick", label: "Pick display", accelerators: ["CommandOrControl+Shift+Alt+S"] },
   { id: "qr", label: "Scan QR", accelerators: ["CommandOrControl+Shift+Alt+R"] },
 ];
@@ -499,6 +502,7 @@ describe("requestCapture", () => {
     commandsMock.startWindowSelection.mockResolvedValue({ status: "ok", data: null });
     commandsMock.startScreenSelection.mockResolvedValue({ status: "ok", data: null });
     commandsMock.startQrScan.mockResolvedValue({ status: "ok", data: null });
+    commandsMock.startDelayedScreenCapture.mockResolvedValue({ status: "ok", data: null });
 
     expect(modes.map((mode) => mode.id)).toEqual(nativeModes);
     for (const mode of modes) {
@@ -544,6 +548,63 @@ describe("requestCapture", () => {
     expect(editorMock.ingestWithoutOpening).not.toHaveBeenCalled();
     teardown();
     qrReader.dismiss();
+  });
+
+  it("cancels a running countdown when the delayed capture is requested again", async () => {
+    commandsMock.startDelayedScreenCapture.mockResolvedValue({ status: "ok", data: null });
+    commandsMock.cancelDelayedCapture.mockResolvedValue({ status: "ok", data: null });
+    const o = new CaptureOrchestration();
+    const teardown = o.setup();
+    await vi.waitFor(() => expect(o.captureModes).toEqual(modes));
+    expect(o.countdownRunning).toBe(false);
+
+    await o.requestCapture("screen-delay", "shortcut");
+    const id = commandsMock.startDelayedScreenCapture.mock.calls[0][0] as number;
+    expect(commandsMock.startDelayedScreenCapture).toHaveBeenLastCalledWith(id, true);
+    expect(o.countdownRunning).toBe(true);
+
+    // Another mode neither starts nor ends anything.
+    await o.requestCapture("region", "shortcut");
+    expect(commandsMock.startRegionSelection).not.toHaveBeenCalled();
+    expect(commandsMock.cancelDelayedCapture).not.toHaveBeenCalled();
+
+    await o.requestCapture("screen-delay", "shortcut");
+    expect(commandsMock.startDelayedScreenCapture).toHaveBeenCalledOnce();
+    expect(commandsMock.cancelDelayedCapture).toHaveBeenCalledOnce();
+    // Still pending until Rust has put the window back and says so.
+    expect(o.capturePending).toBe(true);
+    const onCancelled = eventsMock.captureCancelled.listen.mock.calls[0][0] as (event: {
+      payload: unknown;
+    }) => void;
+    onCancelled({ payload: [id, "Delayed capture cancelled."] });
+    expect(o.countdownRunning).toBe(false);
+    expect(statusLine.message).toBe("Delayed capture cancelled.");
+
+    await o.requestCapture("screen-delay", "button");
+    expect(commandsMock.startDelayedScreenCapture).toHaveBeenLastCalledWith(id + 1, false);
+    teardown();
+  });
+
+  it("does not cancel another capture when the delayed one is requested", async () => {
+    commandsMock.startRegionSelection.mockResolvedValue({ status: "ok", data: null });
+    const o = new CaptureOrchestration();
+    o.captureModes = modes;
+    await o.requestCapture("region", "button");
+    await o.requestCapture("screen-delay", "shortcut");
+    expect(commandsMock.cancelDelayedCapture).not.toHaveBeenCalled();
+    expect(commandsMock.startDelayedScreenCapture).not.toHaveBeenCalled();
+  });
+
+  it("takes a held in-app shortcut as one request", async () => {
+    commandsMock.startDelayedScreenCapture.mockResolvedValue({ status: "ok", data: null });
+    const o = new CaptureOrchestration();
+    o.captureModes = modes;
+    o.settingsStore.effectiveAccelerators = { "screen-delay": ["CommandOrControl+Shift+9"] };
+    const press = keyEvent({ code: "Digit9", shiftKey: true, ...commandOrControl(o) });
+    expect(o.handleFallbackShortcut(press)).toBe(true);
+    await vi.waitFor(() => expect(o.countdownRunning).toBe(true));
+    expect(o.handleFallbackShortcut({ ...press, repeat: true })).toBe(true);
+    expect(commandsMock.cancelDelayedCapture).not.toHaveBeenCalled();
   });
 
   it("logs and clears pending for a mode id with no dispatch entry", async () => {
@@ -748,6 +809,16 @@ describe("capture watchdog", () => {
     expect(commandsMock.cancelRegionSelection).toHaveBeenCalledTimes(2);
     expect(commandsMock.cancelWindowSelection).toHaveBeenCalledOnce();
     expect(qr.capturePending).toBe(false);
+
+    commandsMock.startDelayedScreenCapture.mockResolvedValue({ status: "ok", data: null });
+    commandsMock.cancelDelayedCapture.mockResolvedValue({ status: "ok", data: null });
+    const delayed = new CaptureOrchestration();
+    delayed.captureModes = modes;
+    await delayed.requestCapture("screen-delay", "button");
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(commandsMock.cancelDelayedCapture).toHaveBeenCalledOnce();
+    expect(commandsMock.cancelScreenSelection).not.toHaveBeenCalled();
+    expect(delayed.capturePending).toBe(false);
   });
 });
 

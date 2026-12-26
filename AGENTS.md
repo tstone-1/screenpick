@@ -192,6 +192,10 @@ ScreenPick is an open-source cross-platform screenshot, annotation, and screen u
 - *What a paste means* - the clipboard change counter tells ScreenPick's own image from a foreign one, so the last copy wins; every clipboard image write must go through `set_clipboard_image`.
 - *Bytes cross IPC as numbers unless they are the whole body* - a `Uint8Array` inside an arguments object becomes a JSON number array; `import_image` takes the raw body.
 
+## Delayed capture
+
+- *The countdown badge must never take the focus* - show and hide it only through `set_background_window_visible`; no Escape and no default shortcut on purpose; the waiting command alone ends the session.
+
 ## QR reader
 
 - **The Scan QR mode (`qr`) is the region overlay with another purpose.**

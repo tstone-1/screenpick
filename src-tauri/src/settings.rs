@@ -11,6 +11,7 @@ use specta::Type;
 use tauri::{AppHandle, Manager};
 
 use crate::atomic_write::write_atomic;
+use crate::capture_delay::{offered_delay, DEFAULT_CAPTURE_DELAY};
 use crate::path_utils::strip_verbatim_prefix;
 use crate::updates::UpdateTransition;
 
@@ -43,6 +44,8 @@ pub(crate) struct CaptureSettings {
     pub(crate) auto_open_editor: bool,
     #[serde(default)]
     pub(crate) bring_to_front_on_hotkey_capture: bool,
+    #[serde(default = "default_capture_delay_seconds")]
+    pub(crate) capture_delay_seconds: u32,
     #[serde(default)]
     pub(crate) close_to_tray: bool,
     #[serde(default = "default_check_for_updates_on_startup")]
@@ -65,6 +68,10 @@ fn default_auto_open_editor() -> bool {
     true
 }
 
+fn default_capture_delay_seconds() -> u32 {
+    DEFAULT_CAPTURE_DELAY
+}
+
 fn default_check_for_updates_on_startup() -> bool {
     true
 }
@@ -78,6 +85,7 @@ impl Default for CaptureSettings {
             play_capture_sound: false,
             auto_open_editor: true,
             bring_to_front_on_hotkey_capture: false,
+            capture_delay_seconds: DEFAULT_CAPTURE_DELAY,
             close_to_tray: false,
             check_for_updates_on_startup: true,
             last_run_version: None,
@@ -411,6 +419,7 @@ fn preserve_backend_owned_fields(
 }
 
 fn sanitize_settings(mut settings: CaptureSettings) -> CaptureSettings {
+    settings.capture_delay_seconds = offered_delay(settings.capture_delay_seconds);
     settings.shortcut_overrides = settings
         .shortcut_overrides
         .into_iter()
@@ -829,6 +838,20 @@ mod tests {
         // Moved, not copied: the next save must not find it in the way.
         assert!(!path.exists());
         std::fs::remove_file(backup).ok();
+    }
+
+    #[test]
+    fn a_capture_delay_that_is_not_offered_becomes_the_default() {
+        // A settings file written before the delay existed.
+        let old: CaptureSettings = serde_json::from_str("{}").unwrap();
+        assert_eq!(old.capture_delay_seconds, 5);
+        for (stored, used) in [(3, 3), (10, 10), (0, 5), (3600, 5)] {
+            let settings = CaptureSettings {
+                capture_delay_seconds: stored,
+                ..CaptureSettings::default()
+            };
+            assert_eq!(sanitize_settings(settings).capture_delay_seconds, used);
+        }
     }
 
     #[test]

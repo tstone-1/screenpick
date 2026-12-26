@@ -33,6 +33,7 @@
   } from "@lucide/svelte";
 
   import { capture, settingsStore } from "#lib/captureOrchestration.svelte.ts";
+  import { CAPTURE_DELAYS } from "#lib/settingsState.svelte.ts";
   import { statusLine } from "#lib/statusLine.svelte.ts";
   import { logError } from "#lib/diagnosticsLog.ts";
   import { dragPreviewDataUrl } from "#lib/dragPreview.ts";
@@ -707,15 +708,37 @@
            so a separate button would be redundant. It still appears in the
            shortcut editor for rebinding. -->
       {#each capture.captureModes.filter((mode) => mode.id !== "screen-pick") as mode (mode.id)}
+        {@const cancels = mode.id === "screen-delay" && capture.countdownRunning}
+        {@const accelerator = capture.activeAccelerator(mode)}
         <button
           class:active={capture.activeCapture === mode.id}
           type="button"
-          disabled={capture.capturePending}
+          disabled={capture.capturePending && !cancels}
           onclick={() => void capture.requestCapture(mode.id, "button")}
         >
-          <span>{mode.label}</span>
-          <kbd>{settingsStore.formatShortcut(capture.activeAccelerator(mode))}</kbd>
+          <span>{cancels ? "Cancel countdown" : mode.label}</span>
+          <!-- A mode without a default shortcut has none to miss. -->
+          {#if accelerator !== null || mode.accelerators.length > 0}
+            <kbd>{settingsStore.formatShortcut(accelerator)}</kbd>
+          {/if}
         </button>
+        {#if mode.id === "screen-delay"}
+          <div class="delay-choice" role="radiogroup" aria-label="Delay before the capture">
+            {#each CAPTURE_DELAYS as seconds (seconds)}
+              <label>
+                <input
+                  type="radio"
+                  name="capture-delay"
+                  value={seconds}
+                  checked={settingsStore.settings.captureDelaySeconds === seconds}
+                  disabled={capture.capturePending}
+                  onchange={() => void settingsStore.setCaptureDelay(seconds)}
+                />
+                {seconds} s
+              </label>
+            {/each}
+          </div>
+        {/if}
       {/each}
     </div>
 
@@ -1196,6 +1219,25 @@
 
   .capture-list button kbd {
     flex-shrink: 0;
+  }
+
+  .delay-choice {
+    display: flex;
+    gap: 14px;
+    padding: 0 10px 4px;
+    color: #66717f;
+    font-size: 12px;
+  }
+
+  .delay-choice label {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+  }
+
+  .delay-choice input {
+    margin: 0;
+    accent-color: #1c7c6d;
   }
 
   .capture-list button:disabled {

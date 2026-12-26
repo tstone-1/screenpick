@@ -10,6 +10,11 @@ and this project uses [CalVer](https://calver.org/) `YY.M.MICRO` versioning
 
 ### Added
 
+- **Delayed screen** captures the display under the cursor after a countdown of 3,
+  5 or 10 seconds, so that a menu or a tooltip can be opened first. The countdown
+  is shown in the corner of that display and is not in the picture. Click it, or
+  request the capture again, to cancel. It has no default shortcut; Settings can
+  give it one. On the command line it is `screenpick capture screen-delay`.
 - Images you already have can be annotated. Drop image files on the window, or
   press Ctrl/Cmd+V to open the image on the clipboard as a new document. PNG,
   JPEG, GIF, WebP, BMP and TIFF files up to 256 MB and about 67 megapixels are

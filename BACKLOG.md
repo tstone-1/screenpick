@@ -33,13 +33,6 @@ On macOS, capture silently produces a black/empty image until the user grants Sc
 
 Remaining: proactive first-run onboarding *before* the first capture attempt (today the banner appears after the first denied capture / on the startup poll).
 
-### 5. Capture-with-delay (countdown)
-Standard feature in every competing tool (Snipping Tool, CleanShot, Shottr). Lets the user set up the UI state being captured — open a menu, hover a tooltip, scrub a video — before the overlay appears.
-
-- New capture mode: "Delayed full screen" with a 3/5/10 s picker.
-- Countdown badge in the corner during the wait.
-- Reuse the existing `PickerSession` lifecycle; only the trigger differs.
-
 ### 6. Pixelate annotation tool
 Blur is implemented but pixelate is the more common redaction style for screenshots showing sensitive data (the rounded blur leaves shape hints; mosaic does not). Recommended as a separate tool rather than a mode toggle on blur, because users reach for them differently.
 
@@ -147,7 +140,7 @@ Sentry or a self-hosted PostHog. Opt-in. Without this, every released version is
 
 Cross-cutting cleanups that do not justify their own backlog entries but should be picked up when adjacent code is touched:
 
-- **Extract `usePickerSession({ onConfirm, onCancel })`** to dedupe the `selectionPending` + Escape + try/finally-around-IPC scaffolding across the four picker routes. The fourth copy proves the pattern is stable, and capture-with-delay should not become a fifth copy.
+- **Extract `usePickerSession({ onConfirm, onCancel })`** to dedupe the `selectionPending` + Escape + try/finally-around-IPC scaffolding across the four picker routes. The fourth copy proves the pattern is stable. (The countdown badge has neither a selection nor Escape and is not a fifth.)
 - **Watch specta's `f64` TypeScript mapping for `WindowBounds`**. Rust already stores plain `f64`, but the generated bindings expose `number | null`, so `windowPickerCommands.ts`'s `StrictWindowBounds` narrowing is load-bearing until specta can emit non-null numeric fields here.
 - **Schema versioning beyond `version: u32`.** Settings now have a version field, but no migration framework. The first time we rename or change a field, add a `migrate(old, version) -> CaptureSettings` function rather than just bumping the number.
 - **Text annotation re-editing.** A placed text annotation's *content* cannot be edited after commit — only its style (color, font size). It needs its own draft/commit flow that re-enters the text input bound to the existing annotation. (Tracked from the `ToolProperties.svelte` text branch.)

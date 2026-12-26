@@ -467,6 +467,17 @@ describe("toggleSetting", () => {
     expect(s.appliedSettings.bringToFrontOnHotkeyCapture).toBe(true);
   });
 
+  it("stores the chosen capture delay and goes back when that fails", async () => {
+    const s = loadedSettings();
+    expect(s.settings.captureDelaySeconds).toBe(5);
+    await s.setCaptureDelay(10);
+    expect(settingsHolder.current.captureDelaySeconds).toBe(10);
+    commandsMock.updateSettings.mockResolvedValueOnce({ status: "error", error: "disk full" });
+    await s.setCaptureDelay(3);
+    expect(s.settings.captureDelaySeconds).toBe(10);
+    expect(statusLine.message).toBe("disk full");
+  });
+
   it("keeps a successful settings write when refreshing shortcut status fails", async () => {
     const s = loadedSettings();
     commandsMock.shortcutStatus.mockRejectedValueOnce(new Error("status unavailable"));
