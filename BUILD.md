@@ -1181,7 +1181,7 @@ One major is held back on purpose, and `npm outdated` lists it:
 
 - **`typescript` 6** — TypeScript 7 is installed as `@typescript/native` for the
   tsgo pass. SvelteKit 3.5.2 and svelte-check 4.8.1 accept 7.1; typescript-eslint
-  8.76.0 requires `<6.1.0` and is what holds 6. Recheck its peer range. Verify
+  8.77.0 requires `<6.1.0` and is what holds 6. Recheck its peer range. Verify
   the build, lint and both type checks before removing the separate 6.x installation.
 
 `@types/node` follows the Node major in `.nvmrc` and the workflows (26 since

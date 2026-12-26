@@ -28,7 +28,7 @@ ScreenPick is an open-source cross-platform screenshot, annotation, and screen u
 - Vite build tooling; Vitest for frontend unit tests, `cargo test` for Rust.
 - npm is the JavaScript package manager for this repo.
 - TypeScript 7 is installed as `@typescript/native` (npm alias); TypeScript 6
-  remains installed because typescript-eslint 8.76 requires `<6.1.0`
+  remains installed because typescript-eslint 8.77 requires `<6.1.0`
   (typescript-eslint#10940). SvelteKit 3.5.2 and svelte-check 4.8.1 accept 7.1.
   TypeScript 7.1 reads `.svelte` files through `@sveltejs/ts-content-mapper`
   (`contentMappers` in `tsconfig.json`). `npm run check` runs both `--tsgo`
