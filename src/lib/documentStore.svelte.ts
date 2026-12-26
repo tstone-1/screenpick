@@ -103,7 +103,7 @@ export type CaptureWorkspaceState = EditorSnapshot & {
 // are throwaway-by-default, so the oldest beyond this are auto-evicted (deleted
 // from disk). Dirty documents — those carrying annotation work — are never
 // auto-evicted; closing one requires explicit user consent.
-const CLEAN_DOCUMENT_RETENTION = 8;
+export const CLEAN_DOCUMENT_RETENTION = 8;
 
 // Identity under which a capture's session workspace is cached: its document id
 // when persisted (stable across crop/cut, which change `path`), else the path

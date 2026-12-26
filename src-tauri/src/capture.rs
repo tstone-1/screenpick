@@ -198,7 +198,10 @@ fn set_clipboard_image(image: DynamicImage) -> Result<(), String> {
         bytes: std::borrow::Cow::Owned(rgba.into_raw()),
     };
     let mut clipboard = arboard::Clipboard::new().map_err(error_message)?;
-    clipboard.set_image(image_data).map_err(error_message)
+    clipboard.set_image(image_data).map_err(error_message)?;
+    drop(clipboard);
+    crate::clipboard_watch::record_own_image();
+    Ok(())
 }
 
 fn ensure_clipboard_dimensions_fit(width: u32, height: u32) -> Result<(), String> {
@@ -867,6 +870,10 @@ fn capture_dir(app: &AppHandle) -> Result<PathBuf, String> {
         });
     }
 
+    cache_capture_dir(app)
+}
+
+fn cache_capture_dir(app: &AppHandle) -> Result<PathBuf, String> {
     let dir = app
         .path()
         .app_cache_dir()
@@ -874,6 +881,26 @@ fn capture_dir(app: &AppHandle) -> Result<PathBuf, String> {
         .join("captures");
     fs::create_dir_all(&dir).map_err(error_message)?;
     Ok(dir)
+}
+
+/// Save an image the user opened as the working copy of a new document. It
+/// goes to the cache even when a save folder is configured: that folder is for
+/// captures, and the user already has this image.
+pub(crate) fn save_imported_image(
+    app: &AppHandle,
+    image: &DynamicImage,
+    title: &str,
+) -> Result<CaptureResult, String> {
+    let dir = cache_capture_dir(app)?;
+    let path = capture_path_in(&dir, "import", &app.asset_protocol_scope())?;
+    image.save(&path).map_err(error_message)?;
+    Ok(CaptureResult {
+        mode: "import".to_string(),
+        title: title.to_string(),
+        path: path.to_string_lossy().into_owned(),
+        width: image.width(),
+        height: image.height(),
+    })
 }
 
 fn capture_path(app: &AppHandle, mode: &str) -> Result<PathBuf, String> {

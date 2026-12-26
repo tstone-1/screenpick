@@ -23,6 +23,9 @@ it. It contacts GitHub to check for updates and download an update you choose to
 - **QR reader** - drag around a QR code on screen (or use Read QR in the
   editor) to copy its text; links get an Open button and never open by
   themselves.
+- **Open images you already have** - drop image files (PNG, JPEG, GIF, WebP,
+  BMP or TIFF) on the window, or press Ctrl/Cmd+V to open the image on the
+  clipboard. ScreenPick works on a copy; your file stays as it is.
 - **Annotation editor** — straight and bent arrows, shapes, freehand pen, text,
   highlighter, blur, crop, and cut, with undo/redo, pan, and zoom. Hold Shift
   to lock an arrow to 45-degree steps or to draw a square or circle.

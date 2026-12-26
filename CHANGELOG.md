@@ -8,7 +8,18 @@ and this project uses [CalVer](https://calver.org/) `YY.M.MICRO` versioning
 
 ## [Unreleased]
 
+### Added
+
+- Images you already have can be annotated. Drop image files on the window, or
+  press Ctrl/Cmd+V to open the image on the clipboard as a new document. PNG,
+  JPEG, GIF, WebP, BMP and TIFF files up to 256 MB and about 67 megapixels are
+  accepted, 8 files at a time. The first one opens, the others go to Recent.
+
 ### Changed
+
+- Ctrl/Cmd+V pastes what was copied last. A copied selection still goes into the
+  open screenshot; once another program puts an image on the clipboard, that
+  image opens as a new document.
 
 - The type check fails when `svelte-check` stops without saying that it finished.
   Its exit code alone could report such a run as passed.

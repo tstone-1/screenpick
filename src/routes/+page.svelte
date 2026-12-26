@@ -40,6 +40,7 @@
   import { confirmDiscard } from "#lib/editorCommands.ts";
   import { unlockCaptureSound } from "#lib/captureSound.ts";
   import { update } from "#lib/updateState.svelte.ts";
+  import { imageImport } from "#lib/imageImport.svelte.ts";
   import { qrReader } from "#lib/qrReader.svelte.ts";
   import { listenForExit } from "#lib/shutdown.ts";
   import { suppressMiddleClickAutoscroll, targetIsEditable } from "#lib/domUtils.ts";
@@ -386,17 +387,21 @@
     return false;
   }
 
+  // Works without an open document: the clipboard image becomes one. A held key
+  // is one paste, not a row of documents.
+  function handlePasteShortcut(event: KeyboardEvent): boolean {
+    if (!(event.ctrlKey || event.metaKey) || event.shiftKey || event.altKey) return false;
+    if (event.key.toLowerCase() !== "v" || eventTargetIsEditable(event)) return false;
+    event.preventDefault();
+    if (!event.repeat) void imageImport.paste();
+    return true;
+  }
+
   function handleCopyShortcut(event: KeyboardEvent): boolean {
     if (!editor.document || !(event.ctrlKey || event.metaKey)) return false;
     if (event.shiftKey || event.altKey) return false;
     if (eventTargetIsEditable(event)) return false;
     const key = event.key.toLowerCase();
-    if (key === "v" && editor.regionClipboard) {
-      event.preventDefault();
-      if (editor.clipboardBusy) return true;
-      statusLine.set(editor.pasteRegion() ?? "Pasted section. Drag it to move.");
-      return true;
-    }
     if (key === "x" && editor.activeTool === "region" && editor.regionRect) {
       event.preventDefault();
       if (editor.clipboardBusy) return true;
@@ -477,6 +482,7 @@
         return;
       }
     }
+    if (handlePasteShortcut(event)) return;
     if (handleCopyShortcut(event)) return;
     if (handleHistoryShortcut(event)) return;
     if (handleOrderShortcut(event)) return;
@@ -500,6 +506,7 @@
   onMount(() => {
     window.addEventListener("keydown", handleKeydown);
     window.addEventListener("contextmenu", suppressNativeContextMenu);
+    const teardownImageDrop = imageImport.listen(window);
     // Unlock the audio context on the first user gesture *after* the sound is
     // enabled, so a later background-hotkey capture can play it. Users who never
     // enable the sound never spin up an AudioContext. Persistent (not `once`) so
@@ -534,6 +541,7 @@
       window.removeEventListener("contextmenu", suppressNativeContextMenu);
       window.removeEventListener("pointerdown", maybeUnlock);
       window.removeEventListener("keydown", maybeUnlock);
+      teardownImageDrop();
       editor.teardownResize();
       teardownCapture();
       teardownTrayChecks();
@@ -943,6 +951,10 @@
     {/if}
   </footer>
 </main>
+
+{#if imageImport.dropActive}
+  <div class="drop-hint">Drop to open in the editor</div>
+{/if}
 
 {#if recentMenu}
   <!-- svelte-ignore a11y_no_static_element_interactions -->
@@ -1619,6 +1631,22 @@
     border: 1px dashed #cbd3dd;
     border-radius: 8px;
     font-size: 12px;
+  }
+
+  /* Over the whole window, because the whole window takes the drop. */
+  .drop-hint {
+    position: fixed;
+    inset: 8px;
+    z-index: 95;
+    display: grid;
+    place-items: center;
+    color: #1c7c6d;
+    font-size: 18px;
+    font-weight: 600;
+    background: rgba(249, 250, 251, 0.82);
+    border: 2px dashed #1c7c6d;
+    border-radius: 8px;
+    pointer-events: none;
   }
 
   /* minmax(0, ...) on every track down to the canvas: an auto track cannot get

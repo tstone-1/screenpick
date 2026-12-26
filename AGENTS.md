@@ -186,6 +186,12 @@ ScreenPick is an open-source cross-platform screenshot, annotation, and screen u
 
 - *A shortcut override of `[]` means disabled* - an absent key means defaults; every save path goes through `#overridesToStore`.
 
+## Opening existing images
+
+- *Dropped files arrive as content, not as paths* - `dragDropEnabled` stays off: Tauri's own drop handler puts dropped folders into the asset scope. The page must cancel every drop; `may_navigate` refuses `file:` as the second line.
+- *What a paste means* - the clipboard change counter tells ScreenPick's own image from a foreign one, so the last copy wins; every clipboard image write must go through `set_clipboard_image`.
+- *Bytes cross IPC as numbers unless they are the whole body* - a `Uint8Array` inside an arguments object becomes a JSON number array; `import_image` takes the raw body.
+
 ## QR reader
 
 - **The Scan QR mode (`qr`) is the region overlay with another purpose.**

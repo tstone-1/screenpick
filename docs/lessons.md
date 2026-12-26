@@ -372,3 +372,50 @@ the real ones. The exception was uncaught inside an event handler, so all 652
 tests passed and only the exit code was 1 (2026-12-22). The stubs are now
 installed always. The app was not at fault: in a browser the pointer of a
 running event is active.
+
+## Dropped files arrive as content, not as paths
+
+Tauri's own drop handler (on by default) gives the page file paths. Reading them
+would need a file-system permission, and Tauri adds every dropped file, and every
+dropped folder with everything below it, to the asset protocol scope without
+asking (`allow_directory(path, true)` in `manager/window.rs`, Tauri 2.13.1). So
+the main window has `dragDropEnabled: false`, the drop is an ordinary page event,
+and the bytes go to `import_image`. No command takes a path from the page.
+
+The price: a webview's own answer to a dropped file is to open it in place of the
+app. `imageImport.svelte.ts` cancels every `dragover` and `drop` that carries
+files, over text fields too, and the `no-file-navigation` plugin in `lib.rs`
+refuses `file:` URLs for the time before the page's script has run.
+
+A Recent card on its way out of the window is a file drag as well.
+`isFileDragActive` keeps it from being dropped back in as a copy.
+
+`image_decode.rs` reads the format from the content, checks the dimensions before
+it decodes a pixel and turns a photo upright. Colour profiles are dropped, as for
+captures. An imported image goes to the app cache even when a save folder is set:
+that folder is for captures, and the user already has the image.
+
+## What a paste means
+
+A copied selection also lies on the system clipboard, so the app cannot tell from
+the clipboard's content which of the two the user copied last. Windows
+(`GetClipboardSequenceNumber`) and macOS (`NSPasteboard.changeCount`) count
+clipboard changes. `clipboard_watch.rs` keeps the count right after ScreenPick's
+own write. As long as it has not moved, a selection copied in the app is pasted
+into the open screenshot; once it has moved and there is an image, that image
+opens as a new document. With no copied selection, or no open document, any
+clipboard image opens.
+
+On Windows the count is final only after the clipboard is closed, so
+`set_clipboard_image` drops its handle before it records the count. Reading the
+clipboard does not change it (both measured on a separate window station). Any
+new code that writes an image to the clipboard must go through
+`set_clipboard_image`, or the next paste opens ScreenPick's own copy.
+
+## Bytes cross IPC as numbers unless they are the whole body
+
+Tauri sends a request as raw bytes only when the payload itself is a
+`Uint8Array` or `ArrayBuffer`. Inside an arguments object, which is what the
+generated `commands.*` build, the bytes become a JSON array of decimal numbers,
+several times their size. `import_image` therefore reads the request body
+(`ImageBytes`) and `importImage` in `editorCommands.ts` calls `invoke` directly.

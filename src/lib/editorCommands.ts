@@ -1,8 +1,8 @@
-import { convertFileSrc } from "@tauri-apps/api/core";
+import { convertFileSrc, invoke } from "@tauri-apps/api/core";
 import { startDrag } from "@crabnebula/tauri-plugin-drag";
 import { confirm, open, save } from "@tauri-apps/plugin-dialog";
 
-import { commands, type DocumentRecord } from "./bindings";
+import { commands, type CaptureResult, type DocumentRecord } from "./bindings";
 import type { Result } from "./commandResult";
 
 type CommandResult<T> = Promise<Result<T, string>>;
@@ -59,6 +59,20 @@ export function copyPngBytesToClipboard(bytes: Uint8Array): CommandResult<null> 
   return commands.copyPngBytesToClipboard(bytes as unknown as number[]);
 }
 
+// Save the content of an image file as a new capture. The file is the whole
+// request body, which Tauri sends as it is; inside an arguments object the bytes
+// would be written out as decimal numbers in JSON. The generated
+// `commands.importImage` has no way to say that, hence the direct invoke with
+// the same result shape as the generated commands.
+export async function importImage(bytes: Uint8Array): CommandResult<CaptureResult> {
+  try {
+    return { status: "ok", data: await invoke<CaptureResult>("import_image", bytes) };
+  } catch (error) {
+    if (typeof error === "string") return { status: "error", error };
+    throw error;
+  }
+}
+
 // Start a native OS drag of on-disk files (the drag plugin), so a Recent
 // thumbnail can be dropped into other apps as real image files — something a
 // plain webview HTML5 drag can't deliver. `icon` is the drag-cursor preview:
@@ -76,8 +90,23 @@ export function copyPngBytesToClipboard(bytes: Uint8Array): CommandResult<null> 
 // If untrusted content is ever loaded into the webview, replace this with a
 // custom `#[command]` that runs `verify_capture_source` on each path before
 // delegating to the drag crate.
-export function startFileDrag(paths: string[], icon: string): Promise<void> {
-  return startDrag({ item: paths, icon });
+export async function startFileDrag(paths: string[], icon: string): Promise<void> {
+  fileDragActive = true;
+  try {
+    await startDrag({ item: paths, icon }, () => (fileDragActive = false));
+  } catch (error) {
+    fileDragActive = false;
+    throw error;
+  }
+}
+
+let fileDragActive = false;
+
+// Whether a drag started by `startFileDrag` is still under way, dropped and
+// cancelled both being its end. The window under the pointer cannot tell such
+// a drag from one that comes from another program.
+export function isFileDragActive(): boolean {
+  return fileDragActive;
 }
 
 // Prompt for a directory via the native open dialog. Resolves to the chosen

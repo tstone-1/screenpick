@@ -8,6 +8,7 @@ mod capture_trust;
 mod cli;
 mod document_store;
 mod export_validation;
+mod image_decode;
 mod monitor_pairing;
 mod path_utils;
 mod qr;
@@ -51,6 +52,8 @@ mod capture_trust_roots;
 #[cfg(not(all(test, target_os = "windows")))]
 mod cli_capture;
 #[cfg(not(all(test, target_os = "windows")))]
+mod clipboard_watch;
+#[cfg(not(all(test, target_os = "windows")))]
 mod documents;
 // Pure, but every consumer is one of the modules gated above, so leaving it
 // compiled into the Windows test build only makes it dead code.
@@ -58,6 +61,8 @@ mod documents;
 mod errors;
 #[cfg(not(all(test, target_os = "windows")))]
 mod events;
+#[cfg(not(all(test, target_os = "windows")))]
+mod image_import;
 #[cfg(target_os = "macos")]
 mod macos_terminate;
 #[cfg(not(all(test, target_os = "windows")))]
@@ -331,6 +336,8 @@ fn specta_builder() -> Builder<tauri::Wry> {
             capture::copy_image_to_clipboard,
             capture::copy_png_bytes_to_clipboard,
             capture::reveal_in_dir,
+            image_import::import_image,
+            image_import::import_clipboard_image,
             capture::capture_active_window,
             capture::screen_recording_access,
             capture::open_screen_recording_settings,
@@ -372,6 +379,14 @@ fn specta_builder() -> Builder<tauri::Wry> {
             UpdateCheckRequested,
             AppExiting,
         ])
+}
+
+/// Whether a webview of this app may open `url`. The main window takes file
+/// drops as page events (`dragDropEnabled` is off), and a webview's own answer
+/// to a dropped file is to open it in place of the page. The page cancels that;
+/// this holds when it cannot, for example before its script has run.
+fn may_navigate(url: &tauri::Url) -> bool {
+    url.scheme() != "file"
 }
 
 /// Argument the login-autostart entry carries so a process started at login
@@ -549,6 +564,17 @@ pub fn run() {
                 })
                 .build(),
         )
+        .plugin(
+            tauri::plugin::Builder::<_, ()>::new("no-file-navigation")
+                .on_navigation(|_, url| {
+                    let allowed = may_navigate(url);
+                    if !allowed {
+                        log::warn!("refused to open a file in place of the app's page");
+                    }
+                    allowed
+                })
+                .build(),
+        )
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_drag::init())
         .plugin(tauri_plugin_global_shortcut::Builder::new().build())
@@ -707,6 +733,23 @@ mod tray_decision_tests {
         assert!(!should_hide_to_tray(true, false));
         assert!(!should_hide_to_tray(false, true));
         assert!(!should_hide_to_tray(false, false));
+    }
+}
+
+#[cfg(test)]
+mod navigation_tests {
+    use super::may_navigate;
+
+    #[test]
+    fn a_window_opens_the_app_and_never_a_file() {
+        for (url, allowed) in [
+            ("http://tauri.localhost/", true),
+            ("tauri://localhost/region-selector", true),
+            ("http://localhost:1420/", true),
+            ("file:///C:/photos/photo.png", false),
+        ] {
+            assert_eq!(may_navigate(&url.parse().unwrap()), allowed, "{url}");
+        }
     }
 }
 

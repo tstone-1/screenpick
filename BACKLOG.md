@@ -33,13 +33,6 @@ On macOS, capture silently produces a black/empty image until the user grants Sc
 
 Remaining: proactive first-run onboarding *before* the first capture attempt (today the banner appears after the first denied capture / on the startup poll).
 
-### 4. Drag-and-drop / paste image import
-Today the only way to get an image into the editor is to capture one. Users routinely want to annotate an image they already have (downloaded PNG, screenshot from another tool, image from clipboard).
-
-- Drop a file onto the editor stage to open it as a capture.
-- `Cmd/Ctrl+V` to paste a clipboard image into a new editor document.
-- Reuse the existing `recentCaptures` store and `editor.openCapture` path; the new entry point only needs to materialise a `Capture` payload from a `File`/`Blob`.
-
 ### 5. Capture-with-delay (countdown)
 Standard feature in every competing tool (Snipping Tool, CleanShot, Shottr). Lets the user set up the UI state being captured — open a menu, hover a tooltip, scrub a video — before the overlay appears.
 
