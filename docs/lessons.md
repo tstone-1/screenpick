@@ -67,6 +67,27 @@ resolution (3024 x 1964 or 2560 x 1440). In all four positions the
 foreground test window received the next keystroke with bring-to-front
 off, and ScreenPick gained keyboard focus with it on.
 
+## A full-screen window on macOS can be several windows
+
+A full-screen window on macOS can be several windows (2026-12-27). In a
+full-screen space on a 1920 x 1080 display, Microsoft Edge was four layer-0
+windows, front to back: tabs (y 0, height 41), toolbar (41, 73), an untitled
+strip over both (0, 150) with a transparent lower part, and the page (114, 966),
+the only one with a title. The first two are below the minimum capture height, so
+the active-window capture took the third and saved a 3840 x 300 picture.
+
+`macos_window_parts.rs` joins a titled window with the untitled windows of the
+same process in front of it that have the same left edge and width and touch it.
+The rule is about geometry, not about full screen, so half of a Split View is
+meant to work too (not tried). A page without a title is not joined.
+`CGWindowListCreateImageFromArray` draws the pieces into one image; compared with
+a picture of the display it differed only at the mouse pointer. Its array must be
+created without callbacks, because it holds window ids in place of pointers.
+
+After a change, run the ignored test `live_window_parts` (command above it in
+the module) against a browser in full screen and look at the picture. The unit
+tests use the measured rectangles and cannot see a new window layout.
+
 ## Verify Recent drag-out at the receiver
 
 Verify Recent drag-out at the receiver. In 26.12.0 on Windows, immediate

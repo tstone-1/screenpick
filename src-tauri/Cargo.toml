@@ -105,6 +105,8 @@ windows = { version = "0.62", features = [
 ] }
 [target.'cfg(target_os = "macos")'.dependencies]
 objc2-core-graphics = "0.3.2"
+# The array of window ids for a full-screen capture (macos_window_parts.rs).
+objc2-core-foundation = "0.3.2"
 # The quit hook (macos_terminate.rs). All three are in Tauri's own tree already.
 dispatch2 = "0.3"
 objc2 = "0.6"

@@ -19,6 +19,12 @@ and this project uses [CalVer](https://calver.org/) `YY.M.MICRO` versioning
 - Zooming with a pinch or Ctrl+wheel keeps the point under the pointer in place.
   On Windows a pinch now zooms as far as the fingers move, not 10% per event.
 
+### Fixed
+
+- On macOS, a window capture of a browser in full screen contains the whole
+  window. Microsoft Edge shows its tabs and toolbar as separate windows there,
+  and only that strip was captured.
+
 ## [26.12.6] - 2026-12-26
 
 ### Added

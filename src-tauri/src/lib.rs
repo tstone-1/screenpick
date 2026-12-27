@@ -66,6 +66,8 @@ mod events;
 mod image_import;
 #[cfg(target_os = "macos")]
 mod macos_terminate;
+#[cfg(target_os = "macos")]
+mod macos_window_parts;
 #[cfg(not(all(test, target_os = "windows")))]
 mod main_window;
 #[cfg(not(all(test, target_os = "windows")))]

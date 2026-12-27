@@ -147,6 +147,8 @@ ScreenPick is an open-source cross-platform screenshot, annotation, and screen u
 
 - *macOS screen shortcut, issue #2* - 26.12.1 captured the right display in all eight cases on a Retina plus 1x setup, focus behaviour included; the measured setups.
 
+- *A full-screen window on macOS can be several windows* - Edge puts untitled toolbar strips in front of its page; `macos_window_parts.rs` joins them. How it was measured, and the live test.
+
 - *Verify Recent drag-out at the receiver* - immediate drops of a large capture sent the preceding image on Windows, and an HTML dragstart could terminate macOS; start from a held pointer once the file is ready.
 
 - *An incomplete annotation layer reads as a shorter valid list* - keep the restore status by document ID; copy, export, reveal and drag check it before exposing an image.

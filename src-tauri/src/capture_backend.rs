@@ -33,6 +33,10 @@ fn window_image_inner(window: &Window) -> Result<RgbaImage, String> {
     if let Some(image) = crate::windows_capture::window_image(window)? {
         return Ok(image);
     }
+    #[cfg(target_os = "macos")]
+    if let Some(parts) = crate::macos_window_parts::window_parts(window) {
+        return crate::macos_window_parts::parts_image(&parts);
+    }
     window.capture_image().map_err(|e| e.to_string())
 }
 

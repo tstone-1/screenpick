@@ -629,6 +629,7 @@ pub(crate) fn capture_window_at_point(
         .into_iter()
         .find(|window| window_contains_point(window, point_x, point_y).unwrap_or(false))
         .ok_or_else(|| "No capturable window found at that point.".to_string())?;
+    let window = main_window_of(window);
 
     let app_name = window.app_name().unwrap_or_else(|_| "Window".to_string());
     let title = window.title().unwrap_or_default();
@@ -654,6 +655,7 @@ pub(crate) fn capture_active_window(app: AppHandle) -> Result<CaptureResult, Str
             "No capturable active window — bring the window you want to capture to the front."
                 .to_string()
         })?;
+    let window = main_window_of(window);
 
     let app_name = window.app_name().unwrap_or_else(|_| "Window".to_string());
     let title = window.title().unwrap_or_default();
@@ -673,6 +675,18 @@ pub(crate) fn bring_to_front_on_hotkey_capture(app: &AppHandle) -> bool {
     app.try_state::<crate::settings::SettingsState>()
         .map(|state| state.get().bring_to_front_on_hotkey_capture)
         .unwrap_or(false)
+}
+
+/// The window whose title names the capture. On macOS a full-screen window can be
+/// several windows, and the one found first is then its toolbar.
+#[cfg(target_os = "macos")]
+fn main_window_of(window: Window) -> Window {
+    crate::macos_window_parts::main_window(window)
+}
+
+#[cfg(not(target_os = "macos"))]
+fn main_window_of(window: Window) -> Window {
+    window
 }
 
 /// Whether a window passes the picker's capturability filter, fetching the
@@ -706,6 +720,16 @@ pub(crate) fn window_bounds_at_point(
     let Some(window) = window else {
         return Ok(None);
     };
+
+    #[cfg(target_os = "macos")]
+    if let Some(parts) = crate::macos_window_parts::window_parts(&window) {
+        return Ok(Some(WindowBounds {
+            x: f64::from(parts.x),
+            y: f64::from(parts.y),
+            width: f64::from(parts.width),
+            height: f64::from(parts.height),
+        }));
+    }
 
     Ok(Some(WindowBounds {
         x: f64::from(window.x().map_err(error_message)?),
