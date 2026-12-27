@@ -6,7 +6,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project uses [CalVer](https://calver.org/) `YY.M.MICRO` versioning
 (see [BUILD.md](BUILD.md#version-management)).
 
-## [Unreleased]
+## [26.12.7] - 2026-12-27
 
 ### Added
 
@@ -18,6 +18,7 @@ and this project uses [CalVer](https://calver.org/) `YY.M.MICRO` versioning
 
 - Zooming with a pinch or Ctrl+wheel keeps the point under the pointer in place.
   On Windows a pinch now zooms as far as the fingers move, not 10% per event.
+- Updated frontend and Rust dependencies within their ranges.
 
 ### Fixed
 
