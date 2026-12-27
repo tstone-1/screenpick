@@ -136,4 +136,143 @@ describe("EditorStage", () => {
     expect(editor.annotations).toHaveLength(1);
     expect(editor.annotations[0]).toMatchObject({ kind: "text", text: "Hello" });
   });
+
+  describe("trackpad and wheel", () => {
+    // jsdom has no layout: an 800x600 stage at 100,50, so its center is 500,350.
+    // The 200x150 capture is 800x600 at zoom 4 and fits exactly there.
+    function mountStage(width = 800, height = 600): HTMLElement {
+      const { container } = render(EditorStage);
+      const stage = container.querySelector<HTMLElement>(".canvas-stage")!;
+      Object.defineProperty(stage, "clientWidth", { value: width });
+      Object.defineProperty(stage, "clientHeight", { value: height });
+      stage.getBoundingClientRect = () => new DOMRect(100, 50, width, height);
+      // The editor is shared, so the previous test's pan would still be set.
+      editor.setFitZoom();
+      return stage;
+    }
+
+    function wheel(stage: HTMLElement, init: WheelEventInit): WheelEvent {
+      const event = new WheelEvent("wheel", { bubbles: true, cancelable: true, ...init });
+      stage.dispatchEvent(event);
+      return event;
+    }
+
+    function pinch(stage: HTMLElement, type: string, scale: number, x = 500, y = 350): Event {
+      const event = new Event(type, { bubbles: true, cancelable: true });
+      Object.assign(event, { scale, clientX: x, clientY: y });
+      stage.dispatchEvent(event);
+      return event;
+    }
+
+    function hold(type: "pointerdown" | "pointerup", buttons: number) {
+      window.dispatchEvent(new MouseEvent(type, { buttons }));
+    }
+
+    const view = () => {
+      const { zoom, panX, panY } = editor.document!;
+      return { zoom, panX, panY };
+    };
+
+    it("pans an overflowing image against the scroll delta", () => {
+      const stage = mountStage(300, 200);
+      editor.setEditorZoom(4);
+      expect(wheel(stage, { deltaX: 30, deltaY: 20 }).defaultPrevented).toBe(true);
+      expect(view()).toEqual({ zoom: 4, panX: -30, panY: -20 });
+    });
+
+    it("pans sideways on Shift+wheel", () => {
+      const stage = mountStage(300, 200);
+      editor.setEditorZoom(4);
+      wheel(stage, { deltaY: 20, shiftKey: true });
+      expect(view()).toMatchObject({ panX: -20, panY: 0 });
+    });
+
+    it("scrolls only along the axis that overflows", () => {
+      const stage = mountStage(800, 100);
+      editor.setEditorZoom(1);
+      wheel(stage, { deltaX: 30, deltaY: 20 });
+      expect(view()).toMatchObject({ panX: 0, panY: -20 });
+    });
+
+    it("gives a mouse wheel notch 10% and a pinch delta its own size", () => {
+      const stage = mountStage();
+      editor.setEditorZoom(1);
+      wheel(stage, { deltaY: -100, ctrlKey: true, clientX: 500, clientY: 350 });
+      expect(view().zoom).toBeCloseTo(1.1, 10);
+      wheel(stage, { deltaY: 100, ctrlKey: true, clientX: 500, clientY: 350 });
+      expect(view().zoom).toBeCloseTo(1, 10);
+      // Below half a percent, which rounding to whole percents would drop.
+      wheel(stage, { deltaY: -0.4, ctrlKey: true, clientX: 500, clientY: 350 });
+      expect(view().zoom).toBeCloseTo(Math.exp(0.004), 10);
+    });
+
+    it("keeps the image point under the pointer while pinching", () => {
+      const stage = mountStage(300, 200);
+      editor.setEditorZoom(2);
+      // Stage center is 250,150; the pointer is 60 right of it and 40 above.
+      const imagePoint = () => {
+        const { zoom, panX, panY } = view();
+        return { x: (60 - panX) / zoom, y: (-40 - panY) / zoom };
+      };
+      const before = imagePoint();
+      expect(pinch(stage, "gesturestart", 1, 310, 110).defaultPrevented).toBe(true);
+      pinch(stage, "gesturechange", 1.2, 310, 110);
+      pinch(stage, "gesturechange", 1.5, 310, 110);
+      // Scale counts from the start of the pinch: 2 * 1.5, not 2 * 1.2 * 1.5.
+      expect(view().zoom).toBe(3);
+      expect(view().panX).not.toBe(0);
+      expect(imagePoint().x).toBeCloseTo(before.x, 10);
+      expect(imagePoint().y).toBeCloseTo(before.y, 10);
+      pinch(stage, "gestureend", 1.5);
+      pinch(stage, "gesturechange", 1);
+      expect(view().zoom).toBe(3);
+    });
+
+    it("recenters the image when a pinch makes it fit, and stops at the zoom limits", () => {
+      const stage = mountStage(300, 200);
+      editor.setEditorZoom(4);
+      editor.panBy(-200, -150);
+      pinch(stage, "gesturestart", 1, 380, 230);
+      pinch(stage, "gesturechange", 0.25, 380, 230);
+      expect(view()).toEqual({ zoom: 1, panX: 0, panY: 0 });
+      pinch(stage, "gesturechange", 0.0001);
+      expect(view().zoom).toBe(0.05);
+      pinch(stage, "gesturechange", 100);
+      expect(view().zoom).toBe(4);
+    });
+
+    it("ignores a pinch that began with the button held, and a press during a pinch", () => {
+      const stage = mountStage(300, 200);
+      editor.setEditorZoom(2);
+      hold("pointerdown", 1);
+      pinch(stage, "gesturestart", 1);
+      hold("pointerup", 0);
+      pinch(stage, "gesturechange", 1.5);
+      expect(view().zoom).toBe(2);
+      pinch(stage, "gestureend", 1.5);
+
+      pinch(stage, "gesturestart", 1);
+      hold("pointerdown", 1);
+      pinch(stage, "gesturechange", 1.5);
+      expect(view().zoom).toBe(2);
+      hold("pointerup", 0);
+      pinch(stage, "gestureend", 1.5);
+    });
+
+    it("leaves the view alone while a pointer button is held", () => {
+      const stage = mountStage(300, 200);
+      editor.setEditorZoom(3);
+      const before = view();
+      hold("pointerdown", 1);
+      wheel(stage, { deltaY: 20 });
+      wheel(stage, { deltaY: -20, ctrlKey: true });
+      pinch(stage, "gesturestart", 1);
+      pinch(stage, "gesturechange", 1.2);
+      pinch(stage, "gestureend", 1.2);
+      expect(view()).toEqual(before);
+      hold("pointerup", 0);
+      wheel(stage, { deltaY: 20 });
+      expect(view().panY).toBe(-20);
+    });
+  });
 });

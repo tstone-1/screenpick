@@ -241,6 +241,8 @@ export type Tool =
 // margin so the user can pull a frame edge clear of the rulers / window border
 // to draw on it, without letting the frame be flung entirely out of view.
 const PAN_EDGE_OVERSCROLL = 80;
+const ZOOM_MIN = 0.05;
+const ZOOM_MAX = 4;
 
 // Per-tool pointer-event lifecycle. Each tool owns its drag handlers; the
 // editor exposes a `tools` registry keyed by `Tool` so call sites
@@ -790,6 +792,45 @@ export class EditorState {
       panY: pan.y,
       mode: "custom",
     };
+  }
+
+  // Wheel and pinch zoom: keep the image point under the pointer where it is.
+  // The zoom is not rounded to whole percents as the buttons' is, because a
+  // slow pinch arrives in steps smaller than one percent.
+  zoomAt(zoom: number, clientX: number, clientY: number) {
+    if (!this.document || !this.canvasStage) return;
+    this.cropDraft = null;
+    this.cropDragStart = null;
+    const { capture, panX, panY, zoom: oldZoom } = this.document;
+    const newZoom = this.#clamp(zoom, ZOOM_MIN, ZOOM_MAX);
+    const bounds = this.canvasStage.getBoundingClientRect();
+    const ratio = newZoom / oldZoom;
+    const anchored = (pointer: number, start: number, stage: number, pan: number, size: number) => {
+      const fromCenter = pointer - (start + stage / 2);
+      // The edge overscroll grows with the overflow instead of starting at half
+      // the stage, so zooming out glides to the center: once the image fits,
+      // two-finger scroll no longer moves it and could not bring it back.
+      const overflow = Math.max(0, size * newZoom - stage);
+      const limit = overflow / 2 + Math.min(stage, overflow) / 2;
+      return this.#clamp(fromCenter - (fromCenter - pan) * ratio, -limit, limit);
+    };
+    this.document = {
+      ...this.document,
+      zoom: newZoom,
+      panX: anchored(clientX, bounds.left, bounds.width, panX, capture.width),
+      panY: anchored(clientY, bounds.top, bounds.height, panY, capture.height),
+      mode: "custom",
+    };
+  }
+
+  // Two-finger scroll or mouse wheel. Moves only along an axis on which part of
+  // the image is off-screen, so a stray swipe cannot push a fitting image away.
+  scrollView(deltaX: number, deltaY: number) {
+    if (!this.document) return;
+    const overflows = this.#frameOverflow();
+    const dx = overflows.x ? -deltaX : 0;
+    const dy = overflows.y ? -deltaY : 0;
+    if (dx !== 0 || dy !== 0) this.panBy(dx, dy);
   }
 
   setFitZoom() {
@@ -2513,7 +2554,7 @@ export class EditorState {
   }
 
   #roundZoom(value: number): number {
-    return Math.max(0.05, Math.min(4, Math.round(value * 100) / 100));
+    return this.#clamp(Math.round(value * 100) / 100, ZOOM_MIN, ZOOM_MAX);
   }
 
   #fitZoomFor(capture: RecentCapture): number {
@@ -2562,10 +2603,17 @@ export class EditorState {
   // (see startSelectionDrag) — at or below fit the whole image is already
   // visible, so grabbing empty space there would only shove it around pointlessly.
   #frameOverflowsStage(): boolean {
-    if (!this.canvasStage || !this.document) return false;
-    const frameWidth = this.document.capture.width * this.document.zoom;
-    const frameHeight = this.document.capture.height * this.document.zoom;
-    return frameWidth > this.canvasStage.clientWidth || frameHeight > this.canvasStage.clientHeight;
+    const overflows = this.#frameOverflow();
+    return overflows.x || overflows.y;
+  }
+
+  #frameOverflow(): { x: boolean; y: boolean } {
+    if (!this.canvasStage || !this.document) return { x: false, y: false };
+    const { capture, zoom } = this.document;
+    return {
+      x: capture.width * zoom > this.canvasStage.clientWidth,
+      y: capture.height * zoom > this.canvasStage.clientHeight,
+    };
   }
 
   #pointInImage(event: PointerEvent): { x: number; y: number } | null {

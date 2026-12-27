@@ -6,6 +6,19 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project uses [CalVer](https://calver.org/) `YY.M.MICRO` versioning
 (see [BUILD.md](BUILD.md#version-management)).
 
+## [Unreleased]
+
+### Added
+
+- The editor follows the trackpad: two fingers move the view when the image is
+  larger than the canvas, and a pinch zooms. A mouse wheel moves the view up and
+  down, with Shift sideways.
+
+### Changed
+
+- Zooming with a pinch or Ctrl+wheel keeps the point under the pointer in place.
+  On Windows a pinch now zooms as far as the fingers move, not 10% per event.
+
 ## [26.12.6] - 2026-12-26
 
 ### Added

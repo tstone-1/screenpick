@@ -67,7 +67,21 @@
   // editor because it's purely a view affordance of this component.
   let spaceHeld = $state(false);
 
+  // Read by the wheel and pinch handlers only, never rendered.
+  let pointerHeld = false;
+  let pinchStartZoom: number | null = null;
+
   onMount(() => {
+    // Capture phase: some overlays stop pointerdown from bubbling.
+    const onPointerChange = (event: PointerEvent) => {
+      pointerHeld = event.type !== "pointercancel" && event.buttons !== 0;
+    };
+    const pointerEvents = ["pointerdown", "pointermove", "pointerup", "pointercancel"] as const;
+    for (const type of pointerEvents) window.addEventListener(type, onPointerChange, true);
+    const stage = editor.canvasStage;
+    stage?.addEventListener("gesturestart", handlePinchStart);
+    stage?.addEventListener("gesturechange", handlePinchChange);
+    stage?.addEventListener("gestureend", handlePinchEnd);
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key === "Shift") editor.setConstrainModifier(true);
       if (event.code !== "Space" || event.repeat) return;
@@ -84,12 +98,18 @@
     // the pan gesture armed forever.
     const onWindowBlur = () => {
       spaceHeld = false;
+      pointerHeld = false;
+      pinchStartZoom = null;
       editor.setConstrainModifier(false);
     };
     window.addEventListener("keydown", onKeyDown);
     window.addEventListener("keyup", onKeyUp);
     window.addEventListener("blur", onWindowBlur);
     return () => {
+      for (const type of pointerEvents) window.removeEventListener(type, onPointerChange, true);
+      stage?.removeEventListener("gesturestart", handlePinchStart);
+      stage?.removeEventListener("gesturechange", handlePinchChange);
+      stage?.removeEventListener("gestureend", handlePinchEnd);
       window.removeEventListener("keydown", onKeyDown);
       window.removeEventListener("keyup", onKeyUp);
       window.removeEventListener("blur", onWindowBlur);
@@ -108,12 +128,49 @@
   // exempt, plain mouse ones aren't) — same reason +page.svelte's Recent list
   // uses it as an action too.
 
+  // Ctrl+wheel zooms, a plain wheel or two-finger scroll pans. WebView2 also
+  // reports a trackpad pinch as Ctrl+wheel, in many small deltas (about 100 per
+  // factor e), while one mouse wheel notch is a single delta of about 100: the
+  // cap gives the notch its 10% and lets a pinch follow the fingers.
+  const MAX_WHEEL_ZOOM_STEP = Math.log(1.1);
+
   function handleCanvasWheel(event: WheelEvent) {
-    if (!event.ctrlKey || !editor.document) return;
+    if (!editor.document) return;
     event.preventDefault();
-    const direction = event.deltaY < 0 ? 1 : -1;
-    const factor = direction > 0 ? 1.1 : 1 / 1.1;
-    editor.setEditorZoom(editor.document.zoom * factor);
+    // A scroll during a drag would move the image under the shape being drawn.
+    if (pointerHeld || pinchStartZoom !== null) return;
+    if (event.ctrlKey) {
+      const step = Math.max(
+        -MAX_WHEEL_ZOOM_STEP,
+        Math.min(MAX_WHEEL_ZOOM_STEP, -event.deltaY / 100),
+      );
+      editor.zoomAt(editor.document.zoom * Math.exp(step), event.clientX, event.clientY);
+      return;
+    }
+    // macOS swaps the axes itself while Shift is held; elsewhere do it here.
+    const swapAxes = event.shiftKey && event.deltaX === 0;
+    editor.scrollView(swapAxes ? event.deltaY : event.deltaX, swapAxes ? 0 : event.deltaY);
+  }
+
+  // WebKit reports a trackpad pinch as its own gesture events, which lib.dom
+  // does not type. `scale` is relative to the start of the pinch.
+  type PinchEvent = Event & { scale: number; clientX: number; clientY: number };
+
+  function handlePinchStart(event: Event) {
+    event.preventDefault();
+    pinchStartZoom = pointerHeld ? null : (editor.document?.zoom ?? null);
+  }
+
+  function handlePinchChange(event: Event) {
+    event.preventDefault();
+    if (pinchStartZoom === null || pointerHeld) return;
+    const { scale, clientX, clientY } = event as PinchEvent;
+    editor.zoomAt(pinchStartZoom * scale, clientX, clientY);
+  }
+
+  function handlePinchEnd(event: Event) {
+    event.preventDefault();
+    pinchStartZoom = null;
   }
 
   function suppressBrowserContextMenu(event: MouseEvent) {

@@ -113,6 +113,11 @@ ScreenPick is an open-source cross-platform screenshot, annotation, and screen u
   count its content box, without its 36 px of padding.
   On macOS `minHeight` 680 includes the title bar, so the smallest content is
   980 x 648; a window on a locked Mac stays blank and proves nothing.
+- **A trackpad pinch arrives differently per platform.** WKWebView sends
+  `gesturestart`/`gesturechange` with a scale counted from the start of the pinch
+  (tried on a real trackpad, 2026-12-27); WebView2 sends Ctrl+wheel in small
+  deltas (not yet tried on Windows). Both go through `editor.zoomAt`, which must
+  not round to whole percents: slow pinch steps are smaller than that.
 - Support macOS and Windows as first-class targets.
 - Use ASCII-only console output in scripts and app diagnostics.
 - On Windows, `cargo test` excludes the GUI modules (they are gated
