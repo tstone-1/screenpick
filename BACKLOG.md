@@ -123,6 +123,13 @@ are.
 ### 22. Telemetry and crash reporting
 Sentry or a self-hosted PostHog. Opt-in. Without this, every released version is shipped blind.
 
+### 23. Try the trackpad pinch on a Windows Precision Touchpad
+Component tests cover the Ctrl+wheel path (anchor, small deltas, limits, recentering), but no one has pinched in the real WebView2 yet. Open questions:
+
+- Do pinch events reach the page at all? wry turns WebView2's own zoom and pinch zoom off (`zoom_hotkeys_enabled` is false by default), so the app itself should not zoom, but that Ctrl+wheel still arrives is not measured.
+- Which `deltaY` sizes arrive in a slow and a fast pinch? Events above about 9.5 are capped at 10%, so a fast pinch in few large events zooms less than the same movement in many small ones. Change the formula only if this is noticeable.
+- Pinch off-center, diagonally scroll, pinch while drawing, and switch to a mouse wheel, at 100% and 150% display scaling.
+
 ---
 
 ## P3 — Speculative

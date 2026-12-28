@@ -228,6 +228,54 @@ describe("EditorStage", () => {
       expect(view().zoom).toBe(3);
     });
 
+    // WebView2 reports a pinch as many small Ctrl+wheel deltas, see EditorStage.
+    it("follows a long Ctrl+wheel pinch around the pointer, and back again", () => {
+      const stage = mountStage(300, 200);
+      editor.setEditorZoom(2);
+      // Stage center is 250,150; the pointer is 60 right of it and 40 above.
+      const pinchBy = (deltaY: number) => {
+        for (let i = 0; i < 100; i++) {
+          const init = { deltaY, ctrlKey: true, clientX: 310, clientY: 110 };
+          expect(wheel(stage, init).defaultPrevented).toBe(true);
+        }
+      };
+      pinchBy(-0.4);
+      const ratio = Math.exp(0.4);
+      expect(view().zoom).toBeCloseTo(2 * ratio, 10);
+      expect(view().panX).toBeCloseTo(60 * (1 - ratio), 10);
+      expect(view().panY).toBeCloseTo(-40 * (1 - ratio), 10);
+      pinchBy(0.4);
+      expect(view().zoom).toBeCloseTo(2, 10);
+      expect(view().panX).toBeCloseTo(0, 10);
+      expect(view().panY).toBeCloseTo(0, 10);
+    });
+
+    it("recenters and stops at the zoom limits on Ctrl+wheel too", () => {
+      const stage = mountStage(300, 200);
+      editor.setEditorZoom(4);
+      editor.panBy(-200, -150);
+      expect(view().panX).not.toBe(0);
+      const notches = (count: number, deltaY: number) => {
+        for (let i = 0; i < count; i++) {
+          wheel(stage, { deltaY, ctrlKey: true, clientX: 380, clientY: 230 });
+        }
+      };
+      notches(15, 100);
+      expect(view().zoom).toBeCloseTo(4 / 1.1 ** 15, 10);
+      expect(view()).toMatchObject({ panX: 0, panY: 0 });
+      notches(60, 100);
+      expect(view().zoom).toBe(0.05);
+      notches(60, -100);
+      expect(view().zoom).toBe(4);
+    });
+
+    it("does not swap the axes when Shift+wheel already scrolls sideways", () => {
+      const stage = mountStage(300, 200);
+      editor.setEditorZoom(4);
+      wheel(stage, { deltaX: 20, deltaY: 5, shiftKey: true });
+      expect(view()).toMatchObject({ panX: -20, panY: -5 });
+    });
+
     it("recenters the image when a pinch makes it fit, and stops at the zoom limits", () => {
       const stage = mountStage(300, 200);
       editor.setEditorZoom(4);
