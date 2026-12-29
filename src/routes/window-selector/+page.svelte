@@ -1,20 +1,23 @@
 <script lang="ts">
-  import { onMount } from "svelte";
-
   import { commands } from "#lib/bindings.ts";
+  import { usePickerSession } from "#lib/pickerSession.svelte.ts";
   import {
     finishWindowPointSelection,
     windowRectAtPoint,
     type StrictWindowBounds,
   } from "#lib/windowPickerCommands.ts";
 
-  // Two flags, as in the other three overlays: a confirm in flight and a
-  // cancel in flight each block the other, and each is released again only if
-  // its own command fails.
-  let selectionPending = $state(false);
-  let selectionCancelling = $state(false);
-  let locked = $derived(selectionPending || selectionCancelling);
   let highlight = $state<StrictWindowBounds | null>(null);
+
+  const session = usePickerSession({
+    onConfirm: (x: number, y: number) => {
+      highlight = null;
+      return finishWindowPointSelection(x, y);
+    },
+    // The highlight is only hidden while a cancel runs, so that it is back at
+    // once if the cancel fails.
+    onCancel: () => commands.cancelWindowSelection(),
+  });
 
   // Latest pointer position and a single-flight guard so rapid pointermove
   // events don't flood the backend (each query enumerates all windows). When a
@@ -28,7 +31,7 @@
   let rafScheduled = false;
 
   async function refreshHighlight() {
-    if (locked || queryInFlight) return;
+    if (session.locked || queryInFlight) return;
     if (pointerX === queriedX && pointerY === queriedY) return;
 
     queryInFlight = true;
@@ -38,14 +41,14 @@
     queriedY = y;
     try {
       const result = await windowRectAtPoint(x, y);
-      if (result.status === "ok" && !locked) {
+      if (result.status === "ok" && !session.locked) {
         highlight = result.data;
       }
     } catch {
       // Transient enumeration errors shouldn't break selection; keep last box.
     } finally {
       queryInFlight = false;
-      if (!locked && (pointerX !== x || pointerY !== y)) void refreshHighlight();
+      if (!session.locked && (pointerX !== x || pointerY !== y)) void refreshHighlight();
     }
   }
 
@@ -63,48 +66,18 @@
     });
   }
 
-  async function selectWindow(event: PointerEvent) {
-    if (locked || event.button !== 0) return;
-    selectionPending = true;
-    highlight = null;
-    try {
-      const result = await finishWindowPointSelection(event.clientX, event.clientY);
-      if (result.status === "error") selectionPending = false;
-    } catch {
-      selectionPending = false;
-    }
+  function selectWindow(event: PointerEvent) {
+    if (event.button !== 0) return;
+    void session.confirm(event.clientX, event.clientY);
   }
-
-  async function cancelSelection() {
-    if (locked) return;
-    selectionCancelling = true;
-    try {
-      const result = await commands.cancelWindowSelection();
-      if (result.status === "error") selectionCancelling = false;
-    } catch {
-      selectionCancelling = false;
-    }
-  }
-
-  function handleKeydown(event: KeyboardEvent) {
-    if (event.key === "Escape") {
-      event.preventDefault();
-      void cancelSelection();
-    }
-  }
-
-  onMount(() => {
-    window.addEventListener("keydown", handleKeydown);
-    return () => window.removeEventListener("keydown", handleKeydown);
-  });
 </script>
 
 <svelte:head>
   <title>ScreenPick Window</title>
 </svelte:head>
 
-<main class:pending={locked} onpointerdown={selectWindow} onpointermove={handlePointerMove}>
-  {#if highlight && !locked}
+<main class:pending={session.locked} onpointerdown={selectWindow} onpointermove={handlePointerMove}>
+  {#if highlight && !session.locked}
     <div
       class="highlight"
       style="left: {highlight.x}px; top: {highlight.y}px; width: {highlight.width}px; height: {highlight.height}px;"

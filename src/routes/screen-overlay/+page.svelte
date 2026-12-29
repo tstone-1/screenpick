@@ -1,7 +1,6 @@
 <script lang="ts">
-  import { onMount } from "svelte";
-
   import { commands } from "#lib/bindings.ts";
+  import { usePickerSession } from "#lib/pickerSession.svelte.ts";
   import { emitScreenTargetChanged } from "#lib/screenSelectionEvents.ts";
 
   // Parse explicitly: Number("") and Number(null) are both 0 (a valid finite
@@ -13,50 +12,27 @@
     monitorIdParam !== null && /^\d+$/.test(monitorIdParam) ? Number(monitorIdParam) : NaN;
 
   let hovered = $state(false);
-  let selectionPending = $state(false);
-  let selectionCancelling = $state(false);
 
+  const session = usePickerSession({
+    onConfirm: () => {
+      void emitScreenTargetChanged({ monitorId, hovered: false });
+      return commands.finishScreenSelection(monitorId);
+    },
+    onCancel: () => commands.cancelScreenSelection(),
+  });
+
+  // Still reported while a cancel runs: if it fails, the overlay stays up and
+  // the picker row must match the pointer.
   function setHovered(nextHovered: boolean) {
     hovered = nextHovered;
-    if (Number.isFinite(monitorId) && !selectionPending) {
+    if (Number.isFinite(monitorId) && !session.confirming) {
       void emitScreenTargetChanged({ monitorId, hovered: nextHovered });
     }
   }
 
-  async function selectScreen() {
-    if (selectionPending || selectionCancelling || !Number.isFinite(monitorId)) return;
-    void emitScreenTargetChanged({ monitorId, hovered: false });
-    selectionPending = true;
-    try {
-      const result = await commands.finishScreenSelection(monitorId);
-      if (result.status === "error") selectionPending = false;
-    } catch {
-      selectionPending = false;
-    }
+  function selectScreen() {
+    if (Number.isFinite(monitorId)) void session.confirm();
   }
-
-  async function cancelSelection() {
-    if (selectionPending || selectionCancelling) return;
-    selectionCancelling = true;
-    try {
-      const result = await commands.cancelScreenSelection();
-      if (result.status === "error") selectionCancelling = false;
-    } catch {
-      selectionCancelling = false;
-    }
-  }
-
-  function handleKeydown(event: KeyboardEvent) {
-    if (event.key === "Escape") {
-      event.preventDefault();
-      void cancelSelection();
-    }
-  }
-
-  onMount(() => {
-    window.addEventListener("keydown", handleKeydown);
-    return () => window.removeEventListener("keydown", handleKeydown);
-  });
 </script>
 
 <svelte:head>
@@ -66,12 +42,12 @@
 <main aria-label="Screen capture overlay">
   <button
     type="button"
-    class:hovered={hovered && !selectionPending}
+    class:hovered={hovered && !session.confirming}
     aria-label="Capture this display"
-    disabled={selectionPending || selectionCancelling}
+    disabled={session.locked}
     onpointerenter={() => setHovered(true)}
     onpointerleave={() => setHovered(false)}
-    onclick={() => void selectScreen()}
+    onclick={selectScreen}
   ></button>
 </main>
 

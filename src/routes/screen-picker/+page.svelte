@@ -3,13 +3,26 @@
   import { LoaderCircle, Monitor, RefreshCcw, X } from "@lucide/svelte";
 
   import { commands, type CapturableMonitor } from "#lib/bindings.ts";
+  import { usePickerSession } from "#lib/pickerSession.svelte.ts";
   import { listenForScreenTargetChanged } from "#lib/screenSelectionEvents.ts";
 
   let screens = $state<CapturableMonitor[]>([]);
   let status = $state("Loading displays");
-  let selectionPendingId = $state<number | null>(null);
-  let selectionCancelling = $state(false);
+  let chosenId = $state<number | null>(null);
   let targetedDisplayId = $state<number | null>(null);
+
+  const session = usePickerSession({
+    onConfirm: (screenId: number) => {
+      chosenId = screenId;
+      targetedDisplayId = null;
+      return commands.finishScreenSelection(screenId);
+    },
+    onCancel: () => {
+      targetedDisplayId = null;
+      return commands.cancelScreenSelection();
+    },
+  });
+  let pendingId = $derived(session.confirming ? chosenId : null);
 
   async function loadScreens() {
     status = "Loading displays";
@@ -29,43 +42,11 @@
     }
   }
 
-  async function selectScreen(screen: CapturableMonitor) {
-    if (selectionPendingId !== null || selectionCancelling) return;
-    selectionPendingId = screen.id;
-    targetedDisplayId = null;
-    try {
-      const result = await commands.finishScreenSelection(screen.id);
-      if (result.status === "error") selectionPendingId = null;
-    } catch {
-      selectionPendingId = null;
-    }
-  }
-
-  async function cancelSelection() {
-    if (selectionPendingId !== null || selectionCancelling) return;
-    selectionCancelling = true;
-    targetedDisplayId = null;
-    try {
-      const result = await commands.cancelScreenSelection();
-      if (result.status === "error") selectionCancelling = false;
-    } catch {
-      selectionCancelling = false;
-    }
-  }
-
   function displayName(screen: CapturableMonitor): string {
     return screen.friendlyName || screen.name || `Display ${screen.id}`;
   }
 
-  function handleKeydown(event: KeyboardEvent) {
-    if (event.key === "Escape") {
-      event.preventDefault();
-      void cancelSelection();
-    }
-  }
-
   onMount(() => {
-    window.addEventListener("keydown", handleKeydown);
     void loadScreens();
     const unlistenTargetChanged = listenForScreenTargetChanged(({ monitorId, hovered }) => {
       if (hovered) {
@@ -76,7 +57,6 @@
     });
 
     return () => {
-      window.removeEventListener("keydown", handleKeydown);
       void unlistenTargetChanged.then((unlisten) => unlisten());
     };
   });
@@ -100,7 +80,7 @@
         type="button"
         title="Cancel"
         aria-label="Cancel"
-        onclick={() => void cancelSelection()}
+        onclick={() => void session.cancel()}
       >
         <X size={18} />
       </button>
@@ -113,12 +93,12 @@
         type="button"
         class:primary={screen.primary}
         class:targeted={targetedDisplayId === screen.id}
-        class:pending={selectionPendingId === screen.id}
-        disabled={selectionPendingId !== null || selectionCancelling}
-        onclick={() => void selectScreen(screen)}
+        class:pending={pendingId === screen.id}
+        disabled={session.locked}
+        onclick={() => void session.confirm(screen.id)}
       >
         <span class="screen-icon">
-          {#if selectionPendingId === screen.id}
+          {#if pendingId === screen.id}
             <span class="icon-loading"><LoaderCircle size={22} /></span>
           {:else}
             <Monitor size={22} />

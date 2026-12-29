@@ -1,8 +1,7 @@
 <script lang="ts">
-  import { onMount } from "svelte";
-
   import { commands } from "#lib/bindings.ts";
   import type { Point } from "#lib/loupe.ts";
+  import { usePickerSession } from "#lib/pickerSession.svelte.ts";
   import RegionLoupe from "../../lib/RegionLoupe.svelte";
 
   let start = $state<Point | null>(null);
@@ -11,12 +10,14 @@
   let hover = $state.raw<Point | null>(null);
   let surface: HTMLElement;
   let activePointer: number | null = null;
-  // Two flags, as in the other three overlays: a confirm in flight and a
-  // cancel in flight each block the other, and each is released again only if
-  // its own command fails.
-  let selectionPending = $state(false);
-  let selectionCancelling = $state(false);
-  let locked = $derived(selectionPending || selectionCancelling);
+  const session = usePickerSession({
+    onConfirm: (region: { x: number; y: number; width: number; height: number }) =>
+      commands.finishRegionSelection({ ...region, scaleFactor: window.devicePixelRatio }),
+    onCancel: () => {
+      clearSelection();
+      return commands.cancelRegionSelection();
+    },
+  });
 
   let selection = $derived.by(() => {
     if (!start || !current) return null;
@@ -35,7 +36,7 @@
   }
 
   function beginSelection(event: PointerEvent) {
-    if (locked || activePointer !== null || event.button !== 0) return;
+    if (session.locked || activePointer !== null || event.button !== 0) return;
     const point = pointFromEvent(event);
     hover = point;
     start = point;
@@ -45,7 +46,7 @@
   }
 
   function updateSelection(event: PointerEvent) {
-    if (locked || (activePointer !== null && activePointer !== event.pointerId)) return;
+    if (session.locked || (activePointer !== null && activePointer !== event.pointerId)) return;
     hover = pointFromEvent(event);
     if (activePointer !== null) current = hover;
   }
@@ -72,9 +73,9 @@
       surface.releasePointerCapture(pointer);
   }
 
-  async function endSelection(event: PointerEvent) {
+  function endSelection(event: PointerEvent) {
     if (activePointer !== event.pointerId) return;
-    if (locked) {
+    if (session.locked) {
       abortSelection(event);
       return;
     }
@@ -83,49 +84,11 @@
     (event.currentTarget as HTMLElement).releasePointerCapture(event.pointerId);
 
     if (!selection || selection.width < 8 || selection.height < 8) {
-      await cancelSelection();
+      void session.cancel();
       return;
     }
-
-    selectionPending = true;
-    // On success Rust ends the session and closes this overlay, so the flag
-    // stays up. It is released when the command reports an error and when the
-    // IPC call itself throws: in both cases the overlay may still be on
-    // screen, and it would otherwise be wedged with no way to select or cancel.
-    try {
-      const result = await commands.finishRegionSelection({
-        ...selection,
-        scaleFactor: window.devicePixelRatio,
-      });
-      if (result.status === "error") selectionPending = false;
-    } catch {
-      selectionPending = false;
-    }
+    void session.confirm(selection);
   }
-
-  async function cancelSelection() {
-    if (locked) return;
-    clearSelection();
-    selectionCancelling = true;
-    try {
-      const result = await commands.cancelRegionSelection();
-      if (result.status === "error") selectionCancelling = false;
-    } catch {
-      selectionCancelling = false;
-    }
-  }
-
-  function handleKeydown(event: KeyboardEvent) {
-    if (event.key === "Escape") {
-      event.preventDefault();
-      void cancelSelection();
-    }
-  }
-
-  onMount(() => {
-    window.addEventListener("keydown", handleKeydown);
-    return () => window.removeEventListener("keydown", handleKeydown);
-  });
 </script>
 
 <svelte:head>
@@ -134,7 +97,7 @@
 
 <main
   bind:this={surface}
-  class:pending={locked}
+  class:pending={session.locked}
   onpointerdown={beginSelection}
   onpointermove={updateSelection}
   onpointerup={endSelection}
@@ -153,7 +116,7 @@
       </span>
     </div>
   {/if}
-  {#if hover && !locked}
+  {#if hover && !session.locked}
     <RegionLoupe pointer={hover} />
   {/if}
 </main>
