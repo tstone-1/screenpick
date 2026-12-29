@@ -433,6 +433,9 @@ function drawHighlight(ctx: CanvasRenderingContext2D, highlight: HighlightAnnota
   ctx.restore();
 }
 
+// One renderer for every webview, written with putImageData because it replaces
+// pixels. The canvas filter gives a border that is partly transparent, and drawing
+// that leaves the sharp pixels visible below it.
 function drawBlur(ctx: CanvasRenderingContext2D, blur: BlurAnnotation) {
   if (blur.rect.width <= 0 || blur.rect.height <= 0) return;
   const { x, y, width, height } = wholePixels(blur.rect);
@@ -447,28 +450,9 @@ function drawBlur(ctx: CanvasRenderingContext2D, blur: BlurAnnotation) {
   const sy = Math.max(0, top - pad);
   const sw = Math.min(ctx.canvas.width, right + pad) - sx;
   const sh = Math.min(ctx.canvas.height, bottom + pad) - sy;
-  if (!("filter" in Object.getPrototypeOf(ctx))) {
-    // WKWebView accepts assigning a JS property named filter even when its
-    // renderer ignores it. Export actual blurred pixels on those runtimes.
-    const pixels = ctx.getImageData(sx, sy, sw, sh);
-    blurPixels(pixels, blur.radius);
-    ctx.putImageData(pixels, sx, sy, left - sx, top - sy, right - left, bottom - top);
-    return;
-  }
-
-  const temp = document.createElement("canvas");
-  temp.width = sw;
-  temp.height = sh;
-  const tctx = temp.getContext("2d");
-  if (!tctx) throw new Error("Could not allocate a canvas for the blur.");
-  tctx.filter = `blur(${blur.radius}px)`;
-  tctx.drawImage(ctx.canvas, sx, sy, sw, sh, 0, 0, sw, sh);
-  ctx.save();
-  ctx.beginPath();
-  ctx.rect(left, top, right - left, bottom - top);
-  ctx.clip();
-  ctx.drawImage(temp, sx, sy);
-  ctx.restore();
+  const pixels = ctx.getImageData(sx, sy, sw, sh);
+  blurPixels(pixels, blur.radius);
+  ctx.putImageData(pixels, sx, sy, left - sx, top - sy, right - left, bottom - top);
 }
 
 // Redaction: nothing of the original may remain in the exported file. The blocks

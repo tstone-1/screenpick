@@ -145,6 +145,7 @@ ScreenPick is an open-source cross-platform screenshot, annotation, and screen u
 
 - *Blur export probe in WKWebView* - a canvas can accept `filter` and export the original pixels; run `swift tools/blur-export-probe.swift` against the dev server when changing the blur renderer.
 
+- *Blur has one renderer, and an edge is where it leaks* - `ctx.filter` and a repeated or cut-off edge both let the original through at the image border and beside erased areas; never draw a blur, write it.
 - *Pixelate is a redaction, so it is written over the pixels* - `putImageData`, no leftover strip, a block minimum in the renderer, and a stage preview made by the export renderer; test every new export path.
 
 - *Step numbers come from the page, not from a counter* - highest number plus one; what undo, delete, crop and an edited number do follows from that; the digits are placed by their ink.

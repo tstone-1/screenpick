@@ -27,6 +27,13 @@ and this project uses [CalVer](https://calver.org/) `YY.M.MICRO` versioning
 
 ### Fixed
 
+- **A blur no longer shows a trace of the original at the border of the image.**
+  Where a blurred area touched the edge or a corner of the image, or ran next to
+  an area removed with Erase area, the outermost pixels came through weakly in
+  the exported or copied image. Images saved by an earlier version keep that
+  trace: if a blur in one of them reaches the border and hides something
+  confidential, export it again with this version, or replace the image where you
+  have shared it. A blur away from the border was not affected.
 - In a window of the smallest width, the color settings no longer run out of the
   properties panel.
 

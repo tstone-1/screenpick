@@ -62,8 +62,58 @@ async function checkPixelate() {
   }
 }
 
+// On real canvases: stripes under a blur that covers the whole image, with an
+// erased line through it. Nothing may come out close to black or white.
+async function checkBlur() {
+  const size = 80;
+  const canvas = document.createElement("canvas");
+  canvas.width = canvas.height = size;
+  const ctx = canvas.getContext("2d")!;
+  ctx.fillStyle = "white";
+  ctx.fillRect(0, 0, size, size);
+  ctx.fillStyle = "black";
+  for (let x = 0; x < size; x += 8) ctx.fillRect(x, 0, 4, size);
+  const base = {
+    width: size,
+    height: size,
+    assetUrl: canvas.toDataURL(),
+    path: "blur-probe.png",
+    title: "Probe",
+    mode: "region",
+  };
+  const erase: Annotation = {
+    kind: "erase",
+    id: 1,
+    points: [
+      { x: 40, y: 20 },
+      { x: 40, y: 60 },
+    ],
+    width: 20,
+    color: null,
+  };
+  const blur: Annotation = {
+    kind: "blur",
+    id: 2,
+    rect: { x: 0, y: 0, width: size, height: size },
+    radius: 4,
+  };
+  for (const layer of [[blur], [erase, blur]]) {
+    const png = await renderFlattenedPng(base, layer);
+    const image = await createImageBitmap(new Blob([png.slice()], { type: "image/png" }));
+    ctx.clearRect(0, 0, size, size);
+    ctx.drawImage(image, 0, 0);
+    const { data } = ctx.getImageData(0, 0, size, size);
+    for (let i = 0; i < data.length; i += 4) {
+      // The canvas rounds the color of an almost transparent pixel.
+      if (data[i + 3] >= 32 && (data[i] < 90 || data[i] > 165))
+        throw new Error(`Gray ${data[i]} under a blur at ${(i / 4) % size}`);
+    }
+  }
+}
+
 export async function checkPaint() {
   await checkPixelate();
+  await checkBlur();
   const canvas = document.createElement("canvas");
   const ctx = canvas.getContext("2d")!;
   const image = new Image();

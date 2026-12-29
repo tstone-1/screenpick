@@ -31,7 +31,7 @@ if (!edge.every((n, i) => n > 0 && n < 255 && (i === 0 || n > edge[i - 1]))) {
 if (pixel(31, 2) !== 0 || pixel(32, 2) !== 255) throw new Error('Pixels outside the blur changed');
 const { checkPaint } = await import('/src/paint-probe.ts');
 await checkPaint();
-return edge.join(', ') + '. Pixelate, text coverage and crop/cut stacking passed.';
+return edge.join(', ') + '. Blur at the border, pixelate, text coverage and crop/cut stacking passed.';
 """
 
 final class Probe: NSObject, WKNavigationDelegate {

@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 //
-// Pixelate is used to redact. These tests run every way an image leaves the
+// Pixelate, and often blur, is used to redact. These tests run every way an image leaves the
 // editor through the real renderer and look at the pixels it hands over
 // (testCanvas.ts stands in for the canvas).
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
@@ -244,6 +244,50 @@ const resized: typeof turned = [
     { x: 15, y: 5, width: 25, height: 35 },
   ],
 ];
+
+// Stripes four pixels wide, the width of a letter's stem. At radius 4 the middle
+// of a blur is gray, and so its border has to be.
+describe("a blur that touches the border of the image or an erased area", () => {
+  const stripes = noise(WIDTH, HEIGHT);
+  const erased = { x: 50, y: 20, width: 24, height: 40 };
+  for (let i = 0; i < stripes.data.length; i += 4) {
+    const [x, y] = [(i / 4) % WIDTH, Math.floor(i / 4 / WIDTH)];
+    const hole =
+      x >= erased.x && x < erased.x + erased.width && y >= erased.y && y < erased.y + erased.height;
+    stripes.data.fill(!hole && Math.floor((x + y) / 4) % 2 ? 255 : 0, i, i + 3);
+    stripes.data[i + 3] = hole ? 0 : 255;
+  }
+
+  it.each<[string, Rect]>([
+    ["the whole image", { x: 0, y: 0, width: WIDTH, height: HEIGHT }],
+    ["beyond the image", { x: -20, y: -20, width: 70, height: 60 }],
+    ["the bottom right corner", { x: 80, y: 60, width: 40, height: 30 }],
+    ["one edge", { x: 0, y: 30, width: 30, height: 20 }],
+    ["the erased area", { x: 44, y: 14, width: 36, height: 52 }],
+    ["part of the erased area", { x: 40, y: 30, width: 20, height: 20 }],
+  ])("exports nothing of the original: %s", async (_name, rect) => {
+    io.loadImage.mockResolvedValue(asImage(stripes));
+    const state = open([{ kind: "blur", id: 1, radius: 4, rect }]);
+    await state.exportCapture();
+    const bytes = io.savePngBytes.mock.calls[0][1];
+    let checked = 0;
+    for (let y = 0; y < HEIGHT; y++)
+      for (let x = 0; x < WIDTH; x++) {
+        const at = (y * WIDTH + x) * 4;
+        const inside =
+          x >= rect.x && x < rect.x + rect.width && y >= rect.y && y < rect.y + rect.height;
+        if (!inside) {
+          expect(bytes[at]).toBe(stripes.data[at]);
+          continue;
+        }
+        checked++;
+        // Visible or not: a program can read the color of a transparent pixel.
+        if (bytes[at] < 90 || bytes[at] > 165)
+          throw new Error(`Gray ${bytes[at]} at ${x}, ${y} is close to the original`);
+      }
+    expect(checked).toBeGreaterThan(300);
+  });
+});
 
 describe("after a rotate, flip or resize", () => {
   const blur: BlurAnnotation = { kind: "blur", id: 1, rect: pixelate.rect, radius: 4 };

@@ -41,16 +41,41 @@ removed, rather than trusting that it passed.
 ## Blur export probe in WKWebView
 
 A canvas in WKWebView can accept an assignment to `filter` and export the
-original pixels. Start the Vite dev server and run
+original pixels, one reason why no renderer uses it. Start the Vite dev server and run
 `swift tools/blur-export-probe.swift` when changing the blur renderer. It
 decodes the production export and checks both sides of a black-white edge
-inside and outside the selected area. The same command runs the paint
+inside and outside the selected area. The same command runs the blur border, paint
 order, pixelate and stacking checks in `src/paint-probe.ts` at 980 x 648. Vite serves
 the test module under src, while tools is outside its serving allowlist.
 
+## Blur has one renderer, and an edge is where it leaks
+
+People redact with blur too, so nothing of the original may come through there
+either. `canvasBlur.ts` computes the pixels in every webview and `putImageData`
+writes them over the old ones. Up to 26.12.7 Chromium used `ctx.filter` instead.
+
+- `ctx.filter` counts what lies outside the image as transparent. The blurred
+  border is then half transparent, and `drawImage` blends it over the sharp pixels.
+  Measured with black and white stripes 4 px wide at radius 4: 24 to 231 at the
+  border, 127 in the middle.
+- Repeating the edge pixel outward, as the fallback did, or cutting the window off,
+  gives the outermost pixels most of the weight: 67 to 188. The window is moved
+  back inside instead, so each result is the average of a whole one: 119 to 136.
+- Next to an erased area the few pixels left would be all there is to average. So
+  an erased pixel counts with the average color of the rest, as far as it is
+  transparent. The color of an almost transparent pixel can be read from the file,
+  whether or not anybody can see it. The price is a slight tint at such an edge.
+- The interior is the same within 5 of 255 at radius 4 and 2 at radius 10. The
+  editor shows a CSS blur, which hides less at the border than the export does.
+- It runs on the processor: a blur over a whole 3840 x 2160 capture takes about
+  one second in WebView2 instead of a tenth, a normal one some milliseconds more.
+
+`checkBlur` in `src/paint-probe.ts` repeats the measurement on real canvases; the
+canvas of the unit tests has no `filter` and could not have shown the first point.
+
 ## Pixelate is a redaction, so it is written over the pixels
 
-Blur may be approximate; pixelate is used to hide keys and names. Four things
+Pixelate is used to hide keys and names. Four things
 keep the original out of the exported file, and each looks like a detail:
 
 - Blocks are written with `putImageData`, which replaces pixels. Drawing them
