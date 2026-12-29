@@ -72,6 +72,7 @@ import {
   copyToClipboard as copyToClipboardOp,
   exportRecentCaptures as exportRecentCapturesOp,
   revealCapture as revealCaptureOp,
+  saveEditableCopy as saveEditableCopyOp,
   saveFlattenedPng,
   slugifyCaptureTitle,
 } from "./editorExport";
@@ -585,6 +586,38 @@ export class EditorState {
     return capture;
   }
 
+  // A document from a `.screenpick` file: a new one, with its annotations. One that
+  // is not opened gets a workspace first, so that no moment exists in which the
+  // strip, an export or a drag has the image without what covers it.
+  ingestDocument(payload: CaptureResult, annotations: Annotation[], open: boolean): RecentCapture {
+    const capture = { ...payload, assetUrl: toAssetUrl(payload.path) };
+    if (open) {
+      this.openCapture(capture);
+      this.annotations = annotations;
+      this.#nextAnnotationId = nextAnnotationIdFor(annotations);
+    } else {
+      const fitZoom = this.#fitZoomFor(capture);
+      this.#documentStore.saveWorkspace(capture, {
+        document: { capture, zoom: fitZoom, fitZoom, mode: "fit", panX: 0, panY: 0 },
+        currentCapture: capture,
+        cropRect: null,
+        annotations,
+        nextAnnotationId: nextAnnotationIdFor(annotations),
+        historyPast: [],
+        historyFuture: [],
+      });
+    }
+    this.#pushRecent(capture);
+    void this.#createDocumentFor(capture);
+    if (!open && annotations.length > 0) {
+      // The open document is saved once it has its identity.
+      const pending = this.#persistCapture(capture, annotations);
+      this.#pendingFlushes.add(pending);
+      void pending.finally(() => this.#pendingFlushes.delete(pending));
+    }
+    return capture;
+  }
+
   // Create the persistent document backing a freshly captured image. Runs in the
   // background so capture stays instant: the capture is shown immediately as an
   // in-memory entry, then "upgraded" with its document identity once the store
@@ -992,6 +1025,16 @@ export class EditorState {
     } finally {
       this.exportPending = false;
     }
+  }
+
+  // Save the open document as a `.screenpick` file, with the image below the
+  // annotations and the annotations next to it.
+  async saveEditableCopy(): Promise<string | null> {
+    if (!this.document) return "No screenshot to save.";
+    const capture = this.#exportSourceFor(this.document.capture);
+    const error = this.#handoffError(capture);
+    if (error) return error;
+    return saveEditableCopyOp(capture, this.annotations);
   }
 
   // Save a recent capture to a user-chosen PNG, flattening its annotations over

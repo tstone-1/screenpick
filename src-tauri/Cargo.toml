@@ -78,6 +78,11 @@ tokio = { version = "1", features = ["time"] }
 # No default features: `img` pulls in an `image` of its own, and the closure
 # API reads the greyscale buffer that xcap's `image` already produces.
 rqrr = { version = "0.11", default-features = false }
+# The container of a `.screenpick` file, and the pasted sections in it
+# (document_format.rs). Both are in Tauri's own tree already. No features: the
+# entries are stored without compression.
+zip = { version = "9", default-features = false }
+base64 = "0.23"
 
 [dev-dependencies]
 # Mock runtime for checking captures against the editor's actual asset scope.

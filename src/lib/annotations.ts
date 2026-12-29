@@ -465,6 +465,37 @@ export function storedAnnotationEntryCount(json: string): number | null {
   return null;
 }
 
+// More marks than anybody draws, but few enough to draw and to hit-test.
+const MAX_DOCUMENT_ANNOTATIONS = 10_000;
+
+// The layer of a `.screenpick` file, or null. Such a file comes from somewhere
+// else, so unlike a layer from our own store it is taken as a whole or not at all:
+// a dropped entry could be the one that covers something. The colors go into style
+// attributes on the stage, and the limits of a single seam would allow any number
+// of them.
+export function readDocumentLayer(json: string): Annotation[] | null {
+  let entries: unknown;
+  try {
+    entries = JSON.parse(json);
+  } catch {
+    return null;
+  }
+  if (!Array.isArray(entries) || entries.length > MAX_DOCUMENT_ANNOTATIONS) return null;
+  const layer = validAnnotationsIn(entries);
+  if (layer.length !== entries.length) return null;
+  let teeth = 0;
+  for (const annotation of layer) {
+    if (
+      "color" in annotation &&
+      annotation.color !== null &&
+      normalizeHexColor(annotation.color) === null
+    )
+      return null;
+    if (annotation.kind === "cut") teeth += seamTeeth(annotation.span, annotation.period);
+  }
+  return teeth <= MAX_CUT_SEAM_TEETH ? layer : null;
+}
+
 function validAnnotationsIn(entries: unknown[]): Annotation[] {
   const valid = entries.filter((entry): entry is Annotation => {
     if (typeof entry !== "object" || entry === null) return false;

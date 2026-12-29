@@ -65,9 +65,20 @@ pub(crate) fn verify_export_destination(
 }
 
 fn has_png_extension(path: &str) -> bool {
+    has_extension(path, "png")
+}
+
+/// Whether the save dialog's answer names a ScreenPick document. The same rule as
+/// for a PNG: this command writes no file of another kind.
+#[cfg_attr(all(test, target_os = "windows"), allow(dead_code))]
+pub(crate) fn is_document_path(path: &str) -> bool {
+    has_extension(path, "screenpick")
+}
+
+fn has_extension(path: &str, extension: &str) -> bool {
     Path::new(path)
         .extension()
-        .is_some_and(|ext| ext.eq_ignore_ascii_case("png"))
+        .is_some_and(|ext| ext.eq_ignore_ascii_case(extension))
 }
 
 #[cfg(test)]
@@ -85,6 +96,15 @@ mod tests {
         assert!(!has_png_extension("/tmp/shot.jpg"));
         assert!(!has_png_extension("/tmp/shot"));
         assert!(!has_png_extension("/tmp/shot.png.exe"));
+    }
+
+    #[test]
+    fn only_a_screenpick_file_name_is_a_document() {
+        assert!(super::is_document_path("C:/docs/shot.screenpick"));
+        assert!(super::is_document_path("/tmp/shot.ScreenPick"));
+        for other in ["/tmp/shot.png", "/tmp/screenpick", "/tmp/a.screenpick.exe"] {
+            assert!(!super::is_document_path(other), "{other}");
+        }
     }
 
     #[test]

@@ -2,7 +2,7 @@ import { convertFileSrc, invoke } from "@tauri-apps/api/core";
 import { startDrag } from "@crabnebula/tauri-plugin-drag";
 import { confirm, open, save } from "@tauri-apps/plugin-dialog";
 
-import { commands, type CaptureResult, type DocumentRecord } from "./bindings";
+import { commands, type CaptureResult, type DocumentRecord, type OpenedDocument } from "./bindings";
 import type { Result } from "./commandResult";
 
 type CommandResult<T> = Promise<Result<T, string>>;
@@ -66,6 +66,12 @@ export function copyPngBytesToClipboard(bytes: Uint8Array): CommandResult<null> 
 // the same result shape as the generated commands.
 export function importImage(bytes: Uint8Array): CommandResult<CaptureResult> {
   return invokeWithBytes("import_image", bytes);
+}
+
+// Open the content of a `.screenpick` file as a new document. Sent like
+// `importImage`.
+export function openDocumentFile(bytes: Uint8Array): CommandResult<OpenedDocument> {
+  return invokeWithBytes("open_document_file", bytes);
 }
 
 // Read the text in a PNG with the system's text recognition. Sent like
@@ -139,6 +145,16 @@ export function pickPngSavePath(suggested: string): Promise<string | null> {
   return save({
     defaultPath: suggested,
     filters: [{ name: "PNG image", extensions: ["png"] }],
+  });
+}
+
+// The same for a document that can be edited again. macOS shows the title as a line
+// in the dialog.
+export function pickDocumentSavePath(suggested: string): Promise<string | null> {
+  return save({
+    title: "Save editable copy (holds the original image)",
+    defaultPath: suggested,
+    filters: [{ name: "ScreenPick document", extensions: ["screenpick"] }],
   });
 }
 

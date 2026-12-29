@@ -318,6 +318,8 @@ describe("Recent file handoff", () => {
         expect(await state.copyToClipboard()).toContain("could not be fully restored");
         state.regionRect = { x: 0, y: 0, width: 10, height: 10 };
         expect(await state.copyRegion()).toContain("could not be fully restored");
+        expect(await state.exportedPicture()).toContain("could not be fully restored");
+        expect(await state.saveEditableCopy()).toContain("could not be fully restored");
         state.openCapture(other);
         expect(await state.revealCapture(selected)).toContain("could not be fully restored");
         await state.flushPendingSave();

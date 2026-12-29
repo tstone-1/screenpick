@@ -5,7 +5,7 @@ const startDrag = vi.hoisted(() => vi.fn());
 vi.mock("@tauri-apps/api/core", () => ({ invoke, convertFileSrc: (path: string) => path }));
 vi.mock("@crabnebula/tauri-plugin-drag", () => ({ startDrag }));
 
-const { importImage, isFileDragActive, readTextInImage, startFileDrag } =
+const { importImage, isFileDragActive, openDocumentFile, readTextInImage, startFileDrag } =
   await import("./editorCommands");
 
 beforeEach(() => vi.resetAllMocks());
@@ -19,12 +19,16 @@ it("sends an image file as the request body, not inside an arguments object", as
   expect(invoke.mock.calls[0][1]).toBe(bytes);
 });
 
-it("sends the picture to read in the same way", async () => {
+it("sends the picture to read and a document in the same way", async () => {
   const bytes = new Uint8Array([1, 2, 3]);
   invoke.mockResolvedValue("text");
   expect(await readTextInImage(bytes)).toEqual({ status: "ok", data: "text" });
-  expect(invoke.mock.calls[0]).toEqual(["read_text_in_image", bytes]);
-  expect(invoke.mock.calls[0][1]).toBe(bytes);
+  await openDocumentFile(bytes);
+  expect(invoke.mock.calls).toEqual([
+    ["read_text_in_image", bytes],
+    ["open_document_file", bytes],
+  ]);
+  for (const [, body] of invoke.mock.calls) expect(body).toBe(bytes);
 });
 
 it("returns a refusal and throws a transport failure", async () => {

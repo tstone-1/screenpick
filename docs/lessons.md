@@ -844,6 +844,47 @@ only somebody who annotates a lot gets a long list. The tray menu takes the firs
   than the smallest window on macOS: the whole app moved up. Nothing above the panels
   may be higher than the window.
 
+## The `.screenpick` file
+
+One document, saved with Save editable copy and opened with the Open button or a drop.
+`document_format.rs` is the format, `document_files.rs` the two commands,
+`readDocumentLayer` the rules for the annotations.
+
+- **A zip with three stored entries** (`document.json`, `annotations.json`,
+  `image.png`), and not one JSON file: the image stays the PNG it is instead of
+  growing by a third as base64 inside a text of up to 256 MB, and anybody can get the
+  image out with any zip tool if ScreenPick is gone. The `zip` crate was in the tree.
+- **Compressed entries are refused.** A PNG does not get smaller, and without
+  compression no entry can unpack to more than the file is. The bomb that is left is
+  the one inside a PNG, and `decode_image` has the limits for that. The pasted
+  sections in the annotations are PNGs too: each is decoded in Rust, and all together
+  may have as many pixels as one image.
+- **The end record is read before the zip library sees the file**, because the library
+  reserves memory by the numbers in it. A limit on those numbers is not enough: an
+  offset or a count of all ones sends the library to a second record with 64-bit
+  numbers. So the directory must also end exactly where the record starts. Nothing in
+  the file is used as a path; the names are compared with ours.
+- **The version is read before anything else**, so a newer file says "update
+  ScreenPick" and not "damaged". **A new annotation kind, a new field that changes what
+  is drawn, or a new entry needs a new `VERSION`**: with the same number an older
+  ScreenPick calls the file damaged, or drops the field without a word.
+- **Whole or not at all.** A layer from our own store loses a bad entry and keeps the
+  rest. Here the file comes from somewhere else, and the entry that is dropped could be
+  the one that covers something. Saving asks the same rules first, so no file is
+  written that cannot be opened.
+- **The file holds the original image**, that is its purpose. The sentence that says
+  so stands under the button, in the title of the save dialog and in the status line
+  after saving. A question at every save would be clicked away from the second time on.
+  What a crop, cut or resize has removed is not in it, and neither is the undo history.
+- **Opening makes a new document**, with a copy of the image in the app cache. The path
+  of the file is not kept, so nothing writes to it later. A document that is not shown
+  at once gets its workspace before it gets its place in the Recent list; in the other
+  order the strip, an export or a drag has the image without its redactions until the
+  store has answered.
+- **The Open button is a file input**, not the dialog of the plugin: the page gets the
+  content, as with a drop, and no command has to take a path to read. The field is
+  emptied after each choice, because choosing the same file again is no change.
+
 ## Reading text: what the two engines need
 
 `Windows.Media.Ocr` and Vision, both on the computer, no model of our own. Linux has

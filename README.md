@@ -37,7 +37,13 @@ it. It contacts GitHub to check for updates and download an update you choose to
   it: what is blurred, pixelated or erased is not read.
 - **Open images you already have** - drop image files (PNG, JPEG, GIF, WebP,
   BMP or TIFF) on the window, or press Ctrl/Cmd+V to open the image on the
-  clipboard. ScreenPick works on a copy; your file stays as it is.
+  clipboard, or use the Open button above the Recent list. ScreenPick works on a
+  copy; your file stays as it is.
+- **Editable copies** - save the open image with its annotations as one
+  `.screenpick` file, and open it again later or on another computer to go on
+  editing. **Such a file holds the original image, also what you blurred, pixelated
+  or erased, and anybody who has the file can see it.** Do not send it to somebody
+  who must not see that; use Export or Copy to share a picture.
 - **Annotation editor** — straight and bent arrows, shapes, freehand pen, text,
   numbered steps, highlighter, blur, pixelate, crop (free or at fixed proportions),
   cut, rotate, flip, and resize, with undo/redo, pan, and zoom. Double-click a

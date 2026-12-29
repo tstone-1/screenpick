@@ -154,7 +154,7 @@ pub(crate) fn save_png_bytes_new(
 /// Pictures, Documents, Desktop, Downloads are the standard places a user
 /// would save a screenshot; the configured `save_directory` and the app's
 /// cache `captures/` extend the set for app-managed exports.
-fn allowed_export_roots(app: &AppHandle) -> Vec<PathBuf> {
+pub(crate) fn allowed_export_roots(app: &AppHandle) -> Vec<PathBuf> {
     let path = app.path();
     let mut roots: Vec<PathBuf> = [
         path.picture_dir().ok(),

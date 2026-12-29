@@ -22,6 +22,7 @@ import {
   pointInPolygon,
   pointsBounds,
   quadraticPoint,
+  readDocumentLayer,
   rectsIntersect,
   rgbToHex,
   serializeAnnotations,
@@ -1358,5 +1359,37 @@ describe("squareFromPoints", () => {
       width: 20,
       height: 20,
     });
+  });
+});
+
+describe("readDocumentLayer", () => {
+  const blur = { kind: "blur", id: 1, rect: { x: 1, y: 1, width: 9, height: 9 }, radius: 8 };
+  const mark = { kind: "highlight", id: 2, rect: blur.rect, color: "#ffee00", opacity: 0.5 };
+  const read = (layer: unknown) => readDocumentLayer(JSON.stringify(layer));
+
+  it("takes a whole layer", () => {
+    expect(read([blur, mark])).toEqual([blur, mark]);
+    expect(read([])).toEqual([]);
+    expect(read([{ ...mark, color: "#FE0" }])).toHaveLength(1);
+  });
+
+  it.each([
+    ["an unknown kind", [blur, { kind: "mask", id: 3 }]],
+    ["a blur without effect", [{ ...blur, radius: 0 }, mark]],
+    ["a color that is more than a color", [{ ...mark, color: "red;background:url(//x)" }]],
+    ["an entry that is no object", [blur, null]],
+    ["something that is no layer", { annotations: [blur] }],
+    ["more marks than can be handled", Array.from({ length: 10_001 }, () => blur)],
+    [
+      "seams that are fine alone and too many together",
+      [cutSeam({ span: 50_000, period: 1 }), cutSeam({ id: 101, span: 50_000, period: 1 })],
+    ],
+  ])("refuses the whole file for %s", (_reason, layer) => {
+    expect(read(layer)).toBeNull();
+  });
+
+  it("refuses what is not JSON, and takes one such seam", () => {
+    expect(readDocumentLayer("[")).toBeNull();
+    expect(read([cutSeam({ span: 50_000, period: 1 })])).toHaveLength(1);
   });
 });

@@ -47,13 +47,14 @@
   import { RecentList } from "#lib/recentList.svelte.ts";
   import { trayRecentEntries, trayRecents } from "#lib/trayRecents.ts";
   import { update } from "#lib/updateState.svelte.ts";
-  import { imageImport } from "#lib/imageImport.svelte.ts";
+  import { imageImport, OPEN_FILE_TYPES } from "#lib/imageImport.svelte.ts";
   import { qrReader } from "#lib/qrReader.svelte.ts";
   import { textReader } from "#lib/textReader.svelte.ts";
   import { listenForExit } from "#lib/shutdown.ts";
   import { suppressMiddleClickAutoscroll, targetIsEditable } from "#lib/domUtils.ts";
   import "#lib/theme.css";
   import "#lib/overlay.css";
+  import EditableCopyPanel from "../lib/EditableCopyPanel.svelte";
   import EditorStage from "../lib/EditorStage.svelte";
   import SettingsPanel from "../lib/SettingsPanel.svelte";
   import ToolProperties from "../lib/ToolProperties.svelte";
@@ -118,6 +119,15 @@
     return editor.recentCaptures.filter(isRecentSelected).length - shown;
   });
   let recentsEl = $state<HTMLElement | null>(null);
+
+  let openFilesInput = $state<HTMLInputElement | null>(null);
+
+  function handleOpenFiles(event: Event & { currentTarget: HTMLInputElement }) {
+    const files = [...(event.currentTarget.files ?? [])];
+    // The same file again is no change of the field.
+    event.currentTarget.value = "";
+    void imageImport.openFiles(files);
+  }
 
   // The button moves down or goes away, so the focus goes to the first new card.
   async function showMoreRecents() {
@@ -874,6 +884,24 @@
         <small role="status">
           {#if recents.searching}{recents.found.length} of {recents.total}{/if}
         </small>
+        <!-- A file input hands over the content of the chosen files, as a drop
+             does. The dialog of the plugin would give paths. -->
+        <button
+          type="button"
+          class="open-files"
+          title="Open images or ScreenPick documents"
+          onclick={() => openFilesInput?.click()}
+        >
+          <FolderOpen size={14} /> Open
+        </button>
+        <input
+          type="file"
+          multiple
+          hidden
+          accept={OPEN_FILE_TYPES}
+          bind:this={openFilesInput}
+          onchange={handleOpenFiles}
+        />
       </div>
       {#if recents.searchable}
         <input
@@ -1079,6 +1107,9 @@
 
   <aside class="properties" aria-label="Tool properties">
     <ToolProperties />
+    {#if editor.document}
+      <EditableCopyPanel />
+    {/if}
   </aside>
 
   <footer class="status-bar" aria-live="polite">
@@ -1628,6 +1659,23 @@
     display: flex;
     align-items: center;
     justify-content: space-between;
+  }
+
+  .section-heading small {
+    margin-left: auto;
+  }
+
+  .open-files {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    margin-left: 8px;
+    padding: 3px 8px;
+    color: var(--text-secondary);
+    font-size: 11px;
+    background: var(--control);
+    border: 1px solid var(--border);
+    border-radius: 6px;
   }
 
   .recent-search {

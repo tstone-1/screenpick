@@ -1,5 +1,5 @@
-// Opening an image the user already has: files dropped on the main window and
-// the image on the clipboard.
+// Opening an image or a ScreenPick document the user already has: files dropped on
+// the main window or chosen with the Open button, and the image on the clipboard.
 //
 // The main window has `dragDropEnabled: false` in tauri.conf.json, so a drop is
 // a page event that carries the files' content. With Tauri's own handler the
@@ -12,8 +12,9 @@ import { commands, type CaptureResult } from "./bindings";
 import { logError } from "./diagnosticsLog";
 import { CLEAN_DOCUMENT_RETENTION } from "./documentStore.svelte";
 import { targetIsEditable } from "./domUtils";
+import { readDocumentLayer, type Annotation } from "./annotations";
 import { editor } from "./editor.svelte";
-import { importImage, isFileDragActive } from "./editorCommands";
+import { importImage, isFileDragActive, openDocumentFile } from "./editorCommands";
 import { errorText } from "./errorText";
 import { statusLine } from "./statusLine.svelte";
 
@@ -25,6 +26,12 @@ const MAX_FILE_BYTES = 256 * 1024 * 1024;
 // are kept (the oldest is removed first). More files at once would remove the
 // first ones again.
 const MAX_FILES = CLEAN_DOCUMENT_RETENTION;
+
+// What the Open button offers. The content decides, not the name.
+export const OPEN_FILE_TYPES = ".png,.jpg,.jpeg,.gif,.webp,.bmp,.tif,.tiff,.screenpick";
+
+// `annotations` is null for an image.
+type Opened = { capture: CaptureResult; annotations: Annotation[] | null };
 
 class ImageImport {
   // A drop at this moment would open something; drives the hint in the window.
@@ -75,7 +82,7 @@ class ImageImport {
   async openFiles(files: File[]) {
     if (this.#busy || files.length === 0) return;
     this.#busy = true;
-    statusLine.set(files.length === 1 ? "Opening image." : "Opening images.");
+    statusLine.set(files.length === 1 ? "Opening file." : "Opening files.");
     const opened: CaptureResult[] = [];
     const refused: string[] = [];
     try {
@@ -85,9 +92,12 @@ class ImageImport {
           refused.push(`${file.name} was not opened: ${result}.`);
           continue;
         }
-        if (opened.length === 0) editor.ingestCompleted(result);
-        else editor.ingestWithoutOpening(result);
-        opened.push(result);
+        const { capture, annotations } = result;
+        const first = opened.length === 0;
+        if (annotations) editor.ingestDocument(capture, annotations, first);
+        else if (first) editor.ingestCompleted(capture);
+        else editor.ingestWithoutOpening(capture);
+        opened.push(capture);
       }
     } finally {
       this.#busy = false;
@@ -128,17 +138,29 @@ function carriesFiles(event: DragEvent): boolean {
 }
 
 // The saved capture, or why there is none, to follow "<name> was not opened: ".
-async function readFile(file: File): Promise<CaptureResult | string> {
+async function readFile(file: File): Promise<Opened | string> {
   if (file.size > MAX_FILE_BYTES) return "the file is larger than 256 MB";
   try {
-    const result = await importImage(new Uint8Array(await file.arrayBuffer()));
+    const bytes = new Uint8Array(await file.arrayBuffer());
+    if (/\.screenpick$/i.test(file.name)) return await readDocument(file.name, bytes);
+    const result = await importImage(bytes);
     if (result.status === "error") return result.error;
-    return { ...result.data, title: file.name || result.data.title };
+    const capture = { ...result.data, title: file.name || result.data.title };
+    return { capture, annotations: null };
   } catch (error) {
     // Also a dropped folder: it is listed as a file and cannot be read.
     logError("Opening a dropped file failed", error);
     return "it could not be read";
   }
+}
+
+async function readDocument(name: string, bytes: Uint8Array): Promise<Opened | string> {
+  const result = await openDocumentFile(bytes);
+  if (result.status === "error") return result.error;
+  const annotations = readDocumentLayer(result.data.annotations);
+  if (!annotations) return "its annotations are damaged";
+  const { capture } = result.data;
+  return { capture: { ...capture, title: capture.title.trim() || name }, annotations };
 }
 
 function openedMessage(opened: CaptureResult[], refused: string[], skipped: number): string {
@@ -147,7 +169,7 @@ function openedMessage(opened: CaptureResult[], refused: string[], skipped: numb
     const { title, width, height } = opened[0];
     parts.push(`${title} opened at ${width} × ${height}.`);
   } else if (opened.length > 1) {
-    parts.push(`${opened.length} images opened.`);
+    parts.push(`${opened.length} files opened.`);
   }
   if (refused.length > 0) parts.push(refused[0]);
   if (refused.length > 1) parts.push(`${refused.length - 1} more could not be opened.`);

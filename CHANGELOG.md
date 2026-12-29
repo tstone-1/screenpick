@@ -54,6 +54,12 @@ and this project uses [CalVer](https://calver.org/) `YY.M.MICRO` versioning
   Rectangular selection, on Windows and macOS. The text recognition of the system
   reads it on your computer. It gets the image as you would export it, so what is
   blurred, pixelated or erased is not read.
+- **Editable copies**: Save editable copy in the properties panel writes the open
+  image with its annotations to one `.screenpick` file, and opening that file lets
+  you change every annotation again. **The file holds the original image, also what
+  you blurred, pixelated or erased.** To share a picture, use Export.
+- **Open button** above the Recent list, for image files and editable copies. Both
+  can also be dropped on the window.
 - The light theme is easier to read: text, field borders, switched-off switches
   and disabled buttons have more contrast, and every control shows the same ring
   when you reach it with the keyboard.

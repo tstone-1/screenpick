@@ -21,6 +21,9 @@ mod cursor;
 mod cursor_macos;
 #[cfg(target_os = "windows")]
 mod cursor_windows;
+// Pure, so tested on Windows too; the commands are in `document_files`.
+#[cfg_attr(all(test, target_os = "windows"), allow(dead_code))]
+mod document_format;
 mod document_store;
 mod export_validation;
 mod image_decode;
@@ -87,6 +90,8 @@ mod capture_trust_roots;
 mod cli_capture;
 #[cfg(not(all(test, target_os = "windows")))]
 mod clipboard_watch;
+#[cfg(not(all(test, target_os = "windows")))]
+mod document_files;
 #[cfg(not(all(test, target_os = "windows")))]
 mod documents;
 // Pure, but every consumer is one of the modules gated above, so leaving it
@@ -420,6 +425,8 @@ fn specta_builder() -> Builder<tauri::Wry> {
             documents::replace_document_base,
             documents::save_document,
             documents::delete_document,
+            document_files::save_document_file,
+            document_files::open_document_file,
             settings::get_settings,
             settings::update_settings,
             settings::reset_shortcut_settings,

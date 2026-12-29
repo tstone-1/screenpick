@@ -206,6 +206,7 @@ ScreenPick is an open-source cross-platform screenshot, annotation, and screen u
 - *Dropped files arrive as content, not as paths* - `dragDropEnabled` stays off: Tauri's own drop handler puts dropped folders into the asset scope. The page must cancel every drop; `may_navigate` refuses `file:` as the second line.
 - *What a paste means* - the clipboard change counter tells ScreenPick's own image from a foreign one, so the last copy wins; every clipboard image write must go through `set_clipboard_image`.
 - *Bytes cross IPC as numbers unless they are the whole body* - a `Uint8Array` inside an arguments object becomes a JSON number array; `import_image` takes the raw body.
+- *The `.screenpick` file* - a stored zip read as hostile input, whole or not at all; it holds the original under every redaction and the save button says so; a new annotation kind or field needs a new `VERSION`.
 
 ## Mouse pointer in captures
 

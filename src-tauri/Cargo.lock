@@ -4324,6 +4324,7 @@ name = "screenpick"
 version = "26.12.7"
 dependencies = [
  "arboard",
+ "base64 0.23.1",
  "dispatch2",
  "half",
  "log",
@@ -4356,6 +4357,7 @@ dependencies = [
  "tokio",
  "windows 0.62.2",
  "xcap",
+ "zip",
 ]
 
 [[package]]

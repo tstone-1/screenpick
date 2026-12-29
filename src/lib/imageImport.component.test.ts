@@ -136,7 +136,7 @@ it("opens the first of several files, keeps the rest in Recent and names a refus
   await imageImport.openFiles([file("notes.txt"), file("a.png"), file("b.png")]);
   expect(editor.document?.capture.title).toBe("a.png");
   expect(titles().slice(0, 2)).toEqual(["b.png", "a.png"]);
-  expect(statusLine.message).toBe("2 images opened. notes.txt was not opened: it is not an image.");
+  expect(statusLine.message).toBe("2 files opened. notes.txt was not opened: it is not an image.");
 });
 
 it("takes no more files than Recent keeps", async () => {

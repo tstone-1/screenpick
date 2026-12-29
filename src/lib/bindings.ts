@@ -34,6 +34,8 @@ export const commands = {
 	replaceDocumentBase: (id: string, sourcePath: string, title: string, width: number, height: number) => typedError<DocumentRecord_Serialize, string>(__TAURI_INVOKE("replace_document_base", { id, sourcePath, title, width, height })),
 	saveDocument: (id: string, annotations: string, currentPng: number[], dirty: boolean) => typedError<DocumentRecord_Serialize, string>(__TAURI_INVOKE("save_document", { id, annotations, currentPng, dirty })),
 	deleteDocument: (id: string) => typedError<null, string>(__TAURI_INVOKE("delete_document", { id })),
+	saveDocumentFile: (destPath: string, sourcePath: string, title: string, annotations: string) => typedError<null, string>(__TAURI_INVOKE("save_document_file", { destPath, sourcePath, title, annotations })),
+	openDocumentFile: () => typedError<OpenedDocument, string>(__TAURI_INVOKE("open_document_file")),
 	getSettings: () => __TAURI_INVOKE<CaptureSettings_Serialize>("get_settings"),
 	updateSettings: (settings: CaptureSettings_Deserialize) => typedError<CaptureSettings_Serialize, string>(__TAURI_INVOKE("update_settings", { settings })),
 	resetShortcutSettings: () => typedError<CaptureSettings_Serialize, string>(__TAURI_INVOKE("reset_shortcut_settings")),
@@ -189,6 +191,11 @@ export type LoupePixels = {
 	x: number,
 	y: number,
 	rgba: number[],
+};
+
+export type OpenedDocument = {
+	capture: CaptureResult,
+	annotations: string,
 };
 
 export type QrCode = {

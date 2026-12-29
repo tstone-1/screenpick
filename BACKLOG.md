@@ -44,8 +44,8 @@ Capturing a full webpage or chat history is the biggest feature gap between Scre
 
 ## P2 — Later
 
-### 14. Editable ScreenPick document format
-Today, once a capture is exported as PNG, annotations are flattened and unrecoverable. A `.screenpick` (JSON + base64 PNG, or a zip) lets users re-open and edit. Useful for iterative bug reports.
+### 14. Open `.screenpick` files by double-click
+The installers do not register the file type, so an editable copy is opened with the Open button or by dropping it on the window. Needs `bundle.fileAssociations` and a way for a second launch to hand the file over.
 
 ### 15. Cloud upload / share link
 Imgur, S3, or a generic POST endpoint. One-click share is what makes CleanShot's free tier sticky. Scope down: ship a "POST PNG to webhook URL" first, integrate specific providers later if users ask.

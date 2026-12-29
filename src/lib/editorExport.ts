@@ -15,16 +15,17 @@ import { commands } from "./bindings";
 import {
   copyPngBytesToClipboard as copyPngBytesToClipboardIpc,
   pickDirectory,
+  pickDocumentSavePath,
   pickPngSavePath,
   savePngBytes as savePngBytesIpc,
   savePngBytesNew as savePngBytesNewIpc,
 } from "./editorCommands";
 import { errorText } from "./errorText";
 import { renderFlattenedPng } from "./annotationRendering";
-import type { Annotation } from "./annotations";
+import { readDocumentLayer, type Annotation } from "./annotations";
 import type { RecentCapture } from "./documentStore.svelte";
 
-const { revealInDir: revealInDirIpc } = commands;
+const { revealInDir: revealInDirIpc, saveDocumentFile: saveDocumentFileIpc } = commands;
 
 // Upper bound on filename-suffix bumps when batch-exporting captures with the
 // same slug into one folder (`screenshot.png`, `screenshot-2.png`, ...). A guard
@@ -111,6 +112,28 @@ export async function saveFlattenedPng(
     return null;
   } catch (error) {
     return errorText(error, "Export failed.");
+  }
+}
+
+// Save a document as a `.screenpick` file, to open and edit it again. Rust reads
+// the image below the annotations itself and checks that the finished file opens.
+// Returns what to tell the user, or null after a cancel.
+export async function saveEditableCopy(
+  capture: RecentCapture,
+  annotations: Annotation[],
+): Promise<string | null> {
+  const layer = JSON.stringify(annotations);
+  // The rule for opening, asked before there is a file nobody can open.
+  if (readDocumentLayer(layer) === null)
+    return "This screenshot cannot be saved as an editable copy.";
+  try {
+    const dest = await pickDocumentSavePath(`${slugifyCaptureTitle(capture.title)}.screenpick`);
+    if (!dest) return null;
+    const result = await saveDocumentFileIpc(dest, capture.path, capture.title, layer);
+    if (result.status === "error") return result.error || "Could not save the editable copy.";
+    return "Editable copy saved. It holds the original image.";
+  } catch (error) {
+    return errorText(error, "Could not save the editable copy.");
   }
 }
 
