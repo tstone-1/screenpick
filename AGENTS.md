@@ -220,6 +220,10 @@ ScreenPick is an open-source cross-platform screenshot, annotation, and screen u
 - *Every color of the interface has a role in `theme.css` or `overlay.css`* - no color in a `.svelte` file, overlays never load the theme, a new pair needs a contrast line, and the native window has its own copy of the background.
 - *Saved colors are settings, recent colors are not* - one notation, refused twice, 12 at most in Rust and in the page; removing one never chooses it, because choosing recolors the selected annotation.
 
+## Recent list
+
+- *The Recent list acts on what it shows* - search, pages of 50 and lazy thumbnails; a hidden selected capture stays selected but no batch action takes it; what limits the list, and why the store keeps the name of the capture file.
+
 ## Editing a placed text
 
 - *A placed text is edited as a draft with the id of the text* - the layer keeps the old text until the commit, so every way out of the editor commits first; plus the field, scroll and baseline traps no jsdom test sees.

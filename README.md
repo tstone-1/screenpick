@@ -43,7 +43,8 @@ it. It contacts GitHub to check for updates and download an update you choose to
 - **Global shortcuts** — trigger any capture mode from anywhere without focusing
   the app; shortcuts are configurable in Settings.
 - **Clipboard & file export** — copy the result straight to the clipboard or save
-  it, with a Recent captures list for quick re-export.
+  it, with a Recent captures list for quick re-export, searchable by title and file
+  name.
 - **Light and dark** - the window follows the setting of the system. Captures and
   annotations stay as they are.
 - **Lives in the tray** — stays out of your way and can start hidden at login.

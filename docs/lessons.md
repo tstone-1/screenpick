@@ -810,3 +810,36 @@ setting: through the queue in `settingsState.svelte.ts`, back when the write fai
 - **After a removal the focus goes to the color that takes the place.** The pressed
   button is gone, also when the write fails and the color comes back.
 - The preset colors can be saved too. Somebody may want their own set in one place.
+
+## The Recent list acts on what it shows
+
+**What limits the list**: clean documents are evicted beyond 8, annotated ones never,
+and `list_documents` returns all of them with their annotation layers at the start. So
+only somebody who annotates a lot gets a long list. The tray menu takes the first ten.
+
+- **A search looks at the title and the name of the capture file**, all words, in any
+  order, in upper or lower case (`recentList.svelte.ts`). The files in a document's
+  folder are all called `base.png` and `current.png`, so the store keeps the first
+  name as `sourceName` (since 2026-12-29). Older documents have none and are found by
+  title. It is never read from a path inside the documents folder, or "base" would
+  find everything.
+- **`recents.shown` is the list for every action on several captures**: the menu, a
+  drag and a SHIFT range. A selected capture that is filtered out, or on a page not
+  shown yet, stays selected, because selecting over two searches is useful, but it is
+  left out of the action, and a line above the list says how many there are. Do
+  not read `editor.recentCaptures` for a new batch action.
+- **The open capture stays open when it is filtered out**, and the tray menu can open
+  one that is.
+- **A new capture ends the search**, or it would not be in the list, and with the
+  editor set to stay closed nothing else would show it. A crop also moves its capture
+  to the front but does not end it: it is known by its document id.
+- **The field is there from 11 captures on**, and as long as it holds a query.
+- **Thumbnails are the full images**, so 1000 captures of 2560 x 1440 were 1000 decoded
+  pictures. With pages and `loading="lazy"` the first card is there after 0.9 s
+  instead of 4.5 s, with 49 pictures asked for instead of 1000 (Chromium, mocked
+  backend, 2026-12-29). A key in the search takes one frame, also with all 1000 cards
+  shown.
+- **The page itself must not scroll.** `overflow: hidden` on the body does not stop
+  `focus()` or `scrollIntoView()`, and a body with `min-height: 680px` was 32 px higher
+  than the smallest window on macOS: the whole app moved up. Nothing above the panels
+  may be higher than the window.

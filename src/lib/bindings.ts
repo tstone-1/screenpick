@@ -26,10 +26,10 @@ export const commands = {
 	screenRecordingAccess: () => __TAURI_INVOKE<boolean>("screen_recording_access"),
 	openScreenRecordingSettings: () => typedError<null, string>(__TAURI_INVOKE("open_screen_recording_settings")),
 	openReleasesPage: () => typedError<null, string>(__TAURI_INVOKE("open_releases_page")),
-	listDocuments: () => typedError<DocumentRecord[], string>(__TAURI_INVOKE("list_documents")),
-	createDocument: (sourcePath: string, mode: string, title: string, width: number, height: number) => typedError<DocumentRecord, string>(__TAURI_INVOKE("create_document", { sourcePath, mode, title, width, height })),
-	replaceDocumentBase: (id: string, sourcePath: string, title: string, width: number, height: number) => typedError<DocumentRecord, string>(__TAURI_INVOKE("replace_document_base", { id, sourcePath, title, width, height })),
-	saveDocument: (id: string, annotations: string, currentPng: number[], dirty: boolean) => typedError<DocumentRecord, string>(__TAURI_INVOKE("save_document", { id, annotations, currentPng, dirty })),
+	listDocuments: () => typedError<DocumentRecord_Serialize[], string>(__TAURI_INVOKE("list_documents")),
+	createDocument: (sourcePath: string, mode: string, title: string, width: number, height: number) => typedError<DocumentRecord_Serialize, string>(__TAURI_INVOKE("create_document", { sourcePath, mode, title, width, height })),
+	replaceDocumentBase: (id: string, sourcePath: string, title: string, width: number, height: number) => typedError<DocumentRecord_Serialize, string>(__TAURI_INVOKE("replace_document_base", { id, sourcePath, title, width, height })),
+	saveDocument: (id: string, annotations: string, currentPng: number[], dirty: boolean) => typedError<DocumentRecord_Serialize, string>(__TAURI_INVOKE("save_document", { id, annotations, currentPng, dirty })),
 	deleteDocument: (id: string) => typedError<null, string>(__TAURI_INVOKE("delete_document", { id })),
 	getSettings: () => __TAURI_INVOKE<CaptureSettings_Serialize>("get_settings"),
 	updateSettings: (settings: CaptureSettings_Deserialize) => typedError<CaptureSettings_Serialize, string>(__TAURI_INVOKE("update_settings", { settings })),
@@ -150,7 +150,9 @@ export type CaptureSettings_Serialize = {
 
 export type CaptureShortcut = string;
 
-export type DocumentRecord = {
+export type DocumentRecord = DocumentRecord_Serialize | DocumentRecord_Deserialize;
+
+export type DocumentRecord_Deserialize = {
 	id: string,
 	mode: string,
 	title: string,
@@ -161,6 +163,22 @@ export type DocumentRecord = {
 	dirty: boolean,
 	basePath: string,
 	currentPath: string,
+	sourceName?: string | null,
+	annotations: string,
+};
+
+export type DocumentRecord_Serialize = {
+	id: string,
+	mode: string,
+	title: string,
+	width: number,
+	height: number,
+	createdAt: number | null,
+	updatedAt: number | null,
+	dirty: boolean,
+	basePath: string,
+	currentPath: string,
+	sourceName: string | null,
 	annotations: string,
 };
 

@@ -48,6 +48,8 @@ export type RecentCapture = CaptureResult & {
   // flattened `current.png` — the artifact "copy path" / export point at.
   documentId?: string;
   currentPath?: string;
+  // Name of the capture file, once `path` can point into the document's folder.
+  sourceName?: string;
   dirty?: boolean;
   // Cache-busting revision for the Recent-strip thumbnail. `currentPath` keeps
   // the same file name (`current.png`) while its bytes are rewritten on every
@@ -137,6 +139,7 @@ export function rebasedCapture(
     assetUrl: toAssetUrl(next.path),
     documentId: previous.documentId,
     currentPath: previous.currentPath,
+    sourceName: previous.sourceName,
     dirty: previous.dirty,
     thumbnailRevision: previous.thumbnailRevision,
   };
@@ -218,6 +221,12 @@ export function recentCapturePatchForRecord(
 export function baseFileNameOf(basePath: string): string {
   const separator = Math.max(basePath.lastIndexOf("/"), basePath.lastIndexOf("\\"));
   return separator === -1 ? basePath : basePath.slice(separator + 1);
+}
+
+// The file name the user knows a capture by, or null: a document written before
+// the name was stored has only `base.png`, which all of them have.
+export function captureFileName(capture: RecentCapture): string | null {
+  return capture.sourceName ?? (capture.documentId ? null : baseFileNameOf(capture.path));
 }
 
 // The annotation layer to restore a persisted document with, and the stamp that
@@ -417,6 +426,7 @@ export class DocumentStore {
         ? {
             ...capture,
             currentPath: entry.currentPath,
+            sourceName: entry.sourceName,
             dirty: entry.dirty,
             thumbnailRevision: entry.thumbnailRevision,
           }
@@ -536,6 +546,7 @@ export class DocumentStore {
       assetUrl: toAssetUrl(record.basePath),
       documentId: record.id,
       currentPath: record.currentPath,
+      sourceName: record.sourceName ?? undefined,
       dirty: record.dirty,
       // Seed the thumbnail cache key from the record's own write timestamp, so
       // a document restored at launch is keyed to the bytes actually on disk

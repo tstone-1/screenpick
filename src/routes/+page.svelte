@@ -39,9 +39,11 @@
   import { statusLine } from "#lib/statusLine.svelte.ts";
   import { logError } from "#lib/diagnosticsLog.ts";
   import { dragPreviewDataUrl } from "#lib/dragPreview.ts";
+  import { captureFileName } from "#lib/documentStore.svelte.ts";
   import { editor, recentThumbnailUrl, type RecentCapture, type Tool } from "#lib/editor.svelte.ts";
   import { confirmDiscard } from "#lib/editorCommands.ts";
   import { unlockCaptureSound } from "#lib/captureSound.ts";
+  import { RecentList } from "#lib/recentList.svelte.ts";
   import { trayRecentEntries, trayRecents } from "#lib/trayRecents.ts";
   import { update } from "#lib/updateState.svelte.ts";
   import { imageImport } from "#lib/imageImport.svelte.ts";
@@ -98,11 +100,37 @@
   // re-listed. `selectionAnchorKey` is the pivot for SHIFT range-selection —
   // stored as a key, not an index, so it stays correct when `recentCaptures`
   // reorders (a new capture is prepended) or shrinks (a tab closes) mid-
-  // selection. Plain clicks clear the set and open a capture as before;
+  // selection. A selected capture that a search hides stays selected and comes
+  // back with it, but until then no action touches it: the menu, a drag and a
+  // SHIFT range work on `recents.shown`. Plain clicks clear the set and open a capture as before;
   // CTRL/SHIFT clicks build a selection without opening, so the right-click menu
   // can act on the group.
   let selectedKeys = $state<Set<string>>(new Set());
   let selectionAnchorKey = $state<string | null>(null);
+
+  const recents = new RecentList(() => editor.recentCaptures);
+  $effect(() => recents.noticeNewCapture());
+  const hiddenSelected = $derived.by(() => {
+    if (selectedKeys.size === 0) return 0;
+    const shown = recents.shown.filter(isRecentSelected).length;
+    return editor.recentCaptures.filter(isRecentSelected).length - shown;
+  });
+  let recentsEl = $state<HTMLElement | null>(null);
+
+  // The button moves down or goes away, so the focus goes to the first new card.
+  async function showMoreRecents() {
+    const first = recents.shown.length;
+    recents.showMore();
+    await tick();
+    recentsEl?.querySelectorAll<HTMLButtonElement>(".recent-item")[first]?.focus();
+  }
+
+  function handleSearchKeydown(event: KeyboardEvent) {
+    if (event.key !== "Escape" || recents.query === "") return;
+    event.preventDefault();
+    event.stopPropagation();
+    recents.query = "";
+  }
 
   function recentKey(recent: RecentCapture): string {
     return recent.documentId ?? recent.path;
@@ -119,15 +147,13 @@
       // current index now (the list may have changed since it was set); if it's
       // gone, fall back to anchoring on the clicked item. Leave the anchor key
       // put so the user can grow/shrink the range with further SHIFT clicks.
-      const anchorIndex = editor.recentCaptures.findIndex(
-        (item) => recentKey(item) === selectionAnchorKey,
-      );
+      const anchorIndex = recents.shown.findIndex((item) => recentKey(item) === selectionAnchorKey);
       const from = anchorIndex >= 0 ? anchorIndex : index;
       const lo = Math.min(from, index);
       const hi = Math.max(from, index);
       const next = new Set<string>();
       for (let i = lo; i <= hi; i += 1) {
-        const item = editor.recentCaptures[i];
+        const item = recents.shown[i];
         if (item) next.add(recentKey(item));
       }
       selectedKeys = next;
@@ -198,9 +224,7 @@
     if (!(event.buttons & 1)) return;
     if (Math.hypot(event.clientX - press.x, event.clientY - press.y) < 5) return;
     press.dragged = true;
-    const targets = isRecentSelected(recent)
-      ? editor.recentCaptures.filter(isRecentSelected)
-      : [recent];
+    const targets = isRecentSelected(recent) ? recents.shown.filter(isRecentSelected) : [recent];
     const card = event.currentTarget as HTMLButtonElement;
     const preview = dragPreviewDataUrl(card.querySelector("img"));
     preparingRecentDrag = true;
@@ -231,7 +255,7 @@
     // Right-clicking a member of the multi-selection acts on the whole group;
     // right-clicking anything else acts on just that capture (and doesn't alter
     // the current selection).
-    const selected = editor.recentCaptures.filter(isRecentSelected);
+    const selected = recents.shown.filter(isRecentSelected);
     const targets = selected.length > 1 && isRecentSelected(recent) ? selected : [recent];
     // Open at the pointer, then pull the menu back on-screen once it exists and
     // can be measured — the last Recent item sits near the viewport bottom, so
@@ -816,11 +840,29 @@
       <SettingsPanel />
     {/if}
 
-    <section class="recents" aria-label="Recent captures">
+    <section class="recents" aria-label="Recent captures" bind:this={recentsEl}>
       <div class="section-heading">
         <h2>Recent</h2>
+        <small role="status">
+          {#if recents.searching}{recents.found.length} of {recents.total}{/if}
+        </small>
       </div>
-      {#each editor.recentCaptures as recent, recentIndex (recentKey(recent))}
+      {#if recents.searchable}
+        <input
+          class="recent-search"
+          type="search"
+          placeholder="Title or file name"
+          aria-label="Search recent captures"
+          autocomplete="off"
+          spellcheck="false"
+          bind:value={() => recents.query, (query) => (recents.query = query)}
+          onkeydown={handleSearchKeydown}
+        />
+      {/if}
+      {#if hiddenSelected > 0}
+        <small class="hidden-selected">{hiddenSelected} selected, not shown</small>
+      {/if}
+      {#each recents.shown as recent, recentIndex (recentKey(recent))}
         <div class="recent-row">
           <button
             type="button"
@@ -828,6 +870,7 @@
             class:active={editor.currentCapture != null &&
               recentKey(editor.currentCapture) === recentKey(recent)}
             class:selected={isRecentSelected(recent)}
+            title={[recent.title, captureFileName(recent)].filter(Boolean).join("\n")}
             onclick={(event) => handleRecentClick(event, recent, recentIndex)}
             onpointerdown={beginRecentPress}
             onpointermove={(event) => moveRecentPress(event, recent)}
@@ -844,6 +887,8 @@
                 src={recentThumbnailUrl(recent)}
                 alt=""
                 crossorigin="anonymous"
+                loading="lazy"
+                decoding="async"
               />
             </span>
             <span>
@@ -868,9 +913,14 @@
       {:else}
         <div class="empty-recents">
           <Image size={18} />
-          <span>No captures yet</span>
+          <span>{recents.searching ? "No capture found" : "No captures yet"}</span>
         </div>
       {/each}
+      {#if recents.next > 0}
+        <button type="button" class="more-recents" onclick={showMoreRecents}>
+          Show {recents.next} more
+        </button>
+      {/if}
     </section>
   </aside>
 
@@ -1057,7 +1107,6 @@
   :global(body) {
     margin: 0;
     min-width: 980px;
-    min-height: 680px;
     overflow: hidden;
     color: var(--text);
     background: var(--window);
@@ -1541,6 +1590,43 @@
     display: flex;
     align-items: center;
     justify-content: space-between;
+  }
+
+  .recent-search {
+    width: 100%;
+    min-height: 32px;
+    padding: 0 9px;
+    color: var(--text);
+    font: inherit;
+    font-size: 12px;
+    background: var(--surface);
+    border: 1px solid var(--border-field);
+    border-radius: 8px;
+  }
+
+  .recent-search::placeholder {
+    color: var(--text-muted);
+  }
+
+  .hidden-selected {
+    display: block;
+  }
+
+  .more-recents {
+    min-height: 34px;
+    color: var(--text-secondary);
+    font: inherit;
+    font-size: 12px;
+    background: var(--control);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    cursor: pointer;
+  }
+
+  .more-recents:hover {
+    color: var(--accent-text);
+    background: var(--control-hover);
+    border-color: var(--accent-line);
   }
 
   .recent-row {

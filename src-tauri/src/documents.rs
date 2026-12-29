@@ -216,6 +216,7 @@ fn record_for(app: &AppHandle, meta: DocumentMeta) -> Result<DocumentRecord, Str
         dirty: meta.dirty,
         base_path: base.to_string_lossy().into_owned(),
         current_path: current.to_string_lossy().into_owned(),
+        source_name: meta.source_name,
         annotations,
     })
 }
@@ -287,6 +288,9 @@ pub(crate) fn create_document(
         updated_at: now,
         dirty: false,
         base_file: None,
+        source_name: canonical_source
+            .file_name()
+            .map(|name| name.to_string_lossy().into_owned()),
     };
     let guard = MANIFEST_LOCK
         .lock()
@@ -460,6 +464,7 @@ mod tests {
             updated_at: 20,
             dirty: false,
             base_file: None,
+            source_name: None,
         };
         document_store::write_manifest_to(&root.join("index.json"), &[indexed]).unwrap();
         for id in ["doc-1-1", "doc-2-2"] {

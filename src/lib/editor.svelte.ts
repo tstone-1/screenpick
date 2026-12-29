@@ -459,7 +459,10 @@ export class EditorState {
   // landed. Entries remove themselves when the round trip settles.
   #pendingCreates = new Map<string, Promise<void>>();
   // Persistence identity is not undoable. Early snapshots resolve it here.
-  #createdIdentities = new Map<string, Pick<RecentCapture, "documentId" | "currentPath">>();
+  #createdIdentities = new Map<
+    string,
+    Pick<RecentCapture, "documentId" | "currentPath" | "sourceName">
+  >();
   #pendingFlushes = new Set<Promise<unknown>>();
   #documentGeneration = 0;
 
@@ -623,6 +626,7 @@ export class EditorState {
       this.#createdIdentities.set(original.path, {
         documentId: record.id,
         currentPath: record.currentPath,
+        sourceName: record.sourceName ?? undefined,
       });
     }
     // Match by path, NOT by object identity (`capture === original`, which this
@@ -651,6 +655,7 @@ export class EditorState {
       ...capture,
       documentId: record.id,
       currentPath: record.currentPath,
+      sourceName: record.sourceName ?? undefined,
       dirty: record.dirty,
     });
 

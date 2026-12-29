@@ -43,6 +43,13 @@ and this project uses [CalVer](https://calver.org/) `YY.M.MICRO` versioning
 - **Saved colors**: the plus button in the color settings keeps the current color for
   every tool and for the next start, up to 12 of them. Point at a saved color, or
   reach it with the keyboard, to remove it.
+- **Search in the Recent list**: from 11 captures on, a field above the list finds
+  them by title and file name. Saving or dragging several captures takes only the
+  selected ones that the list shows; it tells you how many others are selected.
+  A capture made with an earlier version is found by its title only.
+- A long Recent list shows 50 captures at a time, with a button for the next ones,
+  and loads a thumbnail when you get near it. Point at a capture to read its full
+  title and file name.
 - The light theme is easier to read: text, field borders, switched-off switches
   and disabled buttons have more contrast, and every control shows the same ring
   when you reach it with the keyboard.

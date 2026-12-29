@@ -72,6 +72,12 @@ pub(crate) struct DocumentMeta {
     /// reference them yet.
     #[serde(default)]
     pub(crate) base_file: Option<String>,
+    // Name of the capture file the document was made from. The files in its own
+    // folder all have the same names, so the search in the Recent list would
+    // have nothing to look at after a restart. `None` for documents written
+    // by 26.12.7 and earlier.
+    #[serde(default)]
+    pub(crate) source_name: Option<String>,
 }
 
 // A document as handed to the frontend: its metadata plus the on-disk paths and
@@ -95,6 +101,7 @@ pub(crate) struct DocumentRecord {
     pub(crate) dirty: bool,
     pub(crate) base_path: String,
     pub(crate) current_path: String,
+    pub(crate) source_name: Option<String>,
     // The `annotations.json` contents verbatim (a JSON-encoded `Annotation[]`).
     pub(crate) annotations: String,
 }
@@ -548,6 +555,7 @@ mod tests {
             updated_at: 20,
             dirty: false,
             base_file: None,
+            source_name: Some("screenpick-region-10-1.png".to_string()),
         }
     }
 
@@ -577,6 +585,7 @@ mod tests {
             dirty: true,
             base_path: "/docs/doc-1-1/base.png".to_string(),
             current_path: "/docs/doc-1-1/current.png".to_string(),
+            source_name: Some("screenpick-region-10-1.png".to_string()),
             annotations: "[]".to_string(),
         };
         let json = serde_json::to_value(&record).expect("serialize");
@@ -585,6 +594,7 @@ mod tests {
         assert_eq!(json["updatedAt"], 20);
         assert_eq!(json["dirty"], true);
         assert_eq!(json["currentPath"], "/docs/doc-1-1/current.png");
+        assert_eq!(json["sourceName"], "screenpick-region-10-1.png");
         assert_eq!(json["annotations"], "[]");
     }
 

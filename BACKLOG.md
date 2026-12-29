@@ -53,9 +53,6 @@ Imgur, S3, or a generic POST endpoint. One-click share is what makes CleanShot's
 ### 16. OCR — extract text from selection
 "Copy text from this screenshot" is a high-value workflow. macOS has Vision framework (free, accurate); Windows has Windows.Media.Ocr. Per-OS implementations behind a single `commands.ocrRegion` command.
 
-### 18. Recent-captures persistence + management
-Remaining: pagination and search by filename for the Recent strip.
-
 ### 22. Telemetry and crash reporting
 Sentry or a self-hosted PostHog. Opt-in. Without this, every released version is shipped blind.
 
