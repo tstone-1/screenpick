@@ -21,7 +21,12 @@ import { statusLine } from "./statusLine.svelte";
 // the foreground window is the user's). "fallback" = the in-app keydown handler
 // used when a global shortcut failed to register, which only fires while
 // ScreenPick is focused — so it must not treat ScreenPick as the "active window".
-type CaptureSource = "button" | "shortcut" | "fallback";
+// "tray" = the menu of the tray icon: in the background like a shortcut, but the
+// click has taken the foreground from the user's window.
+type CaptureSource = "button" | "shortcut" | "fallback" | "tray";
+
+// Asked for while ScreenPick is not what the user is looking at.
+const fromOutside = (source: CaptureSource) => source === "shortcut" || source === "tray";
 
 // Backstop for a wedged capture: a start_* command can resolve Ok while its
 // overlay is still being built on a spawned Rust task. If that task dies before
@@ -73,7 +78,8 @@ const captureDispatch: Record<KnownCaptureModeId, CaptureModeDispatch> = {
   window: {
     // From a global shortcut, capture the active (foreground) window directly
     // — like the OS Alt+PrintScreen. The in-app button keeps the click-to-pick
-    // overlay, since ScreenPick itself is the foreground window when clicked.
+    // overlay, since ScreenPick itself is the foreground window when clicked, and
+    // so does the tray menu, after which no window is the active one.
     activity: (source) =>
       source === "shortcut" ? "Capturing active window." : "Window selection active.",
     start: async (source, id) =>
@@ -90,13 +96,12 @@ const captureDispatch: Record<KnownCaptureModeId, CaptureModeDispatch> = {
     // clicked, so there's no background menu to preserve and choosing a
     // display visually is the more useful behavior.
     activity: (source) =>
-      source === "shortcut" ? "Capturing screen under cursor." : "Screen selection active.",
+      fromOutside(source) ? "Capturing screen under cursor." : "Screen selection active.",
     start: async (source, id) => ({
       kind: "pending",
-      result:
-        source === "shortcut"
-          ? await commands.captureScreenUnderCursor(id)
-          : await commands.startScreenSelection(id),
+      result: fromOutside(source)
+        ? await commands.captureScreenUnderCursor(id)
+        : await commands.startScreenSelection(id),
     }),
     cancel: () => commands.cancelScreenSelection(),
   },
@@ -106,7 +111,7 @@ const captureDispatch: Record<KnownCaptureModeId, CaptureModeDispatch> = {
     activity: () => "Countdown running. Click it to cancel.",
     start: async (source, id) => ({
       kind: "pending",
-      result: await commands.startDelayedScreenCapture(id, source === "shortcut"),
+      result: await commands.startDelayedScreenCapture(id, fromOutside(source)),
     }),
     // Not cancelScreenSelection, which always brings this window forward: a
     // countdown started by a shortcut leaves it where it was.
@@ -358,11 +363,11 @@ export class CaptureOrchestration {
       ? editor.ingestCompleted(payload)
       : editor.ingestWithoutOpening(payload);
     statusLine.set(`${capture.title} captured at ${capture.width} × ${capture.height}.`);
-    // Audible confirmation for hotkey captures, where ScreenPick may be in the
-    // background and there's no on-screen feedback. Button captures already open
-    // the editor in front of the user, so they don't chime.
-    const viaHotkey = this.#pendingSource === "shortcut" || this.#pendingSource === "fallback";
-    if (viaHotkey && settings.playCaptureSound) {
+    // Audible confirmation for hotkey and tray captures, where ScreenPick may be
+    // in the background and there's no on-screen feedback. Button captures already
+    // open the editor in front of the user, so they don't chime.
+    const unseen = this.#pendingSource !== null && this.#pendingSource !== "button";
+    if (unseen && settings.playCaptureSound) {
       playCaptureSound();
     }
     // #setCapturePending(false) clears #pendingSource for us.
@@ -506,6 +511,11 @@ export class CaptureOrchestration {
           void this.requestCapture(event.payload, "shortcut");
         }),
       );
+      await attach(
+        events.trayCapture.listen((event) => {
+          void this.requestCapture(event.payload, "tray");
+        }),
+      );
 
       this.captureModes = modes;
       if (modes[0] && !modes.some((mode) => mode.id === this.activeCapture)) {
@@ -522,16 +532,16 @@ export class CaptureOrchestration {
     }
   }
 
-  // `screenpick capture <mode>` on a command line that also started the app:
-  // Rust holds the mode until the capture listeners above exist, because an
-  // event emitted before that would reach nobody. It behaves as the mode's
-  // shortcut does. A failure here must not be reported as a listener failure,
-  // so it has its own catch.
+  // `screenpick capture <mode>` on a command line that also started the app, or
+  // a tray menu that was quicker than this page: Rust holds the request until the
+  // capture listeners above exist, because an event emitted before that would
+  // reach nobody. A command behaves as the mode's shortcut does. A failure here
+  // must not be reported as a listener failure, so it has its own catch.
   async #runStartupCapture(signal: AbortSignal) {
     try {
-      const mode = await commands.takeStartupCapture();
-      if (mode !== null && !signal.aborted) {
-        void this.requestCapture(mode, "shortcut");
+      const request = await commands.takeStartupCapture();
+      if (request !== null && !signal.aborted) {
+        void this.requestCapture(request.mode, request.fromTray ? "tray" : "shortcut");
       }
     } catch (error) {
       logError(`Could not read the startup capture request: ${String(error)}`);

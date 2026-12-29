@@ -210,6 +210,10 @@ ScreenPick is an open-source cross-platform screenshot, annotation, and screen u
 
 - *The mouse pointer is drawn into the finished image* - read before a picker opens, at the shot for an immediate capture, and never our own crosshair; the units and the size per platform.
 
+## Tray menu
+
+- *A capture from the tray menu is a source of its own* - same dispatch table as buttons and shortcuts, but no active window to capture; it waits for the menu to fade; the page owns the Recent list.
+
 ## Delayed capture
 
 - *The countdown badge must never take the focus* - show and hide it only through `set_background_window_visible`; no Escape and no default shortcut on purpose; the waiting command alone ends the session.

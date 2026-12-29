@@ -29,6 +29,9 @@ and this project uses [CalVer](https://calver.org/) `YY.M.MICRO` versioning
   shows the pointer as it is when the countdown ends; a region, window or display
   that you pick shows it where it was when you started the capture, if that point
   is in the picture.
+- **Captures from the tray icon**: its menu starts a region, window or screen
+  capture, and a submenu lists the ten latest captures and opens one in the
+  editor.
 
 ### Fixed
 

@@ -41,6 +41,8 @@ it. It contacts GitHub to check for updates and download an update you choose to
 - **Clipboard & file export** — copy the result straight to the clipboard or save
   it, with a Recent captures list for quick re-export.
 - **Lives in the tray** — stays out of your way and can start hidden at login.
+  Its menu starts a region, window or screen capture and opens one of the ten
+  latest captures.
 - **Native capture backends** — uses the OS compositor for correct, crisp
   captures of GPU-composited windows on both platforms.
 

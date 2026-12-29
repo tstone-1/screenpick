@@ -7,7 +7,7 @@ import * as __TAURI_EVENT from "@tauri-apps/api/event";
 export const commands = {
 	appStatus: () => __TAURI_INVOKE<string>("app_status"),
 	confirmExit: () => __TAURI_INVOKE<void>("confirm_exit"),
-	takeStartupCapture: () => __TAURI_INVOKE<string | null>("take_startup_capture"),
+	takeStartupCapture: () => __TAURI_INVOKE<RequestedCapture | null>("take_startup_capture"),
 	listCaptureModes: () => __TAURI_INVOKE<CaptureMode[]>("list_capture_modes"),
 	shortcutStatus: () => __TAURI_INVOKE<ShortcutStatus_Serialize[]>("shortcut_status"),
 	effectiveShortcutAccelerators: () => __TAURI_INVOKE<{ [key in string]: string[] }>("effective_shortcut_accelerators"),
@@ -63,6 +63,7 @@ export const commands = {
 	startQrScan: (id: number) => typedError<null, string>(__TAURI_INVOKE("start_qr_scan", { id })),
 	decodeQrInCapture: (path: string) => typedError<QrScanResult, string>(__TAURI_INVOKE("decode_qr_in_capture", { path })),
 	openQrUrl: (url: string) => typedError<null, string>(__TAURI_INVOKE("open_qr_url", { url })),
+	setTrayRecents: (entries: TrayRecent[]) => typedError<null, string>(__TAURI_INVOKE("set_tray_recents", { entries })),
 	quitApp: () => __TAURI_INVOKE<void>("quit_app"),
 };
 
@@ -74,6 +75,8 @@ export const events = {
 	captureShortcut: makeEvent<CaptureShortcut, CaptureShortcut>("capture-shortcut"),
 	qrScanCompleted: makeEvent<QrScanCompleted, QrScanCompleted>("qr-scan-completed"),
 	shortcutRegistration: makeEvent<ShortcutRegistration_Serialize, ShortcutRegistration_Deserialize>("shortcut-registration"),
+	trayCapture: makeEvent<TrayCapture, TrayCapture>("tray-capture"),
+	trayRecentOpened: makeEvent<TrayRecentOpened, TrayRecentOpened>("tray-recent-opened"),
 	updateCheckRequested: makeEvent<UpdateCheckRequested, UpdateCheckRequested>("update-check-requested"),
 };
 
@@ -178,6 +181,11 @@ export type RegionSelection = {
 	scaleFactor: number | null,
 };
 
+export type RequestedCapture = {
+	mode: string,
+	fromTray: boolean,
+};
+
 export type ShortcutRegistration = ShortcutRegistration_Serialize | ShortcutRegistration_Deserialize;
 
 export type ShortcutRegistration_Deserialize = ShortcutStatus_Deserialize;
@@ -201,6 +209,15 @@ export type ShortcutStatus_Serialize = {
 	state: ShortcutState,
 	error: string | null,
 };
+
+export type TrayCapture = string;
+
+export type TrayRecent = {
+	key: string,
+	label: string,
+};
+
+export type TrayRecentOpened = string;
 
 export type UpdateCheckRequested = null;
 

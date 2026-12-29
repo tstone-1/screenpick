@@ -643,3 +643,28 @@ only read the pointer.
   is null in a test process, so the test makes its own cursor.
 - **Linux** has no code for it: a capture stays without a pointer and the setting
   is not shown. QR scans and `--output` captures never have one.
+
+## A capture from the tray menu is a source of its own
+
+The entries emit `TrayCapture`, and the page runs `requestCapture(mode, "tray")`
+through the same table as a button or a shortcut. `tray_menu.rs` holds the
+entries, ids and labels without a menu and is tested on every platform;
+`tray.rs` builds the menu.
+
+- **Window opens the picker**, not the capture of the active window that the
+  shortcut takes: a click in the menu takes the foreground from the user's
+  window, on Windows the taskbar or a hidden window of ours has it then. Screen
+  takes the display under the pointer like the shortcut, so on several displays
+  it is the one whose menu was used.
+- **The menu must not be in the picture.** Both systems fade it out after the
+  click, so the request is sent 500 ms later (`MENU_FADE`), before the capture's
+  own wait for its windows.
+- **A click before the page listens** is parked like a command line request
+  (`StartupCaptureState`), together with where it came from.
+- **The page owns the Recent list**, so it sends the first ten entries whenever
+  the list changes (`trayRecents.ts`): one call at a time and the latest list
+  last. The id of a menu entry is the key of the capture, not its position,
+  because the list can change while the menu is open. An entry whose capture is
+  gone says so in the status line.
+- **Labels are numbered** because titles repeat, and cleaned in Rust: a window
+  title can hold line breaks, and an `&` would mark a letter.

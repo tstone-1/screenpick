@@ -47,6 +47,7 @@ const captureSoundMock = vi.hoisted(() => ({
 
 const eventsMock = vi.hoisted(() => ({
   captureShortcut: { listen: vi.fn().mockResolvedValue(() => {}) },
+  trayCapture: { listen: vi.fn().mockResolvedValue(() => {}) },
   shortcutRegistration: { listen: vi.fn().mockResolvedValue(() => {}) },
   captureCompleted: { listen: vi.fn().mockResolvedValue(() => {}) },
   captureCancelled: { listen: vi.fn().mockResolvedValue(() => {}) },
@@ -273,7 +274,7 @@ describe("startup capture", () => {
   };
 
   it("runs the requested mode as its shortcut would, once the listeners exist", async () => {
-    commandsMock.takeStartupCapture.mockResolvedValue("window");
+    commandsMock.takeStartupCapture.mockResolvedValue({ mode: "window", fromTray: false });
     commandsMock.captureActiveWindow.mockResolvedValue({ status: "ok", data: windowShot });
     const o = new CaptureOrchestration();
     const cleanup = o.setup();
@@ -292,6 +293,19 @@ describe("startup capture", () => {
     for (const event of Object.values(eventsMock)) {
       expect(event.listen.mock.invocationCallOrder[0]).toBeLessThan(asked);
     }
+    cleanup();
+  });
+
+  it("runs a request from the tray that came before the page was ready", async () => {
+    commandsMock.takeStartupCapture.mockResolvedValue({ mode: "window", fromTray: true });
+    commandsMock.startWindowSelection.mockResolvedValue({ status: "ok", data: null });
+    const o = new CaptureOrchestration();
+    const cleanup = o.setup();
+
+    await vi.waitFor(() => {
+      expect(commandsMock.startWindowSelection).toHaveBeenCalledTimes(1);
+    });
+    expect(commandsMock.captureActiveWindow).not.toHaveBeenCalled();
     cleanup();
   });
 
@@ -383,6 +397,59 @@ describe("settings-load gate", () => {
 
     expect(commandsMock.updateSettings).toHaveBeenCalledTimes(1);
     expect(settingsHolder.current.saveDirectory).toBe("/stored/captures");
+    cleanup();
+  });
+});
+
+// The tray menu starts the same captures as the shortcuts and buttons do.
+describe("tray capture", () => {
+  const chosen = async (mode: string) => {
+    const o = new CaptureOrchestration();
+    const cleanup = o.setup();
+    await vi.waitFor(() => {
+      expect(commandsMock.takeStartupCapture).toHaveBeenCalledTimes(1);
+    });
+    const click = eventsMock.trayCapture.listen.mock.calls[0][0] as (event: {
+      payload: string;
+    }) => void;
+    click({ payload: mode });
+    await vi.waitFor(() => {
+      expect(o.capturePending).toBe(true);
+    });
+    return { o, cleanup };
+  };
+
+  it.each([
+    ["region", "startRegionSelection"],
+    // Not the active window: the click in the menu took the foreground from it.
+    ["window", "startWindowSelection"],
+    // Like the shortcut, without a picker.
+    ["screen", "captureScreenUnderCursor"],
+  ] as const)("%s runs %s", async (mode, command) => {
+    const starts = [
+      "startRegionSelection",
+      "startWindowSelection",
+      "captureActiveWindow",
+      "startScreenSelection",
+      "captureScreenUnderCursor",
+    ] as const;
+    for (const start of starts) {
+      commandsMock[start].mockResolvedValue({ status: "ok", data: null });
+    }
+    const { cleanup } = await chosen(mode);
+
+    expect(commandsMock[command]).toHaveBeenCalledTimes(1);
+    for (const start of starts.filter((other) => other !== command)) {
+      expect(commandsMock[start]).not.toHaveBeenCalled();
+    }
+    cleanup();
+  });
+
+  it("is ignored while another capture runs", async () => {
+    commandsMock.startRegionSelection.mockResolvedValue({ status: "ok", data: null });
+    const { o, cleanup } = await chosen("region");
+    await o.requestCapture("window", "tray");
+    expect(commandsMock.startWindowSelection).not.toHaveBeenCalled();
     cleanup();
   });
 });

@@ -9,6 +9,15 @@ use crate::shortcuts::ShortcutStatus;
 #[derive(Serialize, Deserialize, Clone, Debug, Type, Event)]
 pub(crate) struct CaptureShortcut(pub String);
 
+// A capture entry of the tray menu. Not `CaptureShortcut`: after a click in the
+// menu the active window is no longer the one the user means.
+#[derive(Serialize, Deserialize, Clone, Debug, Type, Event)]
+pub(crate) struct TrayCapture(pub String);
+
+// An entry of the tray's Recent submenu, by the key that `set_tray_recents` got.
+#[derive(Serialize, Deserialize, Clone, Debug, Type, Event)]
+pub(crate) struct TrayRecentOpened(pub String);
+
 #[derive(Serialize, Deserialize, Clone, Debug, Type, Event)]
 pub(crate) struct ShortcutRegistration(pub ShortcutStatus);
 

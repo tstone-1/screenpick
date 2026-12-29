@@ -42,6 +42,7 @@
   import { editor, recentThumbnailUrl, type RecentCapture, type Tool } from "#lib/editor.svelte.ts";
   import { confirmDiscard } from "#lib/editorCommands.ts";
   import { unlockCaptureSound } from "#lib/captureSound.ts";
+  import { trayRecentEntries, trayRecents } from "#lib/trayRecents.ts";
   import { update } from "#lib/updateState.svelte.ts";
   import { imageImport } from "#lib/imageImport.svelte.ts";
   import { qrReader } from "#lib/qrReader.svelte.ts";
@@ -140,10 +141,20 @@
       selectionAnchorKey = key;
       return;
     }
-    // Plain click: drop any multi-selection and open the capture (prior behavior).
+    openRecent(recent);
+  }
+
+  // A plain click, or an entry of the tray menu: drop any multi-selection and
+  // open the capture.
+  function openRecent(recent: RecentCapture) {
     selectedKeys = new Set();
     selectionAnchorKey = recentKey(recent);
     editor.openCapture(recent);
+  }
+
+  function openFromTray(recent: RecentCapture | null) {
+    if (recent) openRecent(recent);
+    else statusLine.set("This capture is no longer in the Recent list.");
   }
 
   let preparingRecentDrag = $state(false);
@@ -507,6 +518,7 @@
   }
 
   $effect(() => update.scheduleStartupCheck(settingsStore));
+  $effect(() => void trayRecents.show(trayRecentEntries(editor.recentCaptures)));
 
   onMount(() => {
     window.addEventListener("keydown", handleKeydown);
@@ -533,6 +545,7 @@
     // the latter changes what the Screen Recording notice tells the user to do.
     void update.loadTransition();
     const teardownTrayChecks = update.listenForTrayChecks();
+    const teardownTrayRecents = trayRecents.listen(() => editor.recentCaptures, openFromTray);
     // Quit is held until the debounced document save has landed — without this
     // an annotation drawn within 500ms of quitting dies with the process.
     const teardownExit = listenForExit(() => editor.flushPendingSave());
@@ -550,6 +563,7 @@
       editor.teardownResize();
       teardownCapture();
       teardownTrayChecks();
+      teardownTrayRecents();
       teardownExit();
     };
   });

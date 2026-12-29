@@ -72,9 +72,6 @@ Imgur, S3, or a generic POST endpoint. One-click share is what makes CleanShot's
 ### 16. OCR — extract text from selection
 "Copy text from this screenshot" is a high-value workflow. macOS has Vision framework (free, accurate); Windows has Windows.Media.Ocr. Per-OS implementations behind a single `commands.ocrRegion` command.
 
-### 17. System tray / menu-bar quick access
-The tray icon (`src-tauri/src/tray.rs`) offers Show / Check for Updates... / Quit. Remaining: capture-mode entries directly on the tray menu (region/window/screen) and a recent-captures submenu — no capture can be started from the tray today, so it still has to go through the global shortcuts or the main window.
-
 ### 18. Recent-captures persistence + management
 Remaining: pagination and search by filename for the Recent strip.
 

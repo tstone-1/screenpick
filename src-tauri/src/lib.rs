@@ -28,6 +28,8 @@ mod monitor_pairing;
 mod path_utils;
 mod qr;
 mod shortcut_config;
+#[cfg_attr(all(test, target_os = "windows"), allow(dead_code))]
+mod tray_menu;
 mod updates;
 #[cfg(all(target_os = "windows", not(test)))]
 mod windows_capture;
@@ -104,7 +106,7 @@ mod window_picker;
 #[cfg(not(all(test, target_os = "windows")))]
 use events::{
     AppExiting, CaptureCancelled, CaptureCompleted, CaptureShortcut, QrScanCompleted,
-    ShortcutRegistration, UpdateCheckRequested,
+    ShortcutRegistration, TrayCapture, TrayRecentOpened, UpdateCheckRequested,
 };
 #[cfg(not(all(test, target_os = "windows")))]
 use region::RegionPickerSession;
@@ -213,44 +215,54 @@ fn confirm_exit(app: tauri::AppHandle) {
     finish_shutdown(&app);
 }
 
-// Where a `screenpick capture <mode>` request goes while the frontend may not
-// be listening yet. A running app gets the request as a `CaptureShortcut`
-// event, but an event emitted before the webview has registered its listener
-// succeeds and reaches nobody. So until the frontend has collected once with
-// `take_startup_capture` (which it calls after its listeners exist), a request
-// is parked here instead: the mode from the cold-start command line, or one
-// from a second launch that arrived while this process was still starting.
+// A capture that was asked for outside the window: `screenpick capture <mode>`
+// or an entry of the tray menu.
+#[derive(serde::Serialize, specta::Type, Clone, Debug, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub(crate) struct RequestedCapture {
+    mode: String,
+    from_tray: bool,
+}
+
+// Where such a request goes while the frontend may not
+// be listening yet. A running app gets the request as a `CaptureShortcut` or
+// `TrayCapture` event, but an event emitted before the webview has registered its
+// listener succeeds and reaches nobody. So until the frontend has collected once
+// with `take_startup_capture` (which it calls after its listeners exist), a
+// request is parked here instead: the mode from the cold-start command line, or
+// one from the tray or a second launch that arrived while this process was still
+// starting.
 //
 // One slot, last request wins: two capture commands inside the startup window
 // start one capture, the later one. Queueing both would open a second picker
 // on top of the first.
 struct StartupCaptureState {
     ready: bool,
-    parked: Option<String>,
+    parked: Option<RequestedCapture>,
 }
 
 impl StartupCaptureState {
-    fn parked(mode: Option<String>) -> Self {
+    fn parked(request: Option<RequestedCapture>) -> Self {
         Self {
             ready: false,
-            parked: mode,
+            parked: request,
         }
     }
 
-    // A capture request from a second launch. Returns the mode when it should
-    // be emitted now; parks it and returns `None` while the frontend is not
+    // A capture request while the app runs. Returns it when it should be
+    // emitted now; parks it and returns `None` while the frontend is not
     // ready.
-    fn request(&mut self, mode: String) -> Option<String> {
+    fn request(&mut self, request: RequestedCapture) -> Option<RequestedCapture> {
         if self.ready {
-            return Some(mode);
+            return Some(request);
         }
-        self.parked = Some(mode);
+        self.parked = Some(request);
         None
     }
 
     // The frontend collecting what is parked. From here on requests are
     // emitted. Takes the value, so a webview reload cannot repeat the capture.
-    fn take(&mut self) -> Option<String> {
+    fn take(&mut self) -> Option<RequestedCapture> {
         self.ready = true;
         self.parked.take()
     }
@@ -263,12 +275,48 @@ struct StartupCapture(std::sync::Mutex<StartupCaptureState>);
 #[cfg(not(all(test, target_os = "windows")))]
 #[tauri::command]
 #[specta::specta]
-fn take_startup_capture(state: tauri::State<'_, StartupCapture>) -> Option<String> {
+fn take_startup_capture(state: tauri::State<'_, StartupCapture>) -> Option<RequestedCapture> {
     state
         .0
         .lock()
         .unwrap_or_else(|poisoned| poisoned.into_inner())
         .take()
+}
+
+/// Start a capture that was asked for outside the window. The page runs it, in
+/// the same code as a capture started by a shortcut or a button.
+#[cfg(not(all(test, target_os = "windows")))]
+pub(crate) fn request_capture(app: &tauri::AppHandle, request: RequestedCapture) {
+    use tauri_specta::Event as _;
+
+    let source = if request.from_tray {
+        "the tray menu"
+    } else {
+        "the command line"
+    };
+    let mode = request.mode.clone();
+    let to_emit = app
+        .state::<StartupCapture>()
+        .0
+        .lock()
+        .unwrap_or_else(|poisoned| poisoned.into_inner())
+        .request(request);
+    let Some(request) = to_emit else {
+        log::info!(
+            "capture requested from {source} before the window was ready; \
+             it starts once the window is: {mode}"
+        );
+        return;
+    };
+    log::info!("capture requested from {source}: {mode}");
+    let emitted = if request.from_tray {
+        TrayCapture(mode).emit(app)
+    } else {
+        CaptureShortcut(mode).emit(app)
+    };
+    if let Err(err) = emitted {
+        log::warn!("failed to emit the capture event: {err}");
+    }
 }
 
 /// A second launch hands its arguments to the process that is already running.
@@ -278,28 +326,14 @@ fn take_startup_capture(state: tauri::State<'_, StartupCapture>) -> Option<Strin
 /// never get here: `run_without_app` ends their process first.
 #[cfg(not(all(test, target_os = "windows")))]
 fn handle_second_launch(app: &tauri::AppHandle, argv: Vec<String>) {
-    use tauri_specta::Event as _;
-
     match cli::parse(argv.into_iter().skip(1)) {
-        cli::Invocation::Trigger(mode) => {
-            let to_emit = app
-                .state::<StartupCapture>()
-                .0
-                .lock()
-                .unwrap_or_else(|poisoned| poisoned.into_inner())
-                .request(mode.clone());
-            let Some(mode) = to_emit else {
-                log::info!(
-                    "capture requested from the command line before the window was ready; \
-                     it starts once the window is: {mode}"
-                );
-                return;
-            };
-            log::info!("capture requested from the command line: {mode}");
-            if let Err(err) = CaptureShortcut(mode).emit(app) {
-                log::warn!("failed to emit the command-line capture event: {err}");
-            }
-        }
+        cli::Invocation::Trigger(mode) => request_capture(
+            app,
+            RequestedCapture {
+                mode,
+                from_tray: false,
+            },
+        ),
         _ => main_window::restore_main_window(app),
     }
 }
@@ -387,10 +421,13 @@ fn specta_builder() -> Builder<tauri::Wry> {
             qr_scan::start_qr_scan,
             qr_scan::decode_qr_in_capture,
             qr_scan::open_qr_url,
+            tray::set_tray_recents,
             tray::quit_app,
         ])
         .events(collect_events![
             CaptureShortcut,
+            TrayCapture,
+            TrayRecentOpened,
             ShortcutRegistration,
             CaptureCompleted,
             CaptureCancelled,
@@ -539,7 +576,10 @@ pub fn run() {
     // Only meaningful when this process becomes the app; a second launch
     // passes its arguments on and exits inside the single-instance plugin.
     let startup_capture = match invocation {
-        cli::Invocation::Trigger(mode) => Some(mode),
+        cli::Invocation::Trigger(mode) => Some(RequestedCapture {
+            mode,
+            from_tray: false,
+        }),
         _ => None,
     };
     let started_by_capture_command = startup_capture.is_some();
@@ -774,12 +814,26 @@ mod navigation_tests {
 
 #[cfg(test)]
 mod startup_capture_tests {
-    use super::StartupCaptureState;
+    use super::{RequestedCapture, StartupCaptureState};
+
+    fn from_command(mode: &str) -> RequestedCapture {
+        RequestedCapture {
+            mode: mode.to_string(),
+            from_tray: false,
+        }
+    }
+
+    fn from_tray(mode: &str) -> RequestedCapture {
+        RequestedCapture {
+            from_tray: true,
+            ..from_command(mode)
+        }
+    }
 
     #[test]
     fn a_cold_start_mode_waits_for_the_frontend() {
-        let mut state = StartupCaptureState::parked(Some("region".to_string()));
-        assert_eq!(state.take(), Some("region".to_string()));
+        let mut state = StartupCaptureState::parked(Some(from_command("region")));
+        assert_eq!(state.take(), Some(from_command("region")));
         // Taken once: a webview reload must not repeat the capture.
         assert_eq!(state.take(), None);
     }
@@ -787,15 +841,15 @@ mod startup_capture_tests {
     #[test]
     fn a_request_before_the_frontend_is_ready_is_parked_not_emitted() {
         let mut state = StartupCaptureState::parked(None);
-        assert_eq!(state.request("window".to_string()), None);
-        assert_eq!(state.take(), Some("window".to_string()));
+        assert_eq!(state.request(from_tray("window")), None);
+        assert_eq!(state.take(), Some(from_tray("window")));
     }
 
     #[test]
     fn the_last_request_before_ready_wins() {
-        let mut state = StartupCaptureState::parked(Some("region".to_string()));
-        assert_eq!(state.request("screen".to_string()), None);
-        assert_eq!(state.take(), Some("screen".to_string()));
+        let mut state = StartupCaptureState::parked(Some(from_command("region")));
+        assert_eq!(state.request(from_tray("screen")), None);
+        assert_eq!(state.take(), Some(from_tray("screen")));
     }
 
     #[test]
@@ -803,8 +857,8 @@ mod startup_capture_tests {
         let mut state = StartupCaptureState::parked(None);
         assert_eq!(state.take(), None);
         assert_eq!(
-            state.request("region".to_string()),
-            Some("region".to_string())
+            state.request(from_tray("region")),
+            Some(from_tray("region"))
         );
         assert_eq!(state.take(), None);
     }
