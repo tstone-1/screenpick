@@ -480,6 +480,19 @@ A valid index can be a replacement written after corruption recovery, so its
 omission of an old folder never proves that deleting the folder is safe.
 Recovery tests must span corruption, a new capture, and a later startup.
 
+**The same moment takes the list of documents and removes superseded base images**
+(`document_store::StartupDocuments`, 2026-12-29). `list_documents` reads the annotation
+files on a blocking thread and deletes nothing. Measured on Windows: the first read of 74
+annotation files took 182 ms, every later one 2 ms, parsing them in the frontend about
+1 ms; before, the main thread waited for that. So a paged or on-demand restore would save
+nothing worth its risk. Two things must stay as they are:
+
+- The cleanup stays in `setup`. A crop writes its new base image before the manifest
+  names it, so a cleanup that runs beside a crop deletes the new image.
+- The restore uses the list from startup, not the manifest of that moment. A capture
+  taken while the list loads is in the manifest and in the strip already, and
+  would be listed twice.
+
 ## A base raster is flushed before the manifest names it
 
 **A base raster is flushed before the manifest names it, and old base files

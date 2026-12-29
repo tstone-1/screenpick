@@ -161,6 +161,27 @@ describe("DocumentStore.isDocumentDirty", () => {
 });
 
 describe("DocumentStore.loadPersistedDocuments", () => {
+  it("keeps a capture taken while the saved documents are still loading", async () => {
+    const store = new DocumentStore();
+    let answer: (value: unknown) => void = () => undefined;
+    listDocumentsMock.mockReturnValueOnce(new Promise((resolve) => (answer = resolve)));
+    const loading = store.loadPersistedDocuments(null, null);
+
+    // One already has its document, the other is still being written.
+    const stored = capture({ path: "new.png", documentId: "doc-new" });
+    const pending = capture({ path: "newest.png" });
+    store.pushRecent(stored, null, null);
+    store.pushRecent(pending, null, null);
+    answer({ status: "ok", data: [documentRecord("doc-old", "[]")] });
+    await loading;
+
+    expect(store.recentCaptures.map((entry) => entry.documentId ?? entry.path)).toEqual([
+      "newest.png",
+      "doc-new",
+      "doc-old",
+    ]);
+  });
+
   it.each(["typed", "thrown"])("shows and logs a %s error loading the strip", async (failure) => {
     const store = new DocumentStore();
     if (failure === "typed") {

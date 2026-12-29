@@ -6,6 +6,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project uses [CalVer](https://calver.org/) `YY.M.MICRO` versioning
 (see [BUILD.md](BUILD.md#version-management)).
 
+## [26.12.9] - Unreleased
+
+### Changed
+
+- Saved screenshots load in the background when ScreenPick starts. Before, the app could
+  not react to shortcuts and clicks until all of them were read.
+
 ## [26.12.8] - 2026-12-29
 
 ### Added

@@ -11,6 +11,7 @@ use std::{
     collections::HashSet,
     fs,
     path::{Path, PathBuf},
+    sync::Mutex,
     time::{SystemTime, UNIX_EPOCH},
 };
 
@@ -194,6 +195,84 @@ pub(crate) fn prune_stale_base_files(dir: &Path, keep: &str) {
     }
 }
 
+/// The documents of `manifest` that still have their base image, newest change
+/// first (the strip's MRU order). Entries whose folder has vanished are dropped.
+pub(crate) fn existing_documents(
+    root: &Path,
+    mut manifest: Vec<DocumentMeta>,
+) -> Vec<DocumentMeta> {
+    manifest.retain(|meta| {
+        is_valid_doc_id(&meta.id) && root.join(&meta.id).join(base_file_name(meta)).is_file()
+    });
+    manifest.sort_by_key(|meta| std::cmp::Reverse(meta.updated_at));
+    manifest
+}
+
+/// The documents this process found when it started. Startup takes them on the
+/// main thread, before a shortcut or a command can add or change one, and the
+/// restore reads their annotations later on another thread. A capture taken in
+/// between is not in here and must not be: the frontend holds it already, and
+/// would list it twice.
+#[derive(Default)]
+pub(crate) struct StartupDocuments(Mutex<Option<Vec<DocumentMeta>>>);
+
+impl StartupDocuments {
+    /// Removes the superseded base images and keeps the list. For startup only:
+    /// this is the one moment when no undo history can name an older base image
+    /// and no crop can be writing a newer one (see `DocumentMeta::base_file`).
+    pub(crate) fn open(&self, root: &Path, manifest: Vec<DocumentMeta>) {
+        let documents = existing_documents(root, manifest);
+        for meta in &documents {
+            prune_stale_base_files(&root.join(&meta.id), base_file_name(meta));
+        }
+        *self.0.lock().unwrap_or_else(|e| e.into_inner()) = Some(documents);
+    }
+
+    /// The list, once. A page that was reloaded asks again, and what startup
+    /// found is out of date by then.
+    pub(crate) fn take(&self) -> Option<Vec<DocumentMeta>> {
+        self.0.lock().unwrap_or_else(|e| e.into_inner()).take()
+    }
+}
+
+/// Build the frontend-facing record for an existing manifest entry by attaching
+/// its on-disk paths and loading its annotation JSON. Unreadable layers must
+/// remain protected until they can be read or preserved.
+pub(crate) fn record_from(root: &Path, meta: DocumentMeta) -> Result<DocumentRecord, String> {
+    let dir = root.join(&meta.id);
+    let base = dir.join(base_file_name(&meta));
+    let current = dir.join("current.png");
+    let annotations = read_annotations_from(&dir.join("annotations.json"))?;
+    Ok(DocumentRecord {
+        id: meta.id,
+        mode: meta.mode,
+        title: meta.title,
+        width: meta.width,
+        height: meta.height,
+        created_at: meta.created_at,
+        updated_at: meta.updated_at,
+        dirty: meta.dirty,
+        base_path: base.to_string_lossy().into_owned(),
+        current_path: current.to_string_lossy().into_owned(),
+        source_name: meta.source_name,
+        annotations,
+    })
+}
+
+/// The records of `documents`, without those whose annotations cannot be read
+/// now. Opens one file per document, which takes a virus scanner milliseconds
+/// each the first time, so it does not belong on the main thread. Deletes nothing.
+pub(crate) fn records_from(root: &Path, documents: Vec<DocumentMeta>) -> Vec<DocumentRecord> {
+    documents
+        .into_iter()
+        .filter_map(|meta| {
+            record_from(root, meta)
+                .inspect_err(|err| log::error!("could not restore document: {err}"))
+                .ok()
+        })
+        .collect()
+}
+
 /// Strictly validate an id received from the frontend before it is used to build
 /// a filesystem path, so a crafted id can never escape the documents root
 /// (path traversal / separator injection).
@@ -210,7 +289,7 @@ pub(crate) fn is_valid_doc_id(id: &str) -> bool {
 /// names that look exactly like a document id but that no manifest entry
 /// claims. `create_document` writes the folder, its rasters and its annotation
 /// layer before appending the manifest entry, so a failure in that window
-/// leaves a folder nothing will ever look at again — `list_documents` prunes
+/// leaves a folder nothing will ever look at again — `StartupDocuments` prunes
 /// stale files of KNOWN entries and never sees an unknown folder at all.
 ///
 /// The caller quarantines these folders: a healthy replacement manifest may
@@ -544,6 +623,103 @@ mod tests {
         path
     }
 
+    // A document folder as the store writes it, with the given base images.
+    fn write_document(root: &Path, id: &str, bases: &[&str], annotations: &str) {
+        let dir = root.join(id);
+        fs::create_dir_all(&dir).unwrap();
+        for base in bases {
+            fs::write(dir.join(base), png_bytes()).unwrap();
+        }
+        fs::write(dir.join("annotations.json"), annotations).unwrap();
+    }
+
+    fn ids(documents: &[DocumentMeta]) -> Vec<&str> {
+        documents.iter().map(|meta| meta.id.as_str()).collect()
+    }
+
+    #[test]
+    fn existing_documents_are_newest_first_without_those_that_lost_their_image() {
+        let dir = tempfile::tempdir().unwrap();
+        write_document(dir.path(), "doc-1-1", &["base.png"], "[]");
+        write_document(dir.path(), "doc-2-1", &["base.png"], "[]");
+        write_document(dir.path(), "doc-3-1", &[], "[]");
+        write_document(dir.path(), "outside", &["base.png"], "[]");
+        let root = dir.path().join("documents");
+        fs::create_dir_all(&root).unwrap();
+        for id in ["doc-1-1", "doc-2-1", "doc-3-1"] {
+            fs::rename(dir.path().join(id), root.join(id)).unwrap();
+        }
+        let mut newer = sample_meta("doc-2-1");
+        newer.updated_at = 30;
+
+        let found = existing_documents(
+            &root,
+            vec![
+                sample_meta("doc-1-1"),
+                newer,
+                sample_meta("doc-3-1"),
+                sample_meta("doc-4-1"),
+                sample_meta("../outside"),
+            ],
+        );
+
+        assert_eq!(ids(&found), ["doc-2-1", "doc-1-1"]);
+    }
+
+    #[test]
+    fn startup_removes_superseded_images_and_hands_its_list_over_once() {
+        let dir = tempfile::tempdir().unwrap();
+        write_document(dir.path(), "doc-1-1", &["base.png", "base-2-1.png"], "[]");
+        let mut meta = sample_meta("doc-1-1");
+        meta.base_file = Some("base-2-1.png".to_string());
+        let startup = StartupDocuments::default();
+        assert!(startup.take().is_none());
+
+        startup.open(dir.path(), vec![meta]);
+
+        assert!(!dir.path().join("doc-1-1/base.png").exists());
+        assert!(dir.path().join("doc-1-1/base-2-1.png").is_file());
+        assert_eq!(ids(&startup.take().unwrap()), ["doc-1-1"]);
+        assert!(startup.take().is_none());
+    }
+
+    // The records are read on another thread while the app can already be used.
+    // A crop writes the new base image before the manifest names it, so a
+    // cleanup at that moment would take the new image for a superseded one.
+    #[test]
+    fn reading_the_records_deletes_no_image() {
+        let dir = tempfile::tempdir().unwrap();
+        write_document(dir.path(), "doc-1-1", &["base.png"], r#"[{"id":1}]"#);
+        let startup = StartupDocuments::default();
+        startup.open(dir.path(), vec![sample_meta("doc-1-1")]);
+        fs::write(dir.path().join("doc-1-1/base-9-1.png"), png_bytes()).unwrap();
+
+        let records = records_from(dir.path(), startup.take().unwrap());
+
+        assert_eq!(records.len(), 1);
+        assert_eq!(records[0].annotations, r#"[{"id":1}]"#);
+        assert!(records[0].base_path.ends_with("base.png"));
+        assert!(records[0].current_path.ends_with("current.png"));
+        assert!(dir.path().join("doc-1-1/base.png").is_file());
+        assert!(dir.path().join("doc-1-1/base-9-1.png").is_file());
+    }
+
+    // `annotations.json` is a folder here: an I/O error, not a missing layer.
+    #[test]
+    fn one_unreadable_annotation_layer_does_not_cost_the_other_records() {
+        let dir = tempfile::tempdir().unwrap();
+        write_document(dir.path(), "doc-1-1", &["base.png"], "[]");
+        fs::create_dir_all(dir.path().join("doc-2-1/annotations.json")).unwrap();
+
+        let records = records_from(
+            dir.path(),
+            vec![sample_meta("doc-2-1"), sample_meta("doc-1-1")],
+        );
+
+        let ids: Vec<_> = records.iter().map(|record| record.id.as_str()).collect();
+        assert_eq!(ids, ["doc-1-1"]);
+    }
+
     fn sample_meta(id: &str) -> DocumentMeta {
         DocumentMeta {
             id: id.to_string(),
@@ -747,7 +923,7 @@ mod tests {
 
     // A create_document that failed between
     // writing its folder and appending its manifest entry left the folder
-    // behind forever — list_documents prunes stale files of known entries and
+    // behind forever — StartupDocuments prunes stale files of known entries and
     // never looks at an unknown folder.
     #[test]
     fn orphan_sweep_names_only_unreferenced_document_folders() {

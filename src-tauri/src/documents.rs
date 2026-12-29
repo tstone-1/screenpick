@@ -9,7 +9,7 @@
 //!   (capture, or the result of a crop/cut). Owned by the document, not the
 //!   cache, so it survives a cache purge / restart. Re-basing writes a new
 //!   file rather than overwriting (see `replace_document_base`); the manifest's
-//!   `base_file` names the current one and stale ones are pruned at restore.
+//!   `base_file` names the current one and stale ones are pruned at startup.
 //! - `annotations.json` — the vector overlay. Opaque to Rust: the frontend owns
 //!   the annotation schema; we store/serve the string as-is.
 //! - `current.png` — the flattened render (base + annotations) the frontend
@@ -37,8 +37,8 @@
 //! that's redundant with Tauri 2 serializing non-async commands on the IPC
 //! thread, but that serialization is an implementation detail we don't
 //! control, not a contract these commands are written against — the lock
-//! makes correctness independent of it, so these commands stay safe if any of
-//! them is ever made async.
+//! makes correctness independent of it. `list_documents` is async and only
+//! reads; see `document_store::StartupDocuments` for what it reads.
 
 use std::{
     fs,
@@ -54,7 +54,9 @@ use tauri::{AppHandle, Manager};
 
 use crate::atomic_write::write_atomic;
 use crate::capture_trust_roots::verify_capture_source;
-use crate::document_store::{self, is_valid_doc_id, DocumentMeta, DocumentRecord};
+use crate::document_store::{
+    self, is_valid_doc_id, DocumentMeta, DocumentRecord, StartupDocuments,
+};
 use crate::errors::error_message;
 
 /// Guards every manifest read-modify-write span (see the module doc comment).
@@ -107,7 +109,8 @@ pub(crate) fn extend_asset_scope(app: &AppHandle) {
 
 // Quarantine unindexed folders at startup, when no editor owns them. A valid
 // replacement manifest does not prove an older folder is safe to delete.
-pub(crate) fn quarantine_unindexed_document_folders(app: &AppHandle) {
+// Then take the list of documents the restore will show.
+pub(crate) fn open_store_at_startup(app: &AppHandle) {
     let Ok(root) = documents_root(app) else {
         return;
     };
@@ -116,6 +119,11 @@ pub(crate) fn quarantine_unindexed_document_folders(app: &AppHandle) {
         Ok(None) => (),
         Err(err) => log::warn!("could not inspect unindexed document folders: {err}"),
     }
+    let _guard = MANIFEST_LOCK
+        .lock()
+        .unwrap_or_else(|poisoned| poisoned.into_inner());
+    app.state::<StartupDocuments>()
+        .open(&root, read_manifest(app));
 }
 
 // The part of the startup quarantine that needs no AppHandle, so a test can
@@ -197,60 +205,34 @@ fn write_manifest(app: &AppHandle, manifest: &[DocumentMeta]) -> Result<(), Stri
     document_store::write_manifest_to(&path, manifest)
 }
 
-/// Build the frontend-facing record for an existing manifest entry by attaching
-/// its on-disk paths and loading its annotation JSON. Unreadable layers must
-/// remain protected until they can be read or preserved.
 fn record_for(app: &AppHandle, meta: DocumentMeta) -> Result<DocumentRecord, String> {
-    let dir = doc_dir(app, &meta.id)?;
-    let base = dir.join(document_store::base_file_name(&meta));
-    let current = dir.join("current.png");
-    let annotations = document_store::read_annotations_from(&dir.join("annotations.json"))?;
-    Ok(DocumentRecord {
-        id: meta.id,
-        mode: meta.mode,
-        title: meta.title,
-        width: meta.width,
-        height: meta.height,
-        created_at: meta.created_at,
-        updated_at: meta.updated_at,
-        dirty: meta.dirty,
-        base_path: base.to_string_lossy().into_owned(),
-        current_path: current.to_string_lossy().into_owned(),
-        source_name: meta.source_name,
-        annotations,
-    })
+    if !is_valid_doc_id(&meta.id) {
+        return Err("Invalid document id.".to_string());
+    }
+    document_store::record_from(&documents_root(app)?, meta)
 }
 
-// List all persisted documents, newest-modified first (the strip's MRU order).
-// Manifest entries whose folder has vanished are silently dropped.
+// List all persisted documents for the restore at startup, newest-modified first.
 //
-// This is also where superseded base rasters get pruned: the frontend calls
-// this command once, at startup restore, before any document is opened — the
-// only moment no editor undo history can reference an older base file (see
-// `DocumentMeta::base_file`). If a second call site ever appears, the pruning
-// must move, not run there.
+// On a blocking thread, because it opens one file per document: 74 of them took
+// 0.18 s the first time, and no shortcut or click is handled while the main
+// thread waits. So it only reads. What has to happen before anything else can
+// touch the store is in `open_store_at_startup`.
 #[tauri::command]
 #[specta::specta]
-pub(crate) fn list_documents(app: AppHandle) -> Result<Vec<DocumentRecord>, String> {
-    let mut manifest = read_manifest(&app);
-    manifest.retain(|meta| {
-        doc_dir(&app, &meta.id)
-            .is_ok_and(|dir| dir.join(document_store::base_file_name(meta)).is_file())
-    });
-    for meta in &manifest {
-        if let Ok(dir) = doc_dir(&app, &meta.id) {
-            document_store::prune_stale_base_files(&dir, document_store::base_file_name(meta));
-        }
-    }
-    manifest.sort_by_key(|meta| std::cmp::Reverse(meta.updated_at));
-    Ok(manifest
-        .into_iter()
-        .filter_map(|meta| {
-            record_for(&app, meta)
-                .inspect_err(|err| log::error!("could not restore document: {err}"))
-                .ok()
-        })
-        .collect())
+pub(crate) async fn list_documents(app: AppHandle) -> Result<Vec<DocumentRecord>, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let root = documents_root(&app)?;
+        let documents = app.state::<StartupDocuments>().take().unwrap_or_else(|| {
+            let _guard = MANIFEST_LOCK
+                .lock()
+                .unwrap_or_else(|poisoned| poisoned.into_inner());
+            document_store::existing_documents(&root, read_manifest(&app))
+        });
+        Ok(document_store::records_from(&root, documents))
+    })
+    .await
+    .map_err(error_message)?
 }
 
 // Create a document from a freshly captured (and trust-verified) source image.

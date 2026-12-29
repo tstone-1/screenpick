@@ -687,6 +687,7 @@ pub fn run() {
         .manage(StartupCapture(std::sync::Mutex::new(
             StartupCaptureState::parked(startup_capture),
         )))
+        .manage(document_store::StartupDocuments::default())
         .manage(RegionPickerSession::default())
         .manage(ScreenPickerSession::default())
         .manage(WindowPickerSession::default())
@@ -744,7 +745,8 @@ pub fn run() {
             // documents/recovered. Startup only; nothing is deleted, and the
             // manifest is read through the same corruption-recovery path the
             // commands use, so an unreadable manifest quarantines nothing.
-            documents::quarantine_unindexed_document_folders(app.handle());
+            // Before the shortcuts: a capture must not change the store first.
+            documents::open_store_at_startup(app.handle());
 
             #[cfg(desktop)]
             shortcuts::register_shortcuts_with_settings(app, &settings);
