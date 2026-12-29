@@ -730,3 +730,26 @@ otherwise. The stage hides the placed text while its draft is open.
 
 jsdom has no layout, so the tests cover none of the positions. Look at them in a real
 browser at 50, 100 and 200 % after a change to the field, the stage or `drawText`.
+
+## IPC errors are plain text, without a code
+
+Every command returns `Result<_, String>` and the page shows the text. An error code
+was planned and left out (2026-12-29) after a search of the frontend for places that
+would behave differently for one:
+
+- **One place reads an error text**: `friendlyShortcutError` looks for "already
+  registered". A code would not help there. `tauri-plugin-global-shortcut` turns the
+  typed error of `global-hotkey` into a string, so Rust would have to match the same
+  words. Check the wording when either crate gets a new version; without a match the
+  raw text is shown. macOS never says it: a taken chord fails there with
+  "RegisterEventHotKey failed for ...", and that crate drops the status number.
+- **Nothing decides between a retry and giving up by the error.** A failed document
+  save is tried again with the next change, whatever failed. A failed capture always
+  checks the macOS permission again, through its own command. The update states are
+  separate phases, not errors that are told apart.
+- **When a command needs one**, give that command its own error enum in place of
+  `String`; specta makes a union of it. No general code for all commands.
+
+`tracing` spans with session, monitor and window fields were left out too: the log is
+read as text by a person, and the messages already name the document or the display
+where it matters.

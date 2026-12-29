@@ -408,6 +408,24 @@ describe("a disabled mode with a blank row", () => {
   });
 });
 
+describe("friendlyShortcutError", () => {
+  // The wording is the one of the `global-hotkey` crate, see docs/lessons.md.
+  it.each([
+    [
+      "HotKey already registered: HotKey { mods: Modifiers(ALT), key: KeyR, id: 1 }",
+      "Already in use by another app — pick a different combo.",
+    ],
+    [
+      "Unable to register hotkey: Unknown VKCode for Fn",
+      "Unable to register hotkey: Unknown VKCode for Fn",
+    ],
+    ["", "Unknown error"],
+    [null, "Unknown error"],
+  ])("shows %j as %j", (error, shown) => {
+    expect(newSettings().friendlyShortcutError(error)).toBe(shown);
+  });
+});
+
 describe("shortcutRowState", () => {
   it("reports the registration state of a committed row", () => {
     const s = newSettings();

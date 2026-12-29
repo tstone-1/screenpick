@@ -61,6 +61,7 @@ ScreenPick is an open-source cross-platform screenshot, annotation, and screen u
   Changing such a comment, or adding one, changes the bindings, and the drift
   failure only surfaces on the macOS/Linux CI check, not on a Windows
   `cargo test`. Use `//` on exposed items unless the JSDoc is wanted.
+- *IPC errors are plain text, without a code* - an `error_code` and `tracing` spans were left out on purpose: one place reads an error text, and the plugin has already turned that error into a string.
 
 ### Key Rust crates
 

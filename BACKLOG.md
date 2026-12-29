@@ -40,18 +40,6 @@ Capturing a full webpage or chat history is the biggest feature gap between Scre
 - Stitching pipeline: sliding-window pixel-row match between consecutive frames; reject low-confidence matches.
 - This is multi-week work. Build behind a feature flag and ship to opt-in users first.
 
-### 10. Structured logging fields + IPC error codes
-Logging goes through the `log` facade to a rotating file (`tauri-plugin-log`).
-What remains is optional:
-
-- Include session ids, monitor ids, window labels as structured fields (the
-  `log` facade carries plain messages today; this would want `tracing` spans).
-- Add `error_code` to the IPC error boundary so the frontend can disambiguate
-  retryable vs. terminal failures.
-- Optionally also surface the settings reset in-app on next open (currently a
-  system notification + log line; an in-app banner would need a new IPC command,
-  i.e. a `bindings.ts` regen on macOS).
-
 ---
 
 ## P2 — Later
@@ -97,6 +85,7 @@ Component tests cover the Ctrl+wheel path (anchor, small deltas, limits, recente
 - **Custom shapes library.** Same caveat.
 - **Internationalisation.** Wait for actual non-English-speaking user demand; the UI surface is small enough to translate quickly when the time comes.
 - **Open-with external app.** "Edit in Photoshop / Preview / Paint" handoff. Niche; the built-in rotate, flip and resize cover the common case.
+- **A notice in the app after a settings reset.** Today a system notification and the log say that the settings file could not be read, and where the old file is kept. A banner needs a new IPC command. Worth it if someone misses the notification.
 - **Video capture.** A different product. Resist.
 - **Browser-tab / window-content capture (DOM-aware).** A different product. Resist.
 
