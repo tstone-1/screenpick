@@ -94,6 +94,8 @@ function context(canvas: HTMLCanvasElement) {
       actualBoundingBoxRight: text.length * 6,
       actualBoundingBoxAscent: 7,
       actualBoundingBoxDescent: 0,
+      fontBoundingBoxAscent: 7,
+      fontBoundingBoxDescent: 0,
     }),
     fillText(_text: string, x: number, y: number) {
       const data = new Uint8ClampedArray(4).fill(GLYPH_COLOR);

@@ -13,6 +13,7 @@
     type PixelateAnnotation,
     type ShapeAnnotation,
     type StepAnnotation,
+    type TextAnnotation,
     PIXELATE_BLOCK_MIN,
   } from "#lib/editor.svelte.ts";
   import {
@@ -21,10 +22,12 @@
     cutSeamPoints,
     polygonShapePoints,
     wholePixels,
+    TEXT_BACKGROUND_PADDING_X,
+    TEXT_LINE_HEIGHT,
     CUT_SEAM_CASING_COLOR,
     CUT_SEAM_CASING_EXTRA_WIDTH,
   } from "#lib/annotations.ts";
-  import { stepFont, stepLabel } from "#lib/annotationRendering.ts";
+  import { measureTextWidth, stepFont, stepLabel } from "#lib/annotationRendering.ts";
   import { cropStyle, eraserStyle, samplePreviewStyle, selectionStyle } from "#lib/editorStyles.ts";
   import { PixelatePreview } from "#lib/pixelatePreview.svelte.ts";
   import { suppressMiddleClickAutoscroll, targetIsEditable } from "#lib/domUtils.ts";
@@ -62,6 +65,10 @@
   // shows one editor today, but this keeps `url(#...)` resolving to *our* defs).
   const checkerPatternId = $props.id();
 
+  // Set by the press that commits one new text and places the next, until the
+  // button is released. Where that press takes the focus away, the blur must not
+  // drop the new draft. WebView2 fires no blur there, and a flag that outlived
+  // the press swallowed the next one: Export and Undo then lost the text.
   let ignoreNextTextBlur = false;
 
   // Crop and cut are drag-a-rect-from-the-edge gestures, so grabbing the
@@ -89,6 +96,7 @@
     // Capture phase: some overlays stop pointerdown from bubbling.
     const onPointerChange = (event: PointerEvent) => {
       pointerHeld = event.type !== "pointercancel" && event.buttons !== 0;
+      if (!pointerHeld) ignoreNextTextBlur = false;
     };
     const pointerEvents = ["pointerdown", "pointermove", "pointerup", "pointercancel"] as const;
     for (const type of pointerEvents) window.addEventListener(type, onPointerChange, true);
@@ -96,6 +104,7 @@
     stage?.addEventListener("gesturestart", handlePinchStart);
     stage?.addEventListener("gesturechange", handlePinchChange);
     stage?.addEventListener("gestureend", handlePinchEnd);
+    stage?.addEventListener("dblclick", handleDoubleClick);
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key === "Shift") editor.setConstrainModifier(true);
       if (event.code !== "Space" || event.repeat) return;
@@ -124,6 +133,7 @@
       stage?.removeEventListener("gesturestart", handlePinchStart);
       stage?.removeEventListener("gesturechange", handlePinchChange);
       stage?.removeEventListener("gestureend", handlePinchEnd);
+      stage?.removeEventListener("dblclick", handleDoubleClick);
       window.removeEventListener("keydown", onKeyDown);
       window.removeEventListener("keyup", onKeyUp);
       window.removeEventListener("blur", onWindowBlur);
@@ -197,11 +207,16 @@
   // capture orchestrator. Everything else dispatches straight through the
   // editor's `tools` registry.
   function handleImagePointerDown(event: PointerEvent) {
+    // The handlers prevent the default of the press, and with it the change of
+    // focus. Enter would then press the tool button that was clicked last.
+    if (document.activeElement instanceof HTMLButtonElement) document.activeElement.blur();
     if (isPanTrigger(event)) {
       event.preventDefault();
       editor.startPan(event);
       return;
     }
+    // The frame prevents the default of a press, so the field may keep the focus.
+    if (editor.activeTool === "select") editor.commitTextDraft();
     if (editor.activeTool === "text") {
       const hadTextDraft = !!editor.textDraft;
       editor.startTextDraft(event);
@@ -243,6 +258,39 @@
     editor.tools[editor.activeTool].onPointerCancel?.();
   }
 
+  // The second press has selected what is below the pointer. A listener and not
+  // an attribute, for the reason given at suppressMiddleClickAutoscroll.
+  function handleDoubleClick(event: MouseEvent) {
+    if (spaceHeld || targetIsEditable(event.target)) return;
+    if (editor.imageFrame?.contains(event.target as Node)) editor.editSelectedText();
+  }
+
+  // The box around the field has the style of the placed text. The field reaches
+  // over the padding at both ends, so that a press there still sets the caret. It
+  // is as wide as the text and a little more: in a field that is too narrow the
+  // text scrolls and no longer lies where it is placed.
+  //
+  // A field cuts its text off at the line, and in many fonts a "g" reaches below
+  // 1.2 lines. So the line is higher here and the margin takes the difference
+  // back: whole pixels, or the text could be rounded to another one.
+  function textFieldStyle(draft: TextAnnotation, zoom: number): string {
+    const width = (measureTextWidth(draft.text, draft.fontSize) + draft.fontSize) * zoom;
+    const padding = draft.background ? TEXT_BACKGROUND_PADDING_X * zoom : 0;
+    const extra = Math.ceil(0.2 * draft.fontSize * zoom);
+    const line = `line-height: calc(${TEXT_LINE_HEIGHT}em + ${2 * extra}px);`;
+    return `min-width: ${width}px; padding: 0 ${padding}px; margin: ${-extra}px ${-padding}px; ${line}`;
+  }
+
+  // The browser scrolls to the caret when it leaves the visible part. Made a pan
+  // of it, the view keeps no second offset that the zoom does not know about.
+  function scrollToPan(event: Event) {
+    const canvas = event.currentTarget as HTMLElement;
+    const { scrollLeft, scrollTop } = canvas;
+    if (scrollLeft === 0 && scrollTop === 0) return;
+    canvas.scrollTo(0, 0);
+    editor.panBy(-scrollLeft, -scrollTop);
+  }
+
   function handleTextInput(event: Event) {
     const target = event.currentTarget as HTMLInputElement;
     editor.updateTextDraft(target.value);
@@ -269,7 +317,8 @@
   }
 
   function autofocus(node: HTMLInputElement) {
-    node.focus();
+    // Opening a text that is partly out of view does not move the view; typing does.
+    node.focus({ preventScroll: true });
     node.select();
   }
 </script>
@@ -279,7 +328,7 @@
   <div class="ruler vertical"></div>
   {#if editor.document}
     {@const visibleCrop = editor.cropDraft ?? editor.cropRect}
-    <div class="canvas">
+    <div class="canvas" onscroll={scrollToPan}>
       {#if editor.activeTool === "crop" || editor.activeTool === "cut" || editor.activeTool === "region"}
         <div
           class="drag-gutter"
@@ -585,7 +634,7 @@
             {#if (groupIndex === groups.length - 1 && editor.textDraft) || group.some((a) => a.kind === "text")}
               <div class="text-annotation-layer">
                 {#each group as annotation (annotation.id)}
-                  {#if annotation.kind === "text"}
+                  {#if annotation.kind === "text" && annotation.id !== editor.textDraft?.id}
                     <div
                       class="text-annotation"
                       class:has-background={annotation.background}
@@ -597,19 +646,20 @@
                 {/each}
                 {#if groupIndex === groups.length - 1 && editor.textDraft}
                   {@const draft = editor.textDraft}
-                  <input
-                    type="text"
-                    class="text-draft-input"
-                    class:has-background={draft.background}
-                    style={editor.textStyle(draft)}
-                    size={Math.max(8, draft.text.length + 2)}
-                    value={draft.text}
-                    onpointerdown={keepTextDraftFocus}
-                    oninput={handleTextInput}
-                    onkeydown={handleTextKeydown}
-                    onblur={handleTextBlur}
-                    use:autofocus
-                  />
+                  <div class="text-draft" style={editor.textStyle(draft)}>
+                    <input
+                      type="text"
+                      class="text-draft-input"
+                      style={textFieldStyle(draft, editor.document.zoom)}
+                      size={8}
+                      value={draft.text}
+                      onpointerdown={keepTextDraftFocus}
+                      oninput={handleTextInput}
+                      onkeydown={handleTextKeydown}
+                      onblur={handleTextBlur}
+                      use:autofocus
+                    />
+                  </div>
                 {/if}
               </div>
             {/if}
@@ -639,7 +689,7 @@
             )}
           ></div>
         {/if}
-        {#if editor.activeTool === "select" && editor.selectedAnnotationBounds}
+        {#if editor.activeTool === "select" && editor.selectedAnnotationBounds && !editor.textDraft}
           <div
             class="selection-outline"
             style={selectionStyle(editor.selectedAnnotationBounds, editor.document.zoom)}
@@ -786,7 +836,10 @@
   .image-frame {
     position: relative;
     grid-area: 1 / 1;
+    /* `clip` and not only `hidden`: a text field past the edge would scroll the
+       picture away from the frame that the pointer positions are counted from. */
     overflow: hidden;
+    overflow: clip;
     /* An outline keeps the content at capture.width * zoom. A border under
        border-box shrinks only the screenshot, misaligning it with overlays. */
     outline: 1px solid #8794a3;
@@ -869,15 +922,21 @@
     pointer-events: none;
   }
 
-  .text-draft-input {
+  /* The frame is an outline, so that the text does not move when the field opens
+     or closes. */
+  .text-draft {
     position: absolute;
-    margin: 0;
-    padding: 0;
-    font-family: inherit;
     line-height: 1.2;
+    outline: 1px dashed #1c7c6d;
+  }
+
+  .text-draft-input {
+    display: block;
+    box-sizing: content-box;
+    font: inherit;
+    color: inherit;
     background: transparent;
-    border: 1px dashed #1c7c6d;
-    border-radius: 3px;
+    border: 0;
     outline: none;
     pointer-events: auto;
   }

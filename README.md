@@ -36,7 +36,8 @@ it. It contacts GitHub to check for updates and download an update you choose to
   clipboard. ScreenPick works on a copy; your file stays as it is.
 - **Annotation editor** — straight and bent arrows, shapes, freehand pen, text,
   numbered steps, highlighter, blur, pixelate, crop (free or at fixed proportions),
-  cut, rotate, flip, and resize, with undo/redo, pan, and zoom. Hold Shift to
+  cut, rotate, flip, and resize, with undo/redo, pan, and zoom. Double-click a
+  placed text to change it. Hold Shift to
   lock an arrow to 45-degree steps or to draw a square or circle.
 - **Global shortcuts** — trigger any capture mode from anywhere without focusing
   the app; shortcuts are configurable in Settings.

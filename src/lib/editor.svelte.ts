@@ -475,6 +475,8 @@ export class EditorState {
   }
 
   openCapture(capture: RecentCapture) {
+    // A capture from a global shortcut can arrive while a text is being typed.
+    this.commitTextDraft();
     this.#documentGeneration += 1;
     this.#saveCurrentWorkspace();
     const saved = this.#documentStore.getWorkspace(capture);
@@ -754,6 +756,7 @@ export class EditorState {
   // the exit path needs both drained — including work started by callers that
   // never went through the timer at all (crop/cut's re-base persist).
   async flushPendingSave(): Promise<void> {
+    this.commitTextDraft();
     this.#flushDocumentSave();
     while (this.#pendingFlushes.size > 0) {
       await Promise.all(this.#pendingFlushes);
@@ -1015,11 +1018,16 @@ export class EditorState {
   // document is the live one, in the coordinates of the image the editor
   // shows, so that image is what it must be drawn on. An entry object can be
   // older than the last crop, cut, undo or redo (a context menu opened before
-  // it), and its image would then not match the layer.
+  // it), and its image would then not match the layer. A text that is still
+  // being typed in the open document is committed first, so that the picture
+  // handed out is the one on the stage.
   #exportSourceFor(capture: RecentCapture): RecentCapture {
     const selected = this.#withDocumentIdentity(capture);
     const open = this.document?.capture;
-    if (open && workspaceKeyFor(open) === workspaceKeyFor(selected)) return open;
+    if (open && workspaceKeyFor(open) === workspaceKeyFor(selected)) {
+      this.commitTextDraft();
+      return open;
+    }
     const cached = this.#documentStore.getWorkspace(selected)?.document?.capture;
     return cached ? this.#withDocumentIdentity(cached) : selected;
   }
@@ -1944,6 +1952,19 @@ export class EditorState {
     };
   }
 
+  // Opens the selected text in the text field. The draft is a copy with the id
+  // of the annotation, which is how commitTextDraft tells it from a new text.
+  // The annotation itself stays in the layer: a save meanwhile has the old text,
+  // and Escape only has to drop the draft.
+  editSelectedText(): boolean {
+    const text = this.selectedAnnotation;
+    if (text?.kind !== "text" || this.activeTool !== "select") return false;
+    if (this.textDraft || this.selectionDrag || this.rebasePending) return false;
+    this.endSelectionEdit();
+    this.textDraft = { ...text };
+    return true;
+  }
+
   updateTextDraft(value: string) {
     if (!this.textDraft) return;
     this.textDraft = { ...this.textDraft, text: value };
@@ -1954,10 +1975,29 @@ export class EditorState {
     const draft = this.textDraft;
     const text = draft.text.trim();
     this.textDraft = null;
+    const placed = this.annotations.find((annotation) => annotation.id === draft.id);
+    if (placed) {
+      if (placed.kind === "text" && text !== placed.text) this.#replaceText(placed, text);
+      return;
+    }
     if (text.length === 0) return;
     this.#recordHistory();
     this.annotations = [...this.annotations, this.#commitText(draft, text)];
     this.#selectPlacedAnnotation(draft.id);
+  }
+
+  // Emptying a text deletes it, as an empty new text is never placed. Only the
+  // text is taken from the draft; id, position in the layer and style stay.
+  #replaceText(placed: TextAnnotation, text: string) {
+    this.#recordHistory();
+    if (text.length === 0) {
+      this.#removeAnnotation(placed.id);
+      if (this.selectedAnnotationId === placed.id) this.selectedAnnotationId = null;
+      return;
+    }
+    this.annotations = this.annotations.map((annotation) =>
+      annotation.id === placed.id ? this.#commitText(placed, text) : annotation,
+    );
   }
 
   // Finalize a text draft: trim already applied, stamp the real measured glyph

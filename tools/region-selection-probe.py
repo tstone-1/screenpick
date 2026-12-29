@@ -18,6 +18,7 @@ with sync_playwright() as p:
       window.testEditor = editor;
       window.__TAURI_INTERNALS__ = { invoke: async (cmd, args) => {
         if (cmd === 'copy_png_bytes_to_clipboard') { window.copiedBytes = Array.from(args.bytes); return null; }
+        if (cmd === 'import_clipboard_image') return null; // nothing newer than the copied section
         throw new Error('Native command unavailable in browser probe: ' + cmd);
       }};
       const canvas = document.createElement('canvas'); canvas.width = 600; canvas.height = 400;

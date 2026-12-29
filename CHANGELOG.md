@@ -35,6 +35,9 @@ and this project uses [CalVer](https://calver.org/) `YY.M.MICRO` versioning
 - **A loupe for region selection**: the pixels around the pointer, eight times
   enlarged, with the middle one marked and its coordinates below. It shows the
   screen as it was when the selection opened and is never part of the capture.
+- **Change a placed text**: double-click it, or select it and press Enter. Enter
+  or a click elsewhere keeps the change, Escape brings the old text back, and an
+  emptied text is removed. Each change is one undo step.
 
 ### Fixed
 
@@ -49,6 +52,14 @@ and this project uses [CalVer](https://calver.org/) `YY.M.MICRO` versioning
   properties panel.
 - After picking a color, its preview no longer comes back when the pointer has
   already left the image or moved on.
+- A text in the exported or copied image is now at the same height as in the
+  editor. It was a little too high, about a tenth of its size.
+- A second text placed directly after a first one is no longer lost when the next
+  click is on Export, Copy or Undo.
+- A text you are still typing is no longer lost when a new capture opens or when
+  you quit.
+- The image no longer moves out of place while you type a text that reaches past
+  its edge.
 
 ## [26.12.7] - 2026-12-27
 

@@ -350,13 +350,12 @@ function drawText(ctx: CanvasRenderingContext2D, text: TextAnnotation) {
   if (text.text.length === 0) return;
   ctx.save();
   ctx.font = `${text.fontSize}px ${TEXT_FONT_FAMILY}`;
-  ctx.textBaseline = "top";
+  const metrics = ctx.measureText(text.text);
+  const lineBoxHeight = text.fontSize * TEXT_LINE_HEIGHT;
 
   const paddingX = text.background ? TEXT_BACKGROUND_PADDING_X : 0;
   const paddingY = text.background ? TEXT_BACKGROUND_PADDING_Y : 0;
   if (text.background) {
-    const metrics = ctx.measureText(text.text);
-    const lineBoxHeight = text.fontSize * TEXT_LINE_HEIGHT;
     const rectWidth = metrics.width + TEXT_BACKGROUND_PADDING_X * 2;
     const rectHeight = lineBoxHeight + TEXT_BACKGROUND_PADDING_Y * 2;
     const background = colorWithAlpha(TEXT_BACKGROUND_BASE_COLOR, text.backgroundOpacity);
@@ -374,9 +373,13 @@ function drawText(ctx: CanvasRenderingContext2D, text: TextAnnotation) {
     }
   }
 
-  const halfLeading = (text.fontSize * (TEXT_LINE_HEIGHT - 1)) / 2;
+  // The baseline where the stage has it: CSS centers the ascent and descent of the
+  // font in the line. `textBaseline = "top"` counts from the em box instead, which
+  // drew a text in Segoe UI a tenth of its size too high.
+  const { fontBoundingBoxAscent: ascent, fontBoundingBoxDescent: descent } = metrics;
+  const baseline = (lineBoxHeight + ascent - descent) / 2;
   ctx.fillStyle = text.color;
-  ctx.fillText(text.text, text.position.x + paddingX, text.position.y + paddingY + halfLeading);
+  ctx.fillText(text.text, text.position.x + paddingX, text.position.y + paddingY + baseline);
   ctx.restore();
 }
 

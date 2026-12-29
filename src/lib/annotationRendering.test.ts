@@ -469,6 +469,35 @@ describe("drawAnnotation (export dispatch)", () => {
   });
 });
 
+describe("the baseline of a text", () => {
+  // As the stage places it: the ascent and descent of the font are centered in a
+  // line of 1.2 font sizes. These numbers are those of Segoe UI at 20 px.
+  it.each([
+    [false, 100, 200 + (24 + 21.6 - 5) / 2],
+    [true, 106, 202 + (24 + 21.6 - 5) / 2],
+  ])("is centered in the line, with a background: %s", (background, x, y) => {
+    const drawn: unknown[] = [];
+    const ctx = {
+      ...recordingContext(),
+      measureText: () => ({ width: 50, fontBoundingBoxAscent: 21.6, fontBoundingBoxDescent: 5 }),
+      fillText: (...args: unknown[]) => drawn.push(args),
+    };
+    drawAnnotation(ctx as unknown as CanvasRenderingContext2D, {
+      kind: "text",
+      id: 1,
+      position: { x: 100, y: 200 },
+      text: "Hg",
+      color: "#000000",
+      fontSize: 20,
+      background,
+      backgroundOpacity: 1,
+    });
+    expect(drawn).toEqual([["Hg", x, y]]);
+    // Any other setting moves the text away from that line.
+    expect("textBaseline" in ctx).toBe(false);
+  });
+});
+
 describe("measureTextWidth", () => {
   it("falls back to the per-char estimate without a canvas backend", () => {
     // The test env is Node (no document), so this exercises the fallback path.

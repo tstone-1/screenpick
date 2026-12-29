@@ -471,6 +471,18 @@
     return false;
   }
 
+  // Enter opens the selected text, as a double-click does. Only from the stage or
+  // with nothing focused: on a button Enter has to press it. Not while the key is
+  // held, because the Enter that ends an edit would open the text again.
+  function handleEditTextShortcut(event: KeyboardEvent): boolean {
+    if (event.key !== "Enter" || event.repeat || event.isComposing) return false;
+    if (event.ctrlKey || event.metaKey || event.altKey || event.shiftKey) return false;
+    if (event.target !== document.body && event.target !== window) return false;
+    if (!editor.editSelectedText()) return false;
+    event.preventDefault();
+    return true;
+  }
+
   // Dispatch order is intentional: Escape (menu → gesture) and Delete run first
   // and unconditionally; the remaining shortcut handlers are tried in priority
   // order and each returns true once it consumes the event. Every handler below
@@ -502,6 +514,7 @@
     if (handleCopyShortcut(event)) return;
     if (handleHistoryShortcut(event)) return;
     if (handleOrderShortcut(event)) return;
+    if (handleEditTextShortcut(event)) return;
     if (handleZoomShortcut(event)) return;
     // Don't let the capture fallback fire while focus is in a text field /
     // shortcut recorder, matching the editable guard the handlers above use.

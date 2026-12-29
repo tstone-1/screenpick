@@ -214,6 +214,10 @@ ScreenPick is an open-source cross-platform screenshot, annotation, and screen u
 
 - *The loupe reads a picture taken before the overlay is shown* - the overlay is a window over the live screen that a webview cannot read; the picture stays in memory, and the capture itself is still live.
 
+## Editing a placed text
+
+- *A placed text is edited as a draft with the id of the text* - the layer keeps the old text until the commit, so every way out of the editor commits first; plus the field, scroll and baseline traps no jsdom test sees.
+
 ## Tray menu
 
 - *A capture from the tray menu is a source of its own* - same dispatch table as buttons and shortcuts, but no active window to capture; it waits for the menu to fade; the page owns the Recent list.

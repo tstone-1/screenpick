@@ -696,3 +696,37 @@ small square of pixels per pointer move (`loupe_pixels`).
   known before it is drawn.
 - **A QR scan has none**: a code is framed roughly, and its overlay opens without
   the wait.
+
+## A placed text is edited as a draft with the id of the text
+
+`editSelectedText` copies the placed text into `textDraft` with the same id, and
+`commitTextDraft` replaces the text when that id is in the layer and adds a new one
+otherwise. The stage hides the placed text while its draft is open.
+
+- **The layer keeps the old text until the commit**, so an autosave during an edit
+  writes the old text. Everything that gives the picture away commits first: export,
+  copy, drag, opening another document and quitting. A new way out must do the same,
+  or it leaves without what was typed.
+- **Only the text and its measured width change.** The entry is replaced in place, so
+  the id, the paint order and the group start stay. An unchanged text gives no undo
+  step. An emptied one is removed with one step; the group start passes to the next
+  mark, as with Delete.
+- **It is one line, as at the first placement.** There is no multi-line text.
+- **Enter opens it only when no control has the focus.** A focused button keeps its
+  own Enter; a press on the stage takes the focus away from a toolbar button for it.
+- **`ignoreNextTextBlur` belongs to one press** and is reset when the pointer goes up.
+  It stayed set after a press whose blur never came, and then swallowed the blur of
+  the following text, which was lost on the next Export, Copy or Undo.
+- **The browser scrolls to a caret, also inside `overflow: hidden`.** That moved the
+  picture against its marks. The image frame has `overflow: clip`, the field is
+  focused with `preventScroll`, and a scroll of the canvas is turned into a pan.
+- **The field has a taller line than the placed text**, with a negative margin of whole
+  pixels against it. At 1.2 em an input clips the lower end of g and p. A margin with
+  a fraction moved the glyphs by one pixel at some zoom levels.
+- **The canvas draws text from the font box, not with `textBaseline = "top"`.** CSS
+  centres the font's ascent and descent in the line; "top" starts at another line of
+  the font, so the exported text was higher than on the stage, about a tenth of the
+  size in Segoe UI. Text saved in an earlier `current.png` moves with the next save.
+
+jsdom has no layout, so the tests cover none of the positions. Look at them in a real
+browser at 50, 100 and 200 % after a change to the field, the stage or `drawText`.

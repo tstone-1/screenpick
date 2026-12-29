@@ -108,4 +108,3 @@ Cross-cutting cleanups that do not justify their own backlog entries but should 
 
 - **Watch specta's `f64` TypeScript mapping for `WindowBounds`**. Rust already stores plain `f64`, but the generated bindings expose `number | null`, so `windowPickerCommands.ts`'s `StrictWindowBounds` narrowing is load-bearing until specta can emit non-null numeric fields here.
 - **Schema versioning beyond `version: u32`.** Settings now have a version field, but no migration framework. The first time we rename or change a field, add a `migrate(old, version) -> CaptureSettings` function rather than just bumping the number.
-- **Text annotation re-editing.** A placed text annotation's *content* cannot be edited after commit — only its style (color, font size). It needs its own draft/commit flow that re-enters the text input bound to the existing annotation. (Tracked from the `ToolProperties.svelte` text branch.)
