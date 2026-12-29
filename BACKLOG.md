@@ -33,12 +33,6 @@ On macOS, capture silently produces a black/empty image until the user grants Sc
 
 Remaining: proactive first-run onboarding *before* the first capture attempt (today the banner appears after the first denied capture / on the startup poll).
 
-### 7. Number / step annotation tool
-Auto-numbered circles (1, 2, 3, …) are the second most-requested annotation in tutorial workflows after arrows. Doing this by hand with the text tool is awkward.
-
-- New `Tool` for placing numbered markers; counter increments per placement, resets per document, user-editable.
-- Style: filled circle with contrasting digit, configurable radius and color.
-
 ### 8. Capture mouse cursor
 Tutorial and bug-report screenshots usually want the cursor included. Currently the cursor is invisible in every capture.
 

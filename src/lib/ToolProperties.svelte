@@ -31,12 +31,15 @@
     SHAPE_FILL_OPACITY_STEP,
     SHAPE_KINDS,
     SHAPE_LABELS,
+    STEP_RADIUS_MAX,
+    STEP_RADIUS_MIN,
     TEXT_BACKGROUND_OPACITY_MAX,
     TEXT_BACKGROUND_OPACITY_MIN,
     TEXT_BACKGROUND_OPACITY_STEP,
     TEXT_FONT_SIZE_MAX,
     TEXT_FONT_SIZE_MIN,
   } from "#lib/editor.svelte.ts";
+  import { STEP_NUMBER_MAX } from "#lib/annotations.ts";
   import { statusLine } from "#lib/statusLine.svelte.ts";
 
   // Stated as the exceptions rather than as a list of the eleven tools that do
@@ -47,6 +50,23 @@
     editor.activeTool !== "hand" &&
       (editor.activeTool !== "select" || editor.selectedAnnotation !== null),
   );
+
+  // Applied while typing, as the sliders do. Waiting for `change` would give the
+  // number to the wrong marker: a press on another one selects it before this
+  // field loses the focus.
+  function editStepNumber(event: Event & { currentTarget: HTMLInputElement }) {
+    const number = event.currentTarget.valueAsNumber;
+    if (!Number.isInteger(number) || number < 1 || number > STEP_NUMBER_MAX) return;
+    editor.beginSelectionEdit();
+    editor.updateSelectedAnnotation({ number }, { commitHistory: false });
+  }
+
+  // An empty or refused entry gives way to the number that is in effect.
+  function endStepNumberEdit(event: Event & { currentTarget: HTMLInputElement }) {
+    editor.endSelectionEdit();
+    if (editor.selectedAnnotation?.kind !== "step") return;
+    event.currentTarget.value = String(editor.selectedAnnotation.number);
+  }
 
   async function handleApplyCrop() {
     const message = await editor.applyCrop();
@@ -380,6 +400,31 @@
           (value) =>
             editor.updateSelectedAnnotation({ blockSize: value }, { commitHistory: false }),
         )}
+      {:else if editor.selectedAnnotation.kind === "step"}
+        <label>
+          <span>Number</span>
+          <input
+            class="number-input"
+            type="number"
+            min="1"
+            max={STEP_NUMBER_MAX}
+            step="1"
+            value={editor.selectedAnnotation.number}
+            oninput={editStepNumber}
+            onchange={endStepNumberEdit}
+            onblur={endStepNumberEdit}
+          />
+        </label>
+        {@render colorRow("Marker color", editor.selectedAnnotation.color)}
+        {@render rangeRow(
+          "Radius",
+          editor.selectedAnnotation.radius,
+          `${editor.selectedAnnotation.radius}px`,
+          STEP_RADIUS_MIN,
+          STEP_RADIUS_MAX,
+          1,
+          (value) => editor.updateSelectedAnnotation({ radius: value }, { commitHistory: false }),
+        )}
       {/if}
 
       <div class="order-actions" role="group" aria-label="Stacking order">
@@ -554,6 +599,27 @@
     </div>
   {/if}
 
+  {#if editor.activeTool === "step"}
+    <div class="annotation-panel">
+      <div class="next-step">
+        <span>Next number</span>
+        <strong>{editor.nextStep}</strong>
+      </div>
+      <p class="tool-hint">Click to place. To change a number, select its marker.</p>
+      <label>
+        <span>Radius</span>
+        <input
+          type="range"
+          min={STEP_RADIUS_MIN}
+          max={STEP_RADIUS_MAX}
+          bind:value={editor.stepRadius}
+        />
+        <small>{editor.stepRadius}px</small>
+      </label>
+      <ColorPicker label="Marker color" />
+    </div>
+  {/if}
+
   {#if editor.activeTool === "erase"}
     <div class="annotation-panel">
       <p class="tool-hint">Removes annotations you've added — not the screenshot.</p>
@@ -662,6 +728,8 @@
   .selection-panel,
   .annotation-panel {
     display: grid;
+    /* Not wider than the panel: the hex field would push it out at 980px. */
+    grid-template-columns: minmax(0, 1fr);
     gap: 10px;
     padding: 10px;
     color: #3c4652;
@@ -760,6 +828,21 @@
     font-size: 12px;
     font-weight: 700;
     justify-self: end;
+  }
+
+  .number-input {
+    width: 72px;
+    padding: 5px 7px;
+    color: #252a31;
+    border: 1px solid #cbd3dd;
+    border-radius: 6px;
+    font-size: 12px;
+  }
+
+  .next-step {
+    display: flex;
+    justify-content: space-between;
+    font-size: 12px;
   }
 
   .shape-options {

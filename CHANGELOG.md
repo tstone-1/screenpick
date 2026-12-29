@@ -14,6 +14,15 @@ and this project uses [CalVer](https://calver.org/) `YY.M.MICRO` versioning
   The exported image, the clipboard and a dragged file hold only the blocks, and
   the editor shows the same blocks while you work. A block is at least 16 pixels
   wide and high, also in a small area.
+- **Step number** places circles numbered 1, 2, 3 on a screenshot. Each click
+  takes one more than the highest number in it, so undo, delete and a changed
+  number carry over to the next one. Number, color and radius can be changed
+  later with Select.
+
+### Fixed
+
+- In a window of the smallest width, the color settings no longer run out of the
+  properties panel.
 
 ## [26.12.7] - 2026-12-27
 

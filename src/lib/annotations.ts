@@ -104,6 +104,30 @@ export type PixelateAnnotation = {
   blockSize: number;
 };
 
+// A numbered circle. `position` is its center.
+export type StepAnnotation = {
+  kind: "step";
+  id: number;
+  position: Point;
+  number: number;
+  radius: number;
+  color: string;
+};
+
+export const STEP_NUMBER_MAX = 999;
+
+// The number of the next step: one more than the highest on the page. There is
+// no counter to keep: undo, redo, delete, crop, an edited number and another
+// document all change the annotations, and with them this answer. A gap in the
+// middle is not filled, because the numbers after it are already in use.
+export function nextStepNumber(annotations: Annotation[]): number {
+  const highest = annotations.reduce(
+    (max, annotation) => (annotation.kind === "step" ? Math.max(max, annotation.number) : max),
+    0,
+  );
+  return Math.min(STEP_NUMBER_MAX, highest + 1);
+}
+
 // A freehand brush that removes screenshot content (NOT a placed object like a
 // filled shape, and NOT the object eraser which deletes annotations). At export
 // it is composited at the very bottom of the stack, directly over the base
@@ -159,6 +183,7 @@ type Mark =
   | HighlightAnnotation
   | BlurAnnotation
   | PixelateAnnotation
+  | StepAnnotation
   | EraseStroke
   | CutSeamAnnotation;
 
@@ -345,6 +370,15 @@ const ANNOTATION_VALIDATORS: Record<AnnotationKind, AnnotationValidator> = {
     entry.rect.height > 0 &&
     isFiniteNumber(entry.blockSize) &&
     entry.blockSize > 0,
+  step: (entry) =>
+    isPoint(entry.position) &&
+    Number.isInteger(entry.number) &&
+    (entry.number as number) >= 1 &&
+    (entry.number as number) <= STEP_NUMBER_MAX &&
+    isFiniteNumber(entry.radius) &&
+    entry.radius > 0 &&
+    typeof entry.color === "string" &&
+    normalizeHexColor(entry.color) === entry.color,
   cut: (entry) =>
     (entry.orientation === "horizontal" || entry.orientation === "vertical") &&
     isFiniteNumber(entry.position) &&
@@ -478,6 +512,7 @@ const ANNOTATION_LAYER: Record<AnnotationKind, AnnotationLayer> = {
   pen: "middle",
   arrow: "middle",
   shape: "middle",
+  step: "middle",
   text: "text",
 };
 
@@ -563,6 +598,8 @@ export function annotationBounds(annotation: Annotation): AnnotationBounds {
     case "blur":
     case "pixelate":
       return annotation.rect;
+    case "step":
+      return pointsBounds([annotation.position], annotation.radius);
     case "cut":
       return annotation.orientation === "horizontal"
         ? {
@@ -798,6 +835,11 @@ export function annotationHitTest(
     }
     case "shape":
       return shapeHitTest(annotation, point, Math.max(tolerance, annotation.width / 2));
+    case "step":
+      return (
+        Math.hypot(point.x - annotation.position.x, point.y - annotation.position.y) <=
+        annotation.radius + tolerance
+      );
     case "highlight":
       return rectContains(expandRect(annotation.rect, tolerance), point);
     case "blur":
@@ -1039,6 +1081,7 @@ export function translateAnnotation(annotation: Annotation, dx: number, dy: numb
         rect: { ...annotation.rect, x: annotation.rect.x + dx, y: annotation.rect.y + dy },
       };
     case "text":
+    case "step":
       return {
         ...annotation,
         position: { x: annotation.position.x + dx, y: annotation.position.y + dy },

@@ -24,6 +24,7 @@ import {
   distanceToSegment,
   cutSeamPoints,
   nextAnnotationIdFor,
+  nextStepNumber,
   normalizeHexColor,
   rgbToHex,
   snapToAngleStep,
@@ -43,6 +44,7 @@ import {
   type SampledColor,
   type ShapeAnnotation,
   type ShapeKind,
+  type StepAnnotation,
   type TextAnnotation,
 } from "./annotations";
 import {
@@ -90,6 +92,7 @@ export type {
   Point,
   ShapeAnnotation,
   ShapeKind,
+  StepAnnotation,
   TextAnnotation,
 };
 // Re-exported (like slugifyCaptureTitle) so +page.svelte keeps taking its
@@ -103,7 +106,8 @@ export type AnnotationStylePatch =
   | Partial<Pick<TextAnnotation, "color" | "fontSize" | "background" | "backgroundOpacity">>
   | Partial<Pick<HighlightAnnotation, "color" | "opacity">>
   | Partial<Pick<BlurAnnotation, "radius">>
-  | Partial<Pick<PixelateAnnotation, "blockSize">>;
+  | Partial<Pick<PixelateAnnotation, "blockSize">>
+  | Partial<Pick<StepAnnotation, "color" | "radius" | "number">>;
 
 type SelectionDrag = {
   id: number;
@@ -214,6 +218,10 @@ const BLUR_RADIUS_DEFAULT = 10;
 export const PIXELATE_BLOCK_MAX = 96;
 const PIXELATE_BLOCK_DEFAULT = 24;
 
+export const STEP_RADIUS_MIN = 10;
+export const STEP_RADIUS_MAX = 64;
+const STEP_RADIUS_DEFAULT = 20;
+
 export const TEXT_FONT_SIZE_MIN = 12;
 export const TEXT_FONT_SIZE_MAX = 72;
 export const TEXT_BACKGROUND_OPACITY_MIN = 0.1;
@@ -240,6 +248,7 @@ export type Tool =
   | "highlight"
   | "blur"
   | "pixelate"
+  | "step"
   | "text"
   | "erase"
   | "erase-area"
@@ -341,6 +350,9 @@ export class EditorState {
   pixelateDraft = $state<PixelateAnnotation | null>(null);
   pixelateBlockSize = $state(PIXELATE_BLOCK_DEFAULT);
   pixelateDragStart = $state<Point | null>(null);
+  stepDraft = $state<StepAnnotation | null>(null);
+  stepRadius = $state(STEP_RADIUS_DEFAULT);
+  nextStep = $derived(nextStepNumber(this.annotations));
   textDraft = $state<TextAnnotation | null>(null);
   textFontSize = $state(24);
   textBackground = $state(true);
@@ -492,6 +504,7 @@ export class EditorState {
     this.blurDragStart = null;
     this.pixelateDraft = null;
     this.pixelateDragStart = null;
+    this.stepDraft = null;
     this.textDraft = null;
     this.selectedAnnotationId = null;
     this.selectionDrag = null;
@@ -1355,6 +1368,10 @@ export class EditorState {
       this.cancelPixelateDrag();
       return true;
     }
+    if (this.stepDraft) {
+      this.cancelStep();
+      return true;
+    }
     if (this.eraserDrag) {
       this.cancelErase();
       return true;
@@ -1450,6 +1467,12 @@ export class EditorState {
         onPointerMove: (e) => this.updatePixelateDrag(e),
         onPointerUp: (e) => this.finishPixelateDrag(e),
         onPointerCancel: () => this.cancelPixelateDrag(),
+      },
+      step: {
+        onPointerDown: (e) => this.startStep(e),
+        onPointerMove: (e) => this.updateStep(e),
+        onPointerUp: (e) => this.finishStep(e),
+        onPointerCancel: () => this.cancelStep(),
       },
       erase: {
         onPointerDown: (e) => this.startErase(e),
@@ -1818,6 +1841,44 @@ export class EditorState {
     this.#cancelRectDrag(this.#pixelateRectDrag());
   }
 
+  // The marker follows the pointer until the release, so it can be placed
+  // exactly and dropped with Escape.
+  startStep(event: PointerEvent) {
+    if (!this.document || this.activeTool !== "step") return;
+    if (event.button !== 0) return;
+    const position = this.#pointInImage(event);
+    if (!position) return;
+    event.preventDefault();
+    this.imageFrame?.setPointerCapture(event.pointerId);
+    this.stepDraft = {
+      kind: "step",
+      id: this.#nextAnnotationId++,
+      position,
+      number: nextStepNumber(this.annotations),
+      radius: this.stepRadius,
+      color: this.penColor,
+    };
+  }
+
+  updateStep(event: PointerEvent) {
+    if (!this.stepDraft || this.activeTool !== "step") return;
+    const position = this.#pointInImage(event);
+    if (position) this.stepDraft = { ...this.stepDraft, position };
+  }
+
+  finishStep(event: PointerEvent) {
+    if (!this.stepDraft || this.activeTool !== "step") return;
+    this.imageFrame?.releasePointerCapture(event.pointerId);
+    const step = this.stepDraft;
+    this.stepDraft = null;
+    this.#recordHistory();
+    this.annotations = [...this.annotations, step];
+  }
+
+  cancelStep() {
+    this.stepDraft = null;
+  }
+
   startTextDraft(event: PointerEvent) {
     if (!this.document || this.activeTool !== "text") return;
     if (event.button !== 0) return;
@@ -2012,7 +2073,7 @@ export class EditorState {
   // behavior of Figma/PowerPoint. Called only by the one-shot tool finishers
   // (shape, arrow, text) on a successful commit (a too-small or empty draft
   // never selects). The repetitive tools (pen, highlight, blur,
-  // pixelate) intentionally stay armed for rapid drawing and do not call this.
+  // pixelate, step) intentionally stay armed for rapid drawing and do not call this.
   #selectPlacedAnnotation(id: number) {
     this.selectedAnnotationId = id;
     this.selectionDrag = null;
@@ -2301,6 +2362,8 @@ export class EditorState {
         return "Blur";
       case "pixelate":
         return "Pixelate";
+      case "step":
+        return "Step";
       case "cut":
         return "Cut";
     }

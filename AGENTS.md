@@ -147,6 +147,8 @@ ScreenPick is an open-source cross-platform screenshot, annotation, and screen u
 
 - *Pixelate is a redaction, so it is written over the pixels* - `putImageData`, no leftover strip, a block minimum in the renderer, and a stage preview made by the export renderer; test every new export path.
 
+- *Step numbers come from the page, not from a counter* - highest number plus one; what undo, delete, crop and an edited number do follows from that; the digits are placed by their ink.
+
 - *macOS screen shortcut, issue #2* - 26.12.1 captured the right display in all eight cases on a Retina plus 1x setup, focus behaviour included; the measured setups.
 
 - *A full-screen window on macOS can be several windows* - Edge puts untitled toolbar strips in front of its page; `macos_window_parts.rs` joins them. How it was measured, and the live test.

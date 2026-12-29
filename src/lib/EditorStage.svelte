@@ -12,6 +12,7 @@
     type PenStroke,
     type PixelateAnnotation,
     type ShapeAnnotation,
+    type StepAnnotation,
     PIXELATE_BLOCK_MIN,
   } from "#lib/editor.svelte.ts";
   import {
@@ -22,6 +23,7 @@
     CUT_SEAM_CASING_COLOR,
     CUT_SEAM_CASING_EXTRA_WIDTH,
   } from "#lib/annotations.ts";
+  import { stepFont, stepLabel } from "#lib/annotationRendering.ts";
   import { cropStyle, eraserStyle, samplePreviewStyle, selectionStyle } from "#lib/editorStyles.ts";
   import { PixelatePreview } from "#lib/pixelatePreview.svelte.ts";
   import { suppressMiddleClickAutoscroll, targetIsEditable } from "#lib/domUtils.ts";
@@ -37,6 +39,7 @@
         editor.penDraft,
         editor.arrowDraft,
         editor.shapeDraft,
+        editor.stepDraft,
       ].filter((a): a is Annotation => a !== null),
     ),
   );
@@ -298,6 +301,7 @@
         class:highlight-active={editor.activeTool === "highlight"}
         class:blur-active={editor.activeTool === "blur"}
         class:pixelate-active={editor.activeTool === "pixelate"}
+        class:step-active={editor.activeTool === "step"}
         class:text-active={editor.activeTool === "text"}
         class:color-active={editor.activeTool === "color"}
         class:erase-active={editor.activeTool === "erase"}
@@ -515,6 +519,19 @@
                 />
               {/if}
             {/snippet}
+            {#snippet renderStep(step: StepAnnotation)}
+              {@const label = stepLabel(step)}
+              <circle cx={step.position.x} cy={step.position.y} r={step.radius} fill={step.color} />
+              <text
+                class="step-number"
+                x={label.x}
+                y={label.y}
+                fill={label.color}
+                style={`font: ${stepFont(label.fontSize)};`}
+              >
+                {label.text}
+              </text>
+            {/snippet}
             {#snippet renderHighlight(highlight: HighlightAnnotation)}
               <rect
                 x={highlight.rect.x}
@@ -555,6 +572,8 @@
                     {@render renderArrow(annotation)}
                   {:else if annotation.kind === "shape"}
                     {@render renderShape(annotation)}
+                  {:else if annotation.kind === "step"}
+                    {@render renderStep(annotation)}
                   {/if}
                 {/each}
               </svg>
@@ -796,6 +815,7 @@
   .image-frame.highlight-active,
   .image-frame.blur-active,
   .image-frame.pixelate-active,
+  .image-frame.step-active,
   .image-frame.color-active {
     cursor: crosshair;
   }
@@ -877,6 +897,12 @@
   /* The export draws the shaft with the canvas default, a flat end. */
   .annotation-layer path.arrow-shaft {
     stroke-linecap: butt;
+  }
+
+  /* Without it the glyphs are fitted to the screen pixels of the current zoom
+     and no longer sit where they were measured. */
+  .annotation-layer .step-number {
+    text-rendering: geometricPrecision;
   }
 
   .cut-seam-layer {

@@ -78,6 +78,27 @@ drag-out, reveal and copy path. `editorPixelateExport.component.test.ts` runs
 each of them; a new one belongs there. The document folder also holds the
 original as `base*.png`, by design, so that the annotation stays editable.
 
+## Step numbers come from the page, not from a counter
+
+`nextStepNumber` is one more than the highest step among the annotations, so
+there is no state that undo, redo, a crop, a restart or another document could
+leave behind. What follows from the rule, and is meant:
+
+- Deleting the last marker, or undoing it, gives its number out again. Deleting
+  one in the middle leaves a gap and renumbers nothing.
+- Changing a marker to 10 makes the next one 11. To start at 5, place one and
+  change it to 5.
+- A step cut off by a crop no longer counts; undoing the crop brings it back.
+- Numbers may repeat, and a pasted section is a picture that counts for nothing.
+
+The number field applies while typing. A press on another marker selects it at
+`pointerdown`, before the field loses the focus, so a commit on `change` would
+renumber the marker that was clicked.
+
+The digits are placed by their measured ink (`stepMarker.ts`), one origin for
+the SVG stage and the canvas export: `dominant-baseline: middle` and
+`textBaseline = "middle"` center the font box, and digits do not fill its lower part.
+
 ## macOS screen shortcut, issue #2
 
 macOS screen shortcut, issue #2 (2026-12-02). ScreenPick 26.12.1 at

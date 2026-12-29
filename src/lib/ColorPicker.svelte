@@ -109,6 +109,7 @@
 <style>
   .color-picker {
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
     gap: 8px;
   }
 

@@ -926,6 +926,14 @@ const VALID_ANNOTATIONS: Record<Annotation["kind"], Annotation> = {
     rect: { x: 4, y: 5, width: 12, height: 12 },
     blockSize: 24,
   },
+  step: {
+    kind: "step",
+    id: 10,
+    position: { x: 40, y: 50 },
+    number: 3,
+    radius: 20,
+    color: "#d73535",
+  },
   cut: cutSeam({ id: 8 }),
 };
 
@@ -1081,6 +1089,12 @@ describe("deserializeAnnotations", () => {
       "pixelate with zero width",
       { ...VALID_ANNOTATIONS.pixelate, rect: { x: 1, y: 1, width: 0, height: 2 } },
     ],
+    ["step without a position", { ...VALID_ANNOTATIONS.step, position: undefined }],
+    ["step zero", { ...VALID_ANNOTATIONS.step, number: 0 }],
+    ["step above the maximum", { ...VALID_ANNOTATIONS.step, number: 1000 }],
+    ["step with a fraction", { ...VALID_ANNOTATIONS.step, number: 1.5 }],
+    ["step with zero radius", { ...VALID_ANNOTATIONS.step, radius: 0 }],
+    ["step without a hex color", { ...VALID_ANNOTATIONS.step, color: "red" }],
     ["blur without a radius", { ...VALID_ANNOTATIONS.blur, radius: undefined }],
     ["blur with a rect instead of a number", { ...VALID_ANNOTATIONS.blur, rect: 4 }],
     ["cut with an unknown orientation", { ...cutSeam({ id: 8 }), orientation: "diagonal" }],

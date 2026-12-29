@@ -14,6 +14,7 @@
     Hand,
     Highlighter,
     Image,
+    ListOrdered,
     Maximize,
     MousePointer2,
     PenLine,
@@ -66,6 +67,7 @@
     { id: "arrow", label: "Arrow", icon: ArrowUpRight },
     { id: "shape", label: "Shape", icon: Shapes },
     { id: "text", label: "Text", icon: Type },
+    { id: "step", label: "Step number", icon: ListOrdered },
     { id: "highlight", label: "Highlight", icon: Highlighter },
     { id: "blur", label: "Blur", icon: Blend },
     { id: "pixelate", label: "Pixelate", icon: Grid3x3 },
@@ -1820,10 +1822,10 @@
     }
   }
 
-  /* 15 tools at full size need 706px, 596px in the first step and 522px in the
+  /* 16 tools at full size need 752px, 635px in the first step and 556px in the
      second. The rail gets the window's content height minus 88px: 560px at the
      minimum on macOS, where the 680px include the title bar (content 648px). */
-  @media (max-height: 794px) {
+  @media (max-height: 840px) {
     .tool-rail {
       gap: 5px;
       padding: 8px 10px;
@@ -1834,7 +1836,7 @@
     }
   }
 
-  @media (max-height: 684px) {
+  @media (max-height: 723px) {
     .tool-rail {
       gap: 4px;
     }

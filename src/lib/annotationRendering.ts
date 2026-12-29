@@ -1,6 +1,7 @@
 import { arrowGeometry, strokeCurve } from "./strokeGeometry";
 import { blurPixels } from "./canvasBlur";
 import { pixelatePixels, pixelatePlan } from "./canvasPixelate";
+import { placeStepLabel, stepTextColor, type LabelInk, type StepLabel } from "./stepMarker";
 import {
   annotationsInPaintOrder,
   colorWithAlpha,
@@ -21,6 +22,7 @@ import {
   type PenStroke,
   type PixelateAnnotation,
   type ShapeAnnotation,
+  type StepAnnotation,
   type TextAnnotation,
 } from "./annotations";
 import { loadImage } from "./editorCommands";
@@ -41,17 +43,44 @@ const TEXT_WIDTH_FALLBACK_RATIO = 0.58;
 
 let sharedMeasureCanvas: HTMLCanvasElement | null = null;
 
+function measureContext(): CanvasRenderingContext2D | null {
+  if (typeof document === "undefined") return null;
+  sharedMeasureCanvas ??= document.createElement("canvas");
+  return sharedMeasureCanvas.getContext("2d");
+}
+
 // Measure the real rendered width of `text` at `fontSize` in the same font the
 // canvas exporter uses, so committed text annotations can store an accurate
 // width for bounds/hit-testing. Falls back to the per-char estimate when no
 // canvas 2D context is available.
 export function measureTextWidth(text: string, fontSize: number): number {
-  if (typeof document === "undefined") return text.length * fontSize * TEXT_WIDTH_FALLBACK_RATIO;
-  if (!sharedMeasureCanvas) sharedMeasureCanvas = document.createElement("canvas");
-  const ctx = sharedMeasureCanvas.getContext("2d");
+  const ctx = measureContext();
   if (!ctx) return text.length * fontSize * TEXT_WIDTH_FALLBACK_RATIO;
   ctx.font = `${fontSize}px ${TEXT_FONT_FAMILY}`;
   return ctx.measureText(text).width;
+}
+
+const STEP_MEASURE_PX = 100;
+
+export const stepFont = (fontSize: number) => `700 ${fontSize}px ${TEXT_FONT_FAMILY}`;
+
+// The number of a step marker, placed in its circle, for the stage and the
+// export. Without a canvas (tests) the ink is that of an average digit.
+export function stepLabel(step: StepAnnotation): StepLabel & { color: string } {
+  const text = String(step.number);
+  const ctx = measureContext();
+  let ink: LabelInk = { left: 0, right: 0.58 * text.length, ascent: 0.72, descent: 0 };
+  if (ctx) {
+    ctx.font = stepFont(STEP_MEASURE_PX);
+    const metrics = ctx.measureText(text);
+    ink = {
+      left: metrics.actualBoundingBoxLeft / STEP_MEASURE_PX,
+      right: metrics.actualBoundingBoxRight / STEP_MEASURE_PX,
+      ascent: metrics.actualBoundingBoxAscent / STEP_MEASURE_PX,
+      descent: metrics.actualBoundingBoxDescent / STEP_MEASURE_PX,
+    };
+  }
+  return { ...placeStepLabel(step, ink), color: stepTextColor(step.color) };
 }
 
 export function textStyle(text: TextAnnotation, zoom: number): string {
@@ -200,6 +229,9 @@ export function drawAnnotation(ctx: CanvasRenderingContext2D, annotation: Annota
       break;
     case "pixelate":
       drawPixelate(ctx, annotation);
+      break;
+    case "step":
+      drawStep(ctx, annotation);
       break;
     case "erase":
       drawErase(ctx, annotation);
@@ -376,6 +408,19 @@ function drawShape(ctx: CanvasRenderingContext2D, shape: ShapeAnnotation) {
     if (shape.fill) ctx.fill();
     ctx.stroke();
   }
+  ctx.restore();
+}
+
+function drawStep(ctx: CanvasRenderingContext2D, step: StepAnnotation) {
+  const label = stepLabel(step);
+  ctx.save();
+  ctx.fillStyle = step.color;
+  ctx.beginPath();
+  ctx.arc(step.position.x, step.position.y, step.radius, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = label.color;
+  ctx.font = stepFont(label.fontSize);
+  ctx.fillText(label.text, label.x, label.y);
   ctx.restore();
 }
 
