@@ -102,6 +102,8 @@ windows = { version = "0.62", features = [
     "Win32_System_WinRT_Graphics_Capture",
     # ShellExecuteW opens links (updates::open_in_browser).
     "Win32_UI_Shell", "Win32_UI_WindowsAndMessaging",
+    # The pointer size on a display of another scaling (cursor_windows.rs).
+    "Win32_UI_HiDpi",
 ] }
 [target.'cfg(target_os = "macos")'.dependencies]
 objc2-core-graphics = "0.3.2"
@@ -110,4 +112,8 @@ objc2-core-foundation = "0.3.2"
 # The quit hook (macos_terminate.rs). All three are in Tauri's own tree already.
 dispatch2 = "0.3"
 objc2 = "0.6"
-objc2-app-kit = { version = "0.3.2", default-features = false, features = ["std", "NSApplication", "NSPasteboard", "NSResponder", "NSWindow"] }
+objc2-app-kit = { version = "0.3.2", default-features = false, features = [
+    "std", "NSApplication", "NSPasteboard", "NSResponder", "NSWindow",
+    # The picture of the mouse pointer (cursor_macos.rs).
+    "NSCursor", "NSGraphicsContext", "NSImage", "NSImageRep", "objc2-core-graphics",
+] }

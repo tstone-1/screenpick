@@ -600,3 +600,46 @@ without doing anything and the badge would be in the picture.
 - On macOS the badge is placed in display points. tao converts a physical position
   with the scale of the display the window is still on, which is wrong when it
   moves between displays of different scale.
+
+## The mouse pointer is drawn into the finished image
+
+None of the capture calls in use can include the pointer, so with
+`include_cursor` it is read from the system and drawn into the image before the
+PNG is written. `cursor.rs` holds the geometry and the drawing without a system
+call and is tested on every platform; `cursor_windows.rs` and `cursor_macos.rs`
+only read the pointer.
+
+- **When it is read.** An immediate capture (screen under the pointer, active
+  window, the end of a countdown) reads it at the shot, after the windows were
+  hidden. A picker (region, window, display) reads it when it is requested,
+  before the main window is hidden and before the overlay exists. At the end of a
+  pick the pointer is the picker's crosshair and stands where the drag ended, so
+  that is never the one to draw. While any of our overlays is visible no pointer
+  is drawn at all (`belongs_in_capture`), which covers a picker that is started
+  over another one. Started from the button in the window, a picker keeps the
+  pointer on that button: it is only seen if the picture includes that point.
+- **The hot spot decides.** A pointer whose hot spot is outside the picture is
+  left out, also when its edge would reach in; otherwise it is clipped.
+- **Units.** Windows: physical pixels, for the process is aware of the scaling of
+  each display; the image has the same pixels. macOS: display points for position
+  and size, and the image size divided by the size of the captured area gives the
+  scale, 2 on a Retina display. Both count from the primary display's corner, so
+  a display to the left has negative positions.
+- **Windows cursors have no single format.** A monochrome one has a mask of
+  double height and no color bitmap, and some pixels invert what is below. GDI
+  draws the cursor on black and on white, and the two results give color, alpha or
+  "invert" for each pixel. The tests compare the result with GDI drawing the same
+  system cursors directly on five grays.
+- **Size on a display of another scaling (Windows).** The cursor handle keeps the
+  bitmap for the primary display. A cursor of the standard size is scaled by the
+  ratio of `SM_CXCURSOR` for the two displays, any other is used as it is. This is
+  derived from the documentation; it was not compared on two displays of different
+  scaling.
+- **macOS limits.** `currentSystemCursor` gives the pointer of whichever program
+  sets it. There is no supported way to ask whether it is hidden, for example
+  during typing: `CGCursorIsVisible` is marked as unsupported and still answered 1
+  after `CGDisplayHideCursor`. So a hidden pointer can appear in the picture. An
+  enlarged pointer (accessibility settings) was not tried. `NSCursor.arrowCursor`
+  is null in a test process, so the test makes its own cursor.
+- **Linux** has no code for it: a capture stays without a pointer and the setting
+  is not shown. QR scans and `--output` captures never have one.

@@ -22,6 +22,10 @@ it. It contacts GitHub to check for updates and download an update you choose to
   full screen, pick-a-display, and a screen color picker.
 - **Delayed capture** - a countdown of 3, 5 or 10 seconds before the full-screen
   capture, to open a menu or a tooltip first. Click the countdown to cancel.
+- **Mouse pointer** - left out of captures unless you switch on "Show mouse
+  pointer in captures" in Settings (Windows and macOS). A region, window or
+  display that you pick shows the pointer where it was when you started the
+  capture.
 - **QR reader** - drag around a QR code on screen (or use Read QR in the
   editor) to copy its text; links get an Open button and never open by
   themselves.

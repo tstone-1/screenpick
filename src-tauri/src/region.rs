@@ -9,8 +9,10 @@ use tauri::{
 use xcap::Monitor;
 
 use crate::capture::{
-    capture_region_image, ensure_screen_capture_access, primary_monitor, CaptureResult,
+    capture_region_image, ensure_screen_capture_access, pointer_for_capture, primary_monitor,
+    CaptureResult,
 };
+use crate::cursor::CursorSnapshot;
 use crate::errors::error_message;
 use crate::picker_session::{
     emit_capture_cancelled, finish_capture, finish_picker, hide_before_capture, place_overlay,
@@ -105,6 +107,11 @@ pub(crate) fn begin_region_selection(
 ) -> Result<(), String> {
     ensure_screen_capture_access()?;
 
+    // A scan reads the pixels only; a pointer over the code would be in the way.
+    let pointer = match purpose {
+        RegionPurpose::Capture => pointer_for_capture(&app),
+        RegionPurpose::QrScan => None,
+    };
     app.state::<RegionPickerSession>()
         .session()
         .close_existing(&app, REGION_WINDOW);
@@ -125,6 +132,7 @@ pub(crate) fn begin_region_selection(
     let session_state = app.state::<RegionPickerSession>();
     session_state.set_target_monitor(monitor_id);
     session_state.set_purpose(purpose);
+    session_state.session().set_pointer(pointer);
     session_state.session().record(id);
 
     tauri::async_runtime::spawn(create_region_window(app.clone(), id, position, size));
@@ -194,6 +202,7 @@ pub(crate) async fn finish_region_selection(
     // Teardown clears session state before capture. Own the target across it.
     let target_monitor = app.state::<RegionPickerSession>().target_monitor();
     let purpose = app.state::<RegionPickerSession>().purpose();
+    let pointer = app.state::<RegionPickerSession>().session().pointer();
     let hide = |app: &AppHandle| {
         if let Some(window) = app.get_webview_window(REGION_WINDOW) {
             hide_before_capture(&window, "region overlay", 0);
@@ -210,7 +219,7 @@ pub(crate) async fn finish_region_selection(
             "Region capture was already cancelled.",
             hide,
             finish_region_session,
-            |app| capture_region_selection(app, &selection, target_monitor),
+            |app| capture_region_selection(app, &selection, target_monitor, pointer.as_ref()),
         )
         .map(|_| ()),
         RegionPurpose::QrScan => finish_picker(
@@ -268,9 +277,10 @@ fn capture_region_selection(
     app: &AppHandle,
     selection: &RegionSelection,
     target_monitor: Option<u32>,
+    pointer: Option<&CursorSnapshot>,
 ) -> Result<CaptureResult, String> {
     let (monitor, x, y, width, height) = region_pixels(selection, target_monitor)?;
-    capture_region_image(app, &monitor, x, y, width, height)
+    capture_region_image(app, &monitor, (x, y), (width, height), pointer)
 }
 
 // The QR scan reads the same pixels a region capture would save, through the

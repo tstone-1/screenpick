@@ -7,6 +7,20 @@ mod capture_delay;
 mod capture_modes;
 mod capture_trust;
 mod cli;
+// Pure or plain Win32, so tested on Windows too; what calls it is not. On Linux
+// no pointer can be read, so none is ever drawn.
+#[cfg_attr(
+    any(
+        all(test, target_os = "windows"),
+        not(any(target_os = "windows", target_os = "macos"))
+    ),
+    allow(dead_code)
+)]
+mod cursor;
+#[cfg(target_os = "macos")]
+mod cursor_macos;
+#[cfg(target_os = "windows")]
+mod cursor_windows;
 mod document_store;
 mod export_validation;
 mod image_decode;

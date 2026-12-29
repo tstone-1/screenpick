@@ -24,6 +24,11 @@ and this project uses [CalVer](https://calver.org/) `YY.M.MICRO` versioning
   or going back to the first size, gives the original pixels again.
 - **Crop presets**: keep a crop at 1:1, 4:3, 16:9 or the proportions of the
   screen, in every drag direction and at the edges of the image.
+- **The mouse pointer in captures**, on Windows and macOS: switch on "Show mouse
+  pointer in captures" in Settings. It is off by default. A delayed capture
+  shows the pointer as it is when the countdown ends; a region, window or display
+  that you pick shows it where it was when you started the capture, if that point
+  is in the picture.
 
 ### Fixed
 

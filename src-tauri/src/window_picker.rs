@@ -4,8 +4,8 @@ use tauri::{
 };
 
 use crate::capture::{
-    capture_window_at_point, ensure_screen_capture_access, window_bounds_at_point, CaptureResult,
-    WindowBounds,
+    capture_window_at_point, ensure_screen_capture_access, pointer_for_capture,
+    window_bounds_at_point, CaptureResult, WindowBounds,
 };
 use crate::errors::error_message;
 use crate::picker_session::{
@@ -34,6 +34,7 @@ pub(crate) fn start_window_selection(app: AppHandle, id: u32) -> Result<(), Stri
     // prompt instead of a transparent overlay that errors only on click.
     ensure_screen_capture_access()?;
 
+    let pointer = pointer_for_capture(&app);
     app.state::<WindowPickerSession>()
         .session()
         .close_existing(&app, WINDOW_PICKER);
@@ -44,7 +45,9 @@ pub(crate) fn start_window_selection(app: AppHandle, id: u32) -> Result<(), Stri
         let _ = window.hide();
     }
 
-    app.state::<WindowPickerSession>().session().record(id);
+    let session_state = app.state::<WindowPickerSession>();
+    session_state.session().set_pointer(pointer);
+    session_state.session().record(id);
     tauri::async_runtime::spawn(create_window_picker(app.clone(), id, position, size));
     Ok(())
 }
@@ -203,6 +206,7 @@ pub(crate) async fn finish_window_point_selection(
     // Snapshot the session id BEFORE the hide-and-capture window so a re-entry
     // can't emit a CaptureCompleted on someone else's session.
     let session_id = app.state::<WindowPickerSession>().session().current();
+    let pointer = app.state::<WindowPickerSession>().session().pointer();
 
     // Resolve the overlay coordinates BEFORE hiding it; inner_position is
     // unreliable once the window is hidden. finish_capture then owns the
@@ -225,7 +229,7 @@ pub(crate) async fn finish_window_point_selection(
             move |app| {
                 coords.and_then(|coords| {
                     let (point_x, point_y) = coords.to_xcap(x, y);
-                    capture_window_at_point(app, point_x, point_y)
+                    capture_window_at_point(app, point_x, point_y, pointer.as_ref())
                 })
             },
         )

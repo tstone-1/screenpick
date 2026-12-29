@@ -83,6 +83,25 @@
     </button>
   </div>
 
+  {#if settingsStore.canCaptureCursor}
+    <div class="settings-row">
+      <span class="setting-label">Show mouse pointer in captures</span>
+      <button
+        type="button"
+        class="toggle-switch"
+        class:active={settingsStore.settings.includeCursor}
+        onclick={() => void settingsStore.toggleSetting("includeCursor")}
+        role="switch"
+        aria-label={settingsStore.settings.includeCursor
+          ? "Leave the mouse pointer out of captures"
+          : "Show the mouse pointer in captures"}
+        aria-checked={settingsStore.settings.includeCursor}
+      >
+        <span class="toggle-track"></span>
+      </button>
+    </div>
+  {/if}
+
   <div class="settings-row">
     <span class="setting-label">Start ScreenPick at login</span>
     <button

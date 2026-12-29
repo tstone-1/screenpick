@@ -41,6 +41,7 @@ const defaultSettings: CaptureSettings = {
   autoOpenEditor: true,
   bringToFrontOnHotkeyCapture: false,
   captureDelaySeconds: 5,
+  includeCursor: false,
   closeToTray: false,
   checkForUpdatesOnStartup: true,
   shortcutOverrides: {},
@@ -106,6 +107,12 @@ export class SettingsState {
 
   constructor(modes: () => CaptureMode[] = () => []) {
     this.#modes = modes;
+  }
+
+  // Rust can read the mouse pointer on Windows and macOS only (cursor.rs), so
+  // the setting is not offered on Linux.
+  get canCaptureCursor(): boolean {
+    return typeof navigator === "undefined" || !/Linux/.test(navigator.platform);
   }
 
   get isMac(): boolean {
@@ -298,6 +305,7 @@ export class SettingsState {
       | "playCaptureSound"
       | "autoOpenEditor"
       | "bringToFrontOnHotkeyCapture"
+      | "includeCursor"
       | "closeToTray"
       | "checkForUpdatesOnStartup",
   ) {

@@ -13,7 +13,7 @@ use tauri::{
 
 use crate::capture::{
     bring_to_front_on_hotkey_capture, capture_monitor_by_id, list_capturable_monitors,
-    CapturableMonitor, CaptureResult,
+    pointer_for_capture, CapturableMonitor, CaptureResult,
 };
 use crate::capture_delay::badge_rect;
 use crate::errors::error_message;
@@ -45,6 +45,7 @@ impl ScreenPickerSession {
 #[tauri::command]
 #[specta::specta]
 pub(crate) async fn start_screen_selection(app: AppHandle, id: u32) -> Result<(), String> {
+    let pointer = pointer_for_capture(&app);
     app.state::<ScreenPickerSession>()
         .session()
         .close_existing(&app, SCREEN_PICKER);
@@ -85,7 +86,9 @@ pub(crate) async fn start_screen_selection(app: AppHandle, id: u32) -> Result<()
             restore_main_window(&app);
         })?;
 
-    app.state::<ScreenPickerSession>().session().record(id);
+    let session_state = app.state::<ScreenPickerSession>();
+    session_state.session().set_pointer(pointer);
+    session_state.session().record(id);
 
     for (index, (monitor_id, position, size)) in overlay_targets.into_iter().enumerate() {
         tauri::async_runtime::spawn(create_screen_overlay_window(
@@ -298,7 +301,10 @@ async fn capture_monitor_now(
                 std::thread::sleep(MAIN_WINDOW_SETTLE);
             },
             |expected_id| finish_screen_session(&app, expected_id),
-            || capture_monitor_by_id(&app, monitor_id),
+            || {
+                let pointer = pointer_for_capture(&app);
+                capture_monitor_by_id(&app, monitor_id, pointer.as_ref())
+            },
         )
         .unwrap_or_else(|| {
             (
@@ -398,7 +404,8 @@ pub(crate) async fn start_delayed_screen_capture(
                     |expected_id| finish_screen_session(&app, expected_id),
                     || {
                         let target = monitor_to_capture(&app, &list_capturable_monitors()?)?;
-                        capture_monitor_by_id(&app, target)
+                        let pointer = pointer_for_capture(&app);
+                        capture_monitor_by_id(&app, target, pointer.as_ref())
                     },
                 )
             })
@@ -744,6 +751,7 @@ pub(crate) async fn finish_screen_selection(
     // finish_capture owns the hide/settle/end/restore/emit sequence; screen is
     // the one picker that also hides per-display overlays in the hide step.
     let session_id = app.state::<ScreenPickerSession>().session().current();
+    let pointer = app.state::<ScreenPickerSession>().session().pointer();
     // async + run_capture_off_ui_thread so the overlays' hide is applied before
     // the shot instead of being blocked behind our own settle sleep.
     run_capture_off_ui_thread(move || {
@@ -758,7 +766,7 @@ pub(crate) async fn finish_screen_selection(
                 hide_screen_overlays(app);
             },
             finish_screen_session,
-            move |app| capture_monitor_by_id(app, monitor_id),
+            move |app| capture_monitor_by_id(app, monitor_id, pointer.as_ref()),
         )
     })
     .await

@@ -11,6 +11,7 @@ use tauri::{AppHandle, Manager, PhysicalPosition, PhysicalSize, Position, Size, 
 use tauri_specta::Event;
 
 use crate::capture::CaptureResult;
+use crate::cursor::CursorSnapshot;
 use crate::events::{CaptureCancelled, CaptureCompleted};
 use crate::main_window::restore_main_window;
 
@@ -270,9 +271,27 @@ fn should_end(current: Option<u32>, expected: Option<u32>) -> bool {
 pub(crate) struct PickerSession {
     current_id: Mutex<Option<u32>>,
     latest_id: AtomicU32,
+    /// The mouse pointer as it was when this picker was requested, for a capture
+    /// that is to show it. Written at every start, so it never outlives its use
+    /// by more than one session.
+    pointer: Mutex<Option<CursorSnapshot>>,
 }
 
 impl PickerSession {
+    pub(crate) fn set_pointer(&self, pointer: Option<CursorSnapshot>) {
+        *self
+            .pointer
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner()) = pointer;
+    }
+
+    pub(crate) fn pointer(&self) -> Option<CursorSnapshot> {
+        self.pointer
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner())
+            .clone()
+    }
+
     pub(crate) fn record(&self, id: u32) {
         let mut current = self
             .current_id

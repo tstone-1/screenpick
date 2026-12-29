@@ -47,6 +47,8 @@ pub(crate) struct CaptureSettings {
     #[serde(default = "default_capture_delay_seconds")]
     pub(crate) capture_delay_seconds: u32,
     #[serde(default)]
+    pub(crate) include_cursor: bool,
+    #[serde(default)]
     pub(crate) close_to_tray: bool,
     #[serde(default = "default_check_for_updates_on_startup")]
     pub(crate) check_for_updates_on_startup: bool,
@@ -86,6 +88,7 @@ impl Default for CaptureSettings {
             auto_open_editor: true,
             bring_to_front_on_hotkey_capture: false,
             capture_delay_seconds: DEFAULT_CAPTURE_DELAY,
+            include_cursor: false,
             close_to_tray: false,
             check_for_updates_on_startup: true,
             last_run_version: None,
@@ -626,6 +629,7 @@ mod tests {
         assert!(!settings.copy_to_clipboard);
         assert!(settings.auto_open_editor);
         assert!(!settings.bring_to_front_on_hotkey_capture);
+        assert!(!settings.include_cursor);
         assert!(!settings.close_to_tray);
         assert!(settings.shortcut_overrides.is_empty());
     }
@@ -639,6 +643,7 @@ mod tests {
             copy_to_clipboard: true,
             auto_open_editor: false,
             bring_to_front_on_hotkey_capture: true,
+            include_cursor: true,
             close_to_tray: true,
             shortcut_overrides: overrides,
             ..CaptureSettings::default()
@@ -653,6 +658,7 @@ mod tests {
             parsed.bring_to_front_on_hotkey_capture,
             settings.bring_to_front_on_hotkey_capture
         );
+        assert_eq!(parsed.include_cursor, settings.include_cursor);
         assert_eq!(parsed.close_to_tray, settings.close_to_tray);
         assert_eq!(parsed.shortcut_overrides, settings.shortcut_overrides);
     }
@@ -670,6 +676,7 @@ mod tests {
         assert!(!parsed.play_capture_sound);
         assert!(parsed.auto_open_editor);
         assert!(!parsed.bring_to_front_on_hotkey_capture);
+        assert!(!parsed.include_cursor);
         assert!(!parsed.close_to_tray);
         assert!(parsed.shortcut_overrides.is_empty());
     }

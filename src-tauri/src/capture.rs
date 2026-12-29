@@ -16,6 +16,7 @@ use xcap::{
 
 use crate::capture_modes::{capture_modes, CaptureMode};
 use crate::capture_trust_roots::verify_capture_source;
+use crate::cursor::{belongs_in_capture, draw_cursor, CaptureArea, CursorSnapshot};
 use crate::errors::error_message;
 use crate::export_validation::{validate_png_export, verify_export_destination};
 use crate::main_window::restore_main_window;
@@ -436,13 +437,33 @@ fn cutout_vertical(
     Ok(xcap::image::DynamicImage::ImageRgba8(canvas))
 }
 
+/// The mouse pointer for a capture, or `None` when captures leave it out.
+///
+/// An immediate capture asks at the moment of the shot. A picker asks when it is
+/// requested, before its overlay is there: from then on the pointer is the
+/// crosshair with which the user selects, and it stands wherever the selection
+/// ended. While one of our overlays is open the pointer on screen is that
+/// crosshair, so there is none to show.
+pub(crate) fn pointer_for_capture(app: &AppHandle) -> Option<CursorSnapshot> {
+    let include_cursor = app
+        .try_state::<crate::settings::SettingsState>()
+        .is_some_and(|state| state.get().include_cursor);
+    let windows = app.webview_windows();
+    let visible = windows
+        .iter()
+        .filter(|(_, window)| window.is_visible().unwrap_or(false))
+        .map(|(label, _)| label.as_str());
+    belongs_in_capture(include_cursor, visible)
+        .then(crate::cursor::current)
+        .flatten()
+}
+
 pub(crate) fn capture_region_image(
     app: &AppHandle,
     monitor: &Monitor,
-    x: u32,
-    y: u32,
-    width: u32,
-    height: u32,
+    (x, y): (u32, u32),
+    (width, height): (u32, u32),
+    pointer: Option<&CursorSnapshot>,
 ) -> Result<CaptureResult, String> {
     ensure_screen_capture_access()?;
 
@@ -450,7 +471,16 @@ pub(crate) fn capture_region_image(
         .friendly_name()
         .or_else(|_| monitor.name())
         .unwrap_or_else(|_| "Region".to_string());
-    let image = crate::capture_backend::region_image(monitor, x, y, width, height)?;
+    let mut image = crate::capture_backend::region_image(monitor, x, y, width, height)?;
+    if let Some(pointer) = pointer {
+        let area = CaptureArea::new(
+            f64::from(monitor.x().map_err(error_message)?) + f64::from(x),
+            f64::from(monitor.y().map_err(error_message)?) + f64::from(y),
+            f64::from(width),
+            image.width(),
+        );
+        draw_cursor(&mut image, area, pointer);
+    }
     let path = capture_path(app, "region")?;
     image.save(&path).map_err(error_message)?;
     remember_capture_file(app, &path);
@@ -615,6 +645,7 @@ pub(crate) fn capture_window_at_point(
     app: &AppHandle,
     point_x: f64,
     point_y: f64,
+    pointer: Option<&CursorSnapshot>,
 ) -> Result<CaptureResult, String> {
     ensure_screen_capture_access()?;
 
@@ -633,7 +664,7 @@ pub(crate) fn capture_window_at_point(
 
     let app_name = window.app_name().unwrap_or_else(|_| "Window".to_string());
     let title = window.title().unwrap_or_default();
-    write_window_capture(app, &window, app_name, title)
+    write_window_capture(app, &window, app_name, title, pointer)
 }
 
 // Capture the currently-focused (foreground) window directly, with no picker
@@ -659,7 +690,8 @@ pub(crate) fn capture_active_window(app: AppHandle) -> Result<CaptureResult, Str
 
     let app_name = window.app_name().unwrap_or_else(|_| "Window".to_string());
     let title = window.title().unwrap_or_default();
-    let result = write_window_capture(&app, &window, app_name, title)?;
+    let pointer = pointer_for_capture(&app);
+    let result = write_window_capture(&app, &window, app_name, title, pointer.as_ref())?;
     if bring_to_front_on_hotkey_capture(&app) {
         restore_main_window(&app);
     }
@@ -717,26 +749,27 @@ pub(crate) fn window_bounds_at_point(
         .into_iter()
         .find(|window| window_contains_point(window, point_x, point_y).unwrap_or(false));
 
-    let Some(window) = window else {
-        return Ok(None);
-    };
+    window.as_ref().map(window_bounds).transpose()
+}
 
+/// Where the image of `window_image` lies on the desktop.
+fn window_bounds(window: &Window) -> Result<WindowBounds, String> {
     #[cfg(target_os = "macos")]
-    if let Some(parts) = crate::macos_window_parts::window_parts(&window) {
-        return Ok(Some(WindowBounds {
+    if let Some(parts) = crate::macos_window_parts::window_parts(window) {
+        return Ok(WindowBounds {
             x: f64::from(parts.x),
             y: f64::from(parts.y),
             width: f64::from(parts.width),
             height: f64::from(parts.height),
-        }));
+        });
     }
 
-    Ok(Some(WindowBounds {
+    Ok(WindowBounds {
         x: f64::from(window.x().map_err(error_message)?),
         y: f64::from(window.y().map_err(error_message)?),
         width: f64::from(window.width().map_err(error_message)?),
         height: f64::from(window.height().map_err(error_message)?),
-    }))
+    })
 }
 
 fn window_contains_point(window: &Window, point_x: f64, point_y: f64) -> Result<bool, String> {
@@ -774,11 +807,17 @@ fn write_window_capture(
     window: &Window,
     app_name: String,
     title: String,
+    pointer: Option<&CursorSnapshot>,
 ) -> Result<CaptureResult, String> {
     if should_skip_window_metadata(&app_name, &title) {
         return Err("Selected window is not capturable.".to_string());
     }
-    let image = crate::capture_backend::window_image(window)?;
+    let mut image = crate::capture_backend::window_image(window)?;
+    if let Some(pointer) = pointer {
+        let bounds = window_bounds(window)?;
+        let area = CaptureArea::new(bounds.x, bounds.y, bounds.width, image.width());
+        draw_cursor(&mut image, area, pointer);
+    }
     let label = if title.is_empty() {
         app_name
     } else {
@@ -831,6 +870,7 @@ pub(crate) fn list_capturable_monitors() -> Result<Vec<CapturableMonitor>, Strin
 pub(crate) fn capture_monitor_by_id(
     app: &AppHandle,
     monitor_id: u32,
+    pointer: Option<&CursorSnapshot>,
 ) -> Result<CaptureResult, String> {
     ensure_screen_capture_access()?;
 
@@ -839,15 +879,28 @@ pub(crate) fn capture_monitor_by_id(
         .into_iter()
         .find(|monitor| monitor.id().ok() == Some(monitor_id))
         .ok_or_else(|| "Selected display is no longer available.".to_string())?;
-    capture_monitor(app, &monitor)
+    capture_monitor(app, &monitor, pointer)
 }
 
-fn capture_monitor(app: &AppHandle, monitor: &Monitor) -> Result<CaptureResult, String> {
+fn capture_monitor(
+    app: &AppHandle,
+    monitor: &Monitor,
+    pointer: Option<&CursorSnapshot>,
+) -> Result<CaptureResult, String> {
     let name = monitor
         .friendly_name()
         .or_else(|_| monitor.name())
         .unwrap_or_else(|_| "Display".to_string());
-    let image = crate::capture_backend::monitor_image(monitor)?;
+    let mut image = crate::capture_backend::monitor_image(monitor)?;
+    if let Some(pointer) = pointer {
+        let area = CaptureArea::new(
+            f64::from(monitor.x().map_err(error_message)?),
+            f64::from(monitor.y().map_err(error_message)?),
+            f64::from(monitor.width().map_err(error_message)?),
+            image.width(),
+        );
+        draw_cursor(&mut image, area, pointer);
+    }
     let path = capture_path(app, "screen")?;
     image.save(&path).map_err(error_message)?;
     remember_capture_file(app, &path);

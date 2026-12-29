@@ -467,6 +467,16 @@ describe("toggleSetting", () => {
     expect(s.appliedSettings.bringToFrontOnHotkeyCapture).toBe(true);
   });
 
+  it("leaves the mouse pointer out until it is asked for", async () => {
+    const s = loadedSettings();
+    expect(s.settings.includeCursor ?? false).toBe(false);
+    await s.toggleSetting("includeCursor");
+    expect(commandsMock.updateSettings).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ includeCursor: true }),
+    );
+    expect(s.appliedSettings.includeCursor).toBe(true);
+  });
+
   it("stores the chosen capture delay and goes back when that fails", async () => {
     const s = loadedSettings();
     expect(s.settings.captureDelaySeconds).toBe(5);

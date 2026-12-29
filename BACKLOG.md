@@ -33,13 +33,6 @@ On macOS, capture silently produces a black/empty image until the user grants Sc
 
 Remaining: proactive first-run onboarding *before* the first capture attempt (today the banner appears after the first denied capture / on the startup poll).
 
-### 8. Capture mouse cursor
-Tutorial and bug-report screenshots usually want the cursor included. Currently the cursor is invisible in every capture.
-
-- Add a setting `includeCursor: bool` (default off to match current behavior).
-- macOS: query `NSEvent.mouseLocation` and composite onto the bitmap.
-- Windows: `GetCursorInfo` + `DrawIcon`.
-
 ### 9. Long / scroll capture
 Capturing a full webpage or chat history is the biggest feature gap between ScreenPick and CleanShot/Shottr. Hard to do well — stitching algorithms are subtle — so scope it down: capture a fixed region while the user scrolls, stitch by matching pixel rows between frames.
 
