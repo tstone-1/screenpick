@@ -99,6 +99,49 @@ The digits are placed by their measured ink (`stepMarker.ts`), one origin for
 the SVG stage and the canvas export: `dominant-baseline: middle` and
 `textBaseline = "middle"` center the font box, and digits do not fill its lower part.
 
+## Rotate, flip and resize draw from the first image again
+
+`EditorState.transformImage` ends like a crop (`#installRebased`): a new base
+image, one undo step, a save with `replaceBase`. There is no command of its own.
+The frontend draws the new image and stores it with `import_image`, which decodes
+it once more and puts it into the app cache.
+
+`RecentCapture.source` holds the image the first of these steps started from and
+the orientation since. Every step is drawn from there, resize first, then the turn
+with smoothing off. So four turns, two flips or a return to the first size are the
+original file itself, and ten sizes in a row lose no more than the last one.
+`source` lives in the session. A crop, a cut or a restart ends it, and the image of
+that moment is the new start.
+
+One matrix (`imageTransform.ts`) moves the pixels and the annotations:
+
+- Pen, erase, arrow with its bend, shape, highlight, blur, pixelate, step, cut
+  seam and pasted section move with the picture. The pixels of a pasted section
+  turn too. A triangle keeps its direction in `apex`; without it the tip is up, as
+  in documents saved before.
+- Text and step numbers stay upright. The middle of a text moves with the picture,
+  then the text is pushed back into the image. If the turned image is narrower than
+  the text, the font shrinks to fit. Such a text does not grow again when turned
+  back; undo restores it. A text box is not a redaction: after a turn it covers
+  another area than before.
+- Resize scales stroke widths, step radius, blur radius and block size by the
+  larger of the two factors, because these can hide something. The font takes the
+  smaller one, so that a text does not outgrow the picture. The radius does not go
+  below 4 and the block not below 16 image pixels. Both may pass the slider's
+  maximum: enlarged letters need larger blocks. The sizes stay fractions, the
+  panel rounds them for display only.
+
+Resizing leaves rectangles with fractional sides. `wholePixels` rounds pasted
+sections, white covers, blur and pixelate outward, on the stage and in the export.
+Otherwise the outermost pixels are only partly covered. Any new annotation that
+hides something must go through it.
+
+A section copied with the region tool is not turned with the image.
+
+`testCanvas.ts` stands in for the canvas in the tests. It does not smooth, so a
+pixel of the original is recognisable in an export, and its letters are an "F",
+which shows a mirrored text.
+
 ## macOS screen shortcut, issue #2
 
 macOS screen shortcut, issue #2 (2026-12-02). ScreenPick 26.12.1 at

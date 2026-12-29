@@ -20,6 +20,7 @@
     annotationGroups,
     cutSeamPoints,
     polygonShapePoints,
+    wholePixels,
     CUT_SEAM_CASING_COLOR,
     CUT_SEAM_CASING_EXTRA_WIDTH,
   } from "#lib/annotations.ts";
@@ -345,10 +346,13 @@
                     src={image.dataUrl}
                     alt="Pasted section"
                     draggable="false"
-                    style={cropStyle(image.rect, editor.document.zoom)}
+                    style={cropStyle(wholePixels(image.rect), editor.document.zoom)}
                   />
                 {:else}
-                  <div class="cut-source" style={cropStyle(image.rect, editor.document.zoom)}></div>
+                  <div
+                    class="cut-source"
+                    style={cropStyle(wholePixels(image.rect), editor.document.zoom)}
+                  ></div>
                 {/if}
               {/if}
             {/each}
@@ -508,7 +512,7 @@
                 />
               {:else}
                 <polygon
-                  points={polygonShapePoints(shape.shape, shape.rect)
+                  points={polygonShapePoints(shape.shape, shape.rect, shape.apex)
                     .map((p) => `${p.x},${p.y}`)
                     .join(" ")}
                   stroke={shape.color}

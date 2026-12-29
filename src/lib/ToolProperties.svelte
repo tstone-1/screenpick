@@ -11,6 +11,7 @@
   } from "@lucide/svelte";
 
   import ColorPicker from "./ColorPicker.svelte";
+  import ImageTransformPanel from "./ImageTransformPanel.svelte";
   import {
     editor,
     BLUR_RADIUS_MAX,
@@ -67,6 +68,9 @@
     if (editor.selectedAnnotation?.kind !== "step") return;
     event.currentTarget.value = String(editor.selectedAnnotation.number);
   }
+
+  // A resized image leaves annotations with sizes such as 12.8.
+  const pixels = (value: number) => `${Math.round(value * 10) / 10}px`;
 
   async function handleApplyCrop() {
     const message = await editor.applyCrop();
@@ -146,6 +150,8 @@
     </div>
   </div>
 
+  <ImageTransformPanel />
+
   {#if editor.activeTool === "crop"}
     <div class="crop-panel">
       <div>
@@ -159,7 +165,7 @@
       <div class="crop-actions">
         <button
           type="button"
-          disabled={!editor.cropRect || editor.cropPending}
+          disabled={!editor.cropRect || editor.rebasePending}
           onclick={handleApplyCrop}
         >
           {editor.cropPending ? "Applying..." : "Apply"}
@@ -252,7 +258,7 @@
       <div class="crop-actions">
         <button
           type="button"
-          disabled={!editor.cutBand || editor.cutPending}
+          disabled={!editor.cutBand || editor.rebasePending}
           onclick={handleApplyCut}
         >
           {editor.cutPending ? "Applying..." : "Apply"}
@@ -280,7 +286,7 @@
         {@render rangeRow(
           "Annotation width",
           editor.selectedAnnotation.width,
-          `${editor.selectedAnnotation.width}px`,
+          pixels(editor.selectedAnnotation.width),
           PEN_WIDTH_MIN,
           PEN_WIDTH_MAX,
           1,
@@ -317,7 +323,7 @@
         {@render rangeRow(
           "Annotation width",
           editor.selectedAnnotation.width,
-          `${editor.selectedAnnotation.width}px`,
+          pixels(editor.selectedAnnotation.width),
           PEN_WIDTH_MIN,
           PEN_WIDTH_MAX,
           1,
@@ -346,7 +352,7 @@
         {@render rangeRow(
           "Font size",
           editor.selectedAnnotation.fontSize,
-          `${editor.selectedAnnotation.fontSize}px`,
+          pixels(editor.selectedAnnotation.fontSize),
           TEXT_FONT_SIZE_MIN,
           TEXT_FONT_SIZE_MAX,
           1,
@@ -383,7 +389,7 @@
         {@render rangeRow(
           "Radius",
           editor.selectedAnnotation.radius,
-          `${editor.selectedAnnotation.radius}px`,
+          pixels(editor.selectedAnnotation.radius),
           BLUR_RADIUS_MIN,
           BLUR_RADIUS_MAX,
           1,
@@ -393,7 +399,7 @@
         {@render rangeRow(
           "Block size",
           editor.selectedAnnotation.blockSize,
-          `${editor.selectedAnnotation.blockSize}px`,
+          pixels(editor.selectedAnnotation.blockSize),
           PIXELATE_BLOCK_MIN,
           PIXELATE_BLOCK_MAX,
           1,
@@ -419,7 +425,7 @@
         {@render rangeRow(
           "Radius",
           editor.selectedAnnotation.radius,
-          `${editor.selectedAnnotation.radius}px`,
+          pixels(editor.selectedAnnotation.radius),
           STEP_RADIUS_MIN,
           STEP_RADIUS_MAX,
           1,

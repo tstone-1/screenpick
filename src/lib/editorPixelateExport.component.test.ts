@@ -1,15 +1,16 @@
 // @vitest-environment jsdom
 //
 // Pixelate is used to redact. These tests run every way an image leaves the
-// editor through the real renderer and look at the pixels it hands over. jsdom
-// has no canvas, so a small one that keeps RGBA bytes stands in for it, and its
-// "PNG" is those bytes.
+// editor through the real renderer and look at the pixels it hands over
+// (testCanvas.ts stands in for the canvas).
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { cleanup, render } from "@testing-library/svelte";
 import { tick } from "svelte";
 
-import type { Annotation, PixelateAnnotation } from "./annotations";
+import type { Annotation, BlurAnnotation, PixelateAnnotation } from "./annotations";
 import type { RecentCapture } from "./editor.svelte";
+import type { ImageTransform } from "./imageTransform";
+import { asImage, canvasPixels, decoded, installTestCanvas, noise } from "./testCanvas";
 
 const commandsMock = vi.hoisted(() => ({
   createDocument: vi.fn(),
@@ -22,6 +23,7 @@ vi.mock("./bindings", () => ({ commands: commandsMock }));
 vi.mock("./diagnosticsLog", () => ({ logWarn: vi.fn(), logError: vi.fn() }));
 vi.mock("./editorCommands", () => ({
   copyPngBytesToClipboard: vi.fn(),
+  importImage: vi.fn(),
   loadImage: vi.fn(),
   pickDirectory: vi.fn(),
   pickPngSavePath: vi.fn(),
@@ -38,95 +40,11 @@ const { default: EditorStage } = await import("./EditorStage.svelte");
 
 const WIDTH = 120;
 const HEIGHT = 90;
-type Pixels = { width: number; height: number; data: Uint8ClampedArray };
-
-// Black and white noise: a block's average is neither.
-function noise(width: number, height: number, seed = 1): Pixels {
-  const data = new Uint8ClampedArray(width * height * 4);
-  for (let i = 0; i < data.length; i += 4) {
-    seed = (seed * 48271) % 2147483647;
-    data.fill(seed % 2 ? 255 : 0, i, i + 3);
-    data[i + 3] = 255;
-  }
-  return { width, height, data };
-}
-
-const stores = new WeakMap<HTMLCanvasElement, Uint8ClampedArray>();
-function store(canvas: HTMLCanvasElement): Pixels {
-  const { width, height } = canvas;
-  let data = stores.get(canvas);
-  if (data?.length !== width * height * 4) {
-    data = new Uint8ClampedArray(width * height * 4);
-    stores.set(canvas, data);
-  }
-  return { width, height, data };
-}
-
-function context(canvas: HTMLCanvasElement) {
-  const put = (
-    from: Pixels,
-    sx: number,
-    sy: number,
-    x: number,
-    y: number,
-    w: number,
-    h: number,
-  ) => {
-    const to = store(canvas);
-    for (let row = 0; row < h; row++)
-      for (let column = 0; column < w; column++) {
-        const a = ((sy + row) * from.width + sx + column) * 4;
-        to.data.set(from.data.subarray(a, a + 4), ((y + row) * to.width + x + column) * 4);
-      }
-  };
-  return {
-    canvas,
-    fillStyle: "",
-    save: () => {},
-    restore: () => {},
-    drawImage(source: Pixels | HTMLCanvasElement, ...n: number[]) {
-      const from = source instanceof HTMLCanvasElement ? store(source) : source;
-      if (n.length === 8) put(from, n[0], n[1], n[4], n[5], n[6], n[7]);
-      else put(from, 0, 0, n[0], n[1], from.width, from.height);
-    },
-    fillRect(x: number, y: number, w: number, h: number) {
-      const [r, g, b] = (this.fillStyle.match(/\d+/g) ?? []).map(Number);
-      const data = new Uint8ClampedArray(w * h * 4);
-      for (let i = 0; i < data.length; i += 4) data.set([r, g, b, 255], i);
-      put({ width: w, height: h, data }, 0, 0, x, y, w, h);
-    },
-    getImageData(x: number, y: number, width: number, height: number) {
-      const from = store(canvas);
-      const data = new Uint8ClampedArray(width * height * 4);
-      for (let row = 0; row < height; row++) {
-        const a = ((y + row) * from.width + x) * 4;
-        data.set(from.data.subarray(a, a + width * 4), row * width * 4);
-      }
-      return { width, height, data };
-    },
-    putImageData(p: Pixels, x: number, y: number, dx: number, dy: number, w: number, h: number) {
-      put(p, dx, dy, x + dx, y + dy, w, h);
-    },
-  };
-}
-
-beforeAll(() => {
-  Object.assign(HTMLCanvasElement.prototype, {
-    getContext(this: HTMLCanvasElement) {
-      return context(this);
-    },
-    toBlob(this: HTMLCanvasElement, done: (blob: unknown) => void) {
-      const bytes = store(this).data.slice();
-      done({ arrayBuffer: () => Promise.resolve(bytes.buffer) });
-    },
-    toDataURL(this: HTMLCanvasElement) {
-      return `data:image/png;base64,${btoa(String.fromCharCode(...store(this).data))}`;
-    },
-  });
-});
+beforeAll(installTestCanvas);
 
 const base = noise(WIDTH, HEIGHT);
 const pasted = noise(40, 40, 99);
+const imported = new Map<string, typeof base>();
 const pixelate: PixelateAnnotation = {
   kind: "pixelate",
   id: 1,
@@ -162,6 +80,7 @@ function survey(
   bytes: Uint8Array,
   size = { x: 0, y: 0, width: WIDTH, height: HEIGHT },
   rect: Rect = pixelate.rect,
+  picture = base,
 ) {
   expect(bytes.length).toBe(size.width * size.height * 4);
   let inside = 0;
@@ -174,7 +93,7 @@ function survey(
       if (ix >= rect.x && ix < rect.x + rect.width && iy >= rect.y && iy < rect.y + rect.height) {
         inside++;
         if ([0, 1, 2].some((c) => bytes[at + c] === 0 || bytes[at + c] === 255)) original++;
-      } else if (bytes[at] !== base.data[(iy * WIDTH + ix) * 4]) changedOutside++;
+      } else if (bytes[at] !== picture.data[(iy * picture.width + ix) * 4]) changedOutside++;
     }
   return { inside, original, changedOutside };
 }
@@ -184,8 +103,19 @@ const REDACTED = { inside: 70 * 50, original: 0, changedOutside: 0 };
 beforeEach(() => {
   vi.clearAllMocks();
   io.loadImage.mockImplementation((src) =>
-    Promise.resolve((src.startsWith("data:") ? pasted : base) as unknown as HTMLImageElement),
+    Promise.resolve(asImage(src.startsWith("data:") ? pasted : (imported.get(src) ?? base))),
   );
+  imported.clear();
+  io.importImage.mockImplementation((bytes) => {
+    const path = `/cache/${imported.size}.png`;
+    const picture = decoded(bytes);
+    imported.set(path, picture);
+    const { width, height } = picture;
+    return Promise.resolve({
+      status: "ok",
+      data: { mode: "import", title: "Imported image", path, width, height },
+    });
+  });
   io.copyPngBytesToClipboard.mockResolvedValue({ status: "ok", data: null });
   io.savePngBytes.mockResolvedValue({ status: "ok", data: null });
   io.savePngBytesNew.mockResolvedValue({ status: "ok", data: true });
@@ -276,6 +206,113 @@ describe("no exported image contains a pixel from under a pixelate", () => {
   });
 });
 
+// The covered area written out by hand, not taken from the code under test.
+const turned: [string, ImageTransform[], Rect][] = [
+  ["rotate right", [{ kind: "rotate-right" }], { x: 30, y: 10, width: 50, height: 70 }],
+  ["rotate left", [{ kind: "rotate-left" }], { x: 10, y: 40, width: 50, height: 70 }],
+  ["flip horizontally", [{ kind: "flip-horizontal" }], { x: 40, y: 10, width: 70, height: 50 }],
+  ["flip vertically", [{ kind: "flip-vertical" }], { x: 10, y: 30, width: 70, height: 50 }],
+];
+const resized: typeof turned = [
+  // 4.17 to 33.33 by 4.44 to 26.67, every touched pixel included.
+  [
+    "a smaller size",
+    [{ kind: "resize", width: 50, height: 40 }],
+    { x: 4, y: 4, width: 30, height: 23 },
+  ],
+  [
+    "a larger size",
+    [{ kind: "resize", width: 300, height: 225 }],
+    { x: 25, y: 25, width: 175, height: 125 },
+  ],
+  [
+    "one side stretched",
+    [{ kind: "resize", width: 240, height: 90 }],
+    { x: 20, y: 10, width: 140, height: 50 },
+  ],
+  [
+    "smaller, then back",
+    [
+      { kind: "resize", width: 50, height: 40 },
+      { kind: "resize", width: WIDTH, height: HEIGHT },
+    ],
+    pixelate.rect,
+  ],
+  [
+    "a turn, then a smaller size",
+    [{ kind: "rotate-right" }, { kind: "resize", width: 45, height: 60 }],
+    { x: 15, y: 5, width: 25, height: 35 },
+  ],
+];
+
+describe("after a rotate, flip or resize", () => {
+  const blur: BlurAnnotation = { kind: "blur", id: 1, rect: pixelate.rect, radius: 4 };
+
+  let shots = 0;
+  async function changed(annotation: Annotation, steps: ImageTransform[]) {
+    const id = `shot-${++shots}`;
+    const state = open([annotation], id);
+    for (const step of steps) await state.transformImage(step);
+    const { width, height, path } = state.document!.capture;
+    return { state, id, size: { x: 0, y: 0, width, height }, picture: imported.get(path) ?? base };
+  }
+
+  for (const [name, steps, rect] of [...turned, ...resized]) {
+    const covered = { inside: rect.width * rect.height, original: 0, changedOutside: 0 };
+
+    it.each([pixelate, blur])(
+      `${name}: $kind still covers it, whatever the way out`,
+      async (mark) => {
+        const { state, id, size, picture } = await changed(mark, steps);
+        const check = (bytes: Uint8Array) =>
+          expect(survey(bytes, size, rect, picture)).toEqual(covered);
+
+        const saves = () => io.saveDocument.mock.calls.filter(([saved]) => saved === id);
+        await vi.waitFor(() => expect(saves()).toHaveLength(steps.length));
+        const saved = saves()
+          .at(-1)!
+          .find((arg) => arg instanceof Uint8Array);
+        check(saved as unknown as Uint8Array);
+        await state.exportCapture();
+        check(io.savePngBytes.mock.calls[0][1]);
+        await state.copyToClipboard();
+        check(io.copyPngBytesToClipboard.mock.calls[0][0]);
+        // The entry as a menu opened before the change holds it.
+        await state.exportRecentCaptures([capture(id), capture("other")]);
+        check(io.savePngBytesNew.mock.calls[0][1]);
+        state.activeTool = "region";
+        state.regionRect = { ...size };
+        await state.copyRegion(false);
+        check(io.copyPngBytesToClipboard.mock.calls[1][0]);
+
+        // Control: without the mark all of it is original.
+        state.annotations = [];
+        await state.exportCapture();
+        expect(survey(io.savePngBytes.mock.calls[1][1], size, rect, picture).original).toBe(
+          covered.inside,
+        );
+      },
+    );
+
+    it(`${name}: no block is smaller than before or than 16 pixels`, async () => {
+      const { state, size } = await changed({ ...pixelate, blockSize: 20 }, steps);
+      await state.exportCapture();
+      const bytes = io.savePngBytes.mock.calls[0][1];
+      const [mark] = state.annotations as PixelateAnnotation[];
+      // By hand: 20 pixels times the larger of the two factors, at least 16.
+      const least = { "a larger size": 50, "one side stretched": 40 }[name] ?? 16;
+      expect(mark.blockSize).toBeGreaterThanOrEqual(least);
+      const row = Array.from(
+        { length: rect.width },
+        (_, i) => bytes[((rect.y + 1) * size.width + rect.x + i) * 4],
+      );
+      const edges = row.flatMap((value, i) => (i && value !== row[i - 1] ? [i] : []));
+      const inner = edges.slice(1).map((edge, i) => edge - edges[i]);
+      expect(Math.min(...inner, Infinity)).toBeGreaterThanOrEqual(least);
+    });
+  }
+});
+
 describe("pixelate among other annotations, as exported", () => {
   const exported = async (annotations: Annotation[]) => {
     await open(annotations).exportCapture();
@@ -354,7 +391,7 @@ describe("the stage shows the exported blocks", () => {
 
       await editor.exportCapture();
       const bytes = io.savePngBytes.mock.calls[0][1];
-      const { data } = store(tile()!);
+      const { data } = canvasPixels(tile()!);
       expect(data.length).toBe(70 * 50 * 4);
       let different = 0;
       for (let y = 0; y < 50; y++)
@@ -371,7 +408,7 @@ describe("the stage shows the exported blocks", () => {
         a.kind === "pixelate" ? { ...a, blockSize: 40 } : a,
       );
       await vi.waitFor(() => expect(tile()).not.toBe(shown));
-      const { data: larger } = store(tile()!);
+      const { data: larger } = canvasPixels(tile()!);
       expect(new Set(Array.from({ length: 70 }, (_, x) => larger[x * 4])).size).toBe(1);
 
       // Another document must not show this one's blocks, not even while its

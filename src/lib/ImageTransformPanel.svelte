@@ -1,0 +1,204 @@
+<script lang="ts">
+  import {
+    FlipHorizontal2,
+    FlipVertical2,
+    RotateCcwSquare,
+    RotateCwSquare,
+    Scaling,
+  } from "@lucide/svelte";
+
+  import { editor } from "#lib/editor.svelte.ts";
+  import { resizeProblem, type ImageTransform } from "#lib/imageTransform.ts";
+  import { statusLine } from "#lib/statusLine.svelte.ts";
+
+  // The names of the two flip icons mean the mirror line, not the direction.
+  const turns = [
+    { kind: "rotate-left", label: "Rotate left", icon: RotateCcwSquare },
+    { kind: "rotate-right", label: "Rotate right", icon: RotateCwSquare },
+    { kind: "flip-horizontal", label: "Flip horizontally", icon: FlipVertical2 },
+    { kind: "flip-vertical", label: "Flip vertically", icon: FlipHorizontal2 },
+  ] as const;
+
+  let resizeOpen = $state(false);
+  let locked = $state(true);
+  // Null is an empty or unreadable field.
+  let width = $state<number | null>(null);
+  let height = $state<number | null>(null);
+
+  const imageWidth = $derived(editor.document?.capture.width ?? null);
+  const imageHeight = $derived(editor.document?.capture.height ?? null);
+  const path = $derived(editor.document?.capture.path);
+  const problem = $derived(resizeProblem({ width: width ?? NaN, height: height ?? NaN }));
+  const unchanged = $derived(width === imageWidth && height === imageHeight);
+
+  // The fields start from the size of the image on the stage, also after an
+  // undo or when another capture is opened.
+  $effect(() => {
+    void path;
+    width = imageWidth;
+    height = imageHeight;
+  });
+
+  function followWidth() {
+    const kept = editor.imageProportions;
+    if (!locked || !kept || !width) return;
+    height = Math.max(1, Math.round((width * kept.height) / kept.width));
+  }
+
+  function followHeight() {
+    const kept = editor.imageProportions;
+    if (!locked || !kept || !height) return;
+    width = Math.max(1, Math.round((height * kept.width) / kept.height));
+  }
+
+  async function apply(transform: ImageTransform) {
+    const message = await editor.transformImage(transform);
+    if (message) statusLine.set(message);
+  }
+
+  function applyResize(event: SubmitEvent) {
+    event.preventDefault();
+    if (width === null || height === null || problem || unchanged) return;
+    void apply({ kind: "resize", width, height });
+  }
+</script>
+
+<div class="transform-panel">
+  <div class="buttons" role="group" aria-label="Rotate, flip and resize the image">
+    {#each turns as { kind, label, icon: Icon } (kind)}
+      <button
+        type="button"
+        title={label}
+        aria-label={label}
+        disabled={editor.rebasePending}
+        onclick={() => void apply({ kind })}
+      >
+        <Icon size={16} />
+      </button>
+    {/each}
+    <button
+      type="button"
+      class:active={resizeOpen}
+      title="Resize"
+      aria-label="Resize"
+      aria-expanded={resizeOpen}
+      onclick={() => (resizeOpen = !resizeOpen)}
+    >
+      <Scaling size={16} />
+    </button>
+  </div>
+
+  {#if resizeOpen}
+    <!-- novalidate: the message below names the limits, and Apply stays off. -->
+    <form novalidate onsubmit={applyResize}>
+      <label>
+        <span>Width</span>
+        <input type="number" min="1" step="1" bind:value={width} oninput={followWidth} />
+      </label>
+      <label>
+        <span>Height</span>
+        <input type="number" min="1" step="1" bind:value={height} oninput={followHeight} />
+      </label>
+      <label>
+        <span>Keep proportions</span>
+        <input type="checkbox" bind:checked={locked} onchange={followWidth} />
+      </label>
+      {#if problem}
+        <p role="alert">{problem}</p>
+      {/if}
+      <button
+        type="submit"
+        class="apply"
+        disabled={problem !== null || unchanged || editor.rebasePending}
+      >
+        {editor.transformPending ? "Applying..." : "Apply size"}
+      </button>
+    </form>
+  {/if}
+</div>
+
+<style>
+  .transform-panel,
+  form {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 10px;
+  }
+
+  .transform-panel {
+    padding: 10px;
+    background: #ffffff;
+    border: 1px solid #dfe4ea;
+    border-radius: 8px;
+  }
+
+  .buttons {
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: 6px;
+  }
+
+  button {
+    display: grid;
+    place-items: center;
+    min-height: 32px;
+    padding: 0;
+    font: inherit;
+    font-size: 12px;
+    color: #384350;
+    background: #f5f7f9;
+    border: 1px solid #dfe4ea;
+    border-radius: 8px;
+    cursor: pointer;
+  }
+
+  .buttons button:hover:not(:disabled) {
+    color: #1c7c6d;
+    background: #eef3f2;
+    border-color: #1c7c6d;
+  }
+
+  .buttons button.active,
+  .apply {
+    color: #ffffff;
+    background: #1c7c6d;
+    border-color: #1c7c6d;
+  }
+
+  button:disabled {
+    cursor: not-allowed;
+    opacity: 0.52;
+  }
+
+  label {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    font-size: 12px;
+    color: #66717f;
+  }
+
+  input[type="number"] {
+    width: 86px;
+    padding: 5px 7px;
+    color: #252a31;
+    border: 1px solid #cbd3dd;
+    border-radius: 6px;
+    font-size: 12px;
+  }
+
+  input[type="checkbox"] {
+    width: 16px;
+    height: 16px;
+    margin: 0;
+    accent-color: #1c7c6d;
+  }
+
+  p {
+    margin: 0;
+    color: #b42318;
+    font-size: 12px;
+    line-height: 1.4;
+  }
+</style>

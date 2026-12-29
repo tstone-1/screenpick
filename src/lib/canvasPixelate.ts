@@ -1,4 +1,4 @@
-import type { CropRect } from "./annotations";
+import { wholePixels, type CropRect } from "./annotations";
 
 // The smallest block, in image pixels. It is a floor for the drawing and not
 // only for the slider: a stored value below it, a rectangle smaller than one
@@ -29,14 +29,15 @@ export function pixelatePlan(
   image: { width: number; height: number },
 ): PixelatePlan | null {
   // Outward: a pixel that is only partly inside the rectangle is replaced too.
+  const { x, y, width, height } = wholePixels(rect);
   const area = {
-    left: Math.max(0, Math.floor(rect.x)),
-    top: Math.max(0, Math.floor(rect.y)),
-    right: Math.min(image.width, Math.ceil(rect.x + rect.width)),
-    bottom: Math.min(image.height, Math.ceil(rect.y + rect.height)),
+    left: Math.max(0, x),
+    top: Math.max(0, y),
+    right: Math.min(image.width, x + width),
+    bottom: Math.min(image.height, y + height),
   };
   if (area.right <= area.left || area.bottom <= area.top) return null;
-  const block = Math.max(PIXELATE_BLOCK_MIN, Math.round(blockSize));
+  const block = Math.max(PIXELATE_BLOCK_MIN, Math.ceil(blockSize - 1e-6));
   const [left, right] = widened(area.left, area.right, block, image.width);
   const [top, bottom] = widened(area.top, area.bottom, block, image.height);
   return { area, source: { left, top, right, bottom }, block };

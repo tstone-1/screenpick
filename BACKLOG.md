@@ -70,9 +70,6 @@ What is left:
 
 ## P2 — Later
 
-### 12. Image post-processing: rotate, flip, resize
-Common quick-edit operations that today force users to round-trip through another tool. Cheap to implement — the canvas export pipeline already owns the bitmap.
-
 ### 13. Aspect-ratio presets for crop
 1:1, 4:3, 16:9, current screen ratio. Drives the crop tool from `ToolProperties`.
 
@@ -122,7 +119,7 @@ Component tests cover the Ctrl+wheel path (anchor, small deltas, limits, recente
 - **Speech-bubble / callout shapes.** Common in marketing screenshots; low priority for a developer-tool audience.
 - **Custom shapes library.** Same caveat.
 - **Internationalisation.** Wait for actual non-English-speaking user demand; the UI surface is small enough to translate quickly when the time comes.
-- **Open-with external app.** "Edit in Photoshop / Preview / Paint" handoff. Niche; rotate/flip/resize covers the common case.
+- **Open-with external app.** "Edit in Photoshop / Preview / Paint" handoff. Niche; the built-in rotate, flip and resize cover the common case.
 - **Video capture.** A different product. Resist.
 - **Browser-tab / window-content capture (DOM-aware).** A different product. Resist.
 

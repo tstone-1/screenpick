@@ -7,6 +7,7 @@ import {
   colorWithAlpha,
   cutSeamPoints,
   polygonShapePoints,
+  wholePixels,
   CUT_SEAM_CASING_COLOR,
   CUT_SEAM_CASING_EXTRA_WIDTH,
   TEXT_BACKGROUND_PADDING_X,
@@ -160,7 +161,7 @@ async function paintFlattened(
   for (const annotation of annotationsInPaintOrder(annotations)) {
     if (annotation.kind === "image" && annotation.dataUrl !== null) {
       const image = await load(annotation.dataUrl);
-      const { x, y, width, height } = annotation.rect;
+      const { x, y, width, height } = wholePixels(annotation.rect);
       ctx.drawImage(image, x, y, width, height);
     } else {
       drawAnnotation(ctx, annotation);
@@ -204,7 +205,7 @@ export function drawAnnotation(ctx: CanvasRenderingContext2D, annotation: Annota
       if (annotation.dataUrl !== null) throw new Error("Image must be decoded before drawing.");
       ctx.save();
       ctx.fillStyle = "#ffffff";
-      const { x, y, width, height } = annotation.rect;
+      const { x, y, width, height } = wholePixels(annotation.rect);
       ctx.fillRect(x, y, width, height);
       ctx.restore();
       break;
@@ -397,7 +398,7 @@ function drawShape(ctx: CanvasRenderingContext2D, shape: ShapeAnnotation) {
     if (shape.fill) ctx.fill();
     ctx.stroke();
   } else {
-    const polygon = polygonShapePoints(shape.shape, shape.rect);
+    const polygon = polygonShapePoints(shape.shape, shape.rect, shape.apex);
     ctx.lineJoin = "round";
     ctx.beginPath();
     polygon.forEach((point, index) => {
@@ -433,12 +434,12 @@ function drawHighlight(ctx: CanvasRenderingContext2D, highlight: HighlightAnnota
 }
 
 function drawBlur(ctx: CanvasRenderingContext2D, blur: BlurAnnotation) {
-  const { x, y, width, height } = blur.rect;
-  if (width <= 0 || height <= 0) return;
-  const left = Math.max(0, Math.floor(x));
-  const top = Math.max(0, Math.floor(y));
-  const right = Math.min(ctx.canvas.width, Math.ceil(x + width));
-  const bottom = Math.min(ctx.canvas.height, Math.ceil(y + height));
+  if (blur.rect.width <= 0 || blur.rect.height <= 0) return;
+  const { x, y, width, height } = wholePixels(blur.rect);
+  const left = Math.max(0, x);
+  const top = Math.max(0, y);
+  const right = Math.min(ctx.canvas.width, x + width);
+  const bottom = Math.min(ctx.canvas.height, y + height);
   if (right <= left || bottom <= top || blur.radius <= 0) return;
 
   const pad = 3 * Math.ceil(blur.radius);
@@ -464,7 +465,7 @@ function drawBlur(ctx: CanvasRenderingContext2D, blur: BlurAnnotation) {
   tctx.drawImage(ctx.canvas, sx, sy, sw, sh, 0, 0, sw, sh);
   ctx.save();
   ctx.beginPath();
-  ctx.rect(x, y, width, height);
+  ctx.rect(left, top, right - left, bottom - top);
   ctx.clip();
   ctx.drawImage(temp, sx, sy);
   ctx.restore();
@@ -508,7 +509,7 @@ async function ensureTextFontsReady(annotations: Annotation[]) {
   await Promise.all([...sizes].map((size) => fonts.load(`${size}px ${TEXT_FONT_FAMILY}`)));
 }
 
-function canvasToPngBytes(canvas: HTMLCanvasElement): Promise<Uint8Array> {
+export function canvasToPngBytes(canvas: HTMLCanvasElement): Promise<Uint8Array> {
   return new Promise((resolve, reject) => {
     canvas.toBlob((blob) => {
       if (!blob) {

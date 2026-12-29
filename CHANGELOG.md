@@ -18,6 +18,10 @@ and this project uses [CalVer](https://calver.org/) `YY.M.MICRO` versioning
   takes one more than the highest number in it, so undo, delete and a changed
   number carry over to the next one. Number, color and radius can be changed
   later with Select.
+- **Rotate, flip and resize** for the open image, in the properties panel.
+  Annotations move with the picture: text and step numbers stay readable, and
+  blur and pixelate keep covering what they covered. Turning or flipping back,
+  or going back to the first size, gives the original pixels again.
 
 ### Fixed
 

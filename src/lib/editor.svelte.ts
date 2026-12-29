@@ -75,7 +75,16 @@ import {
   slugifyCaptureTitle,
 } from "./editorExport";
 import { errorText } from "./errorText";
+import { BLUR_RADIUS_MIN } from "./canvasBlur";
 import { PIXELATE_BLOCK_MIN } from "./canvasPixelate";
+import {
+  orientedSize,
+  resizeProblem,
+  transformAnnotations,
+  type ImageTransform,
+  type Size,
+} from "./imageTransform";
+import { orientPastedSections, transformedImage } from "./imageTransformRendering";
 
 export type { CaptureResult };
 export type { RecentCapture, EditorView };
@@ -97,7 +106,7 @@ export type {
 };
 // Re-exported (like slugifyCaptureTitle) so +page.svelte keeps taking its
 // editor surface from this one module rather than reaching into the store.
-export { slugifyCaptureTitle, recentThumbnailUrl, PIXELATE_BLOCK_MIN };
+export { slugifyCaptureTitle, recentThumbnailUrl, BLUR_RADIUS_MIN, PIXELATE_BLOCK_MIN };
 
 export type AnnotationStylePatch =
   | Partial<Pick<PenStroke, "color" | "width">>
@@ -191,6 +200,11 @@ type RectDragSpec<A extends RectDragAnnotation> = {
   squareWithShift: boolean;
 };
 
+// The document store takes 8 MiB of annotation JSON; the rest is for its envelope.
+function annotationsFit(annotations: Annotation[]): boolean {
+  return new TextEncoder().encode(JSON.stringify(annotations)).length < 8 * 1024 * 1024 - 1024;
+}
+
 export const SHAPE_FILL_OPACITY_MIN = 0;
 export const SHAPE_FILL_OPACITY_MAX = 1;
 export const SHAPE_FILL_OPACITY_STEP = 0.05;
@@ -211,7 +225,6 @@ export const HIGHLIGHT_OPACITY_MAX = 0.8;
 export const HIGHLIGHT_OPACITY_STEP = 0.05;
 const HIGHLIGHT_OPACITY_DEFAULT = 0.35;
 
-export const BLUR_RADIUS_MIN = 4;
 export const BLUR_RADIUS_MAX = 32;
 const BLUR_RADIUS_DEFAULT = 10;
 
@@ -324,6 +337,9 @@ export class EditorState {
   cutDraft = $state<CropRect | null>(null);
   cutDragStart = $state<Point | null>(null);
   cutPending = $state(false);
+  transformPending = $state(false);
+  // Each of these replaces the image when it finishes, so one at a time.
+  rebasePending = $derived(this.cropPending || this.cutPending || this.transformPending);
   exportPending = $state(false);
   copyPending = $state(false);
   clipboardBusy = $derived(this.copyPending || this.regionPending);
@@ -1209,10 +1225,7 @@ export class EditorState {
   }
 
   #imageFits(...images: ImageAnnotation[]): boolean {
-    return (
-      new TextEncoder().encode(JSON.stringify([...this.annotations, ...images])).length <
-      8 * 1024 * 1024 - 1024
-    );
+    return annotationsFit([...this.annotations, ...images]);
   }
 
   pasteRegion(): string | null {
@@ -2404,16 +2417,16 @@ export class EditorState {
     });
   }
 
-  // The crop/cut IPC already wrote its output file; a result dropped by the
+  // The IPC already wrote its output file; a result dropped by the
   // generation check leaves it in the save folder with no other trace, and
   // files are never deleted here, so say where it is.
-  #discardStaleResult(operation: "crop" | "cut", path: string): null {
+  #discardStaleResult(operation: "crop" | "cut" | "transform", path: string): null {
     logWarn(`${operation} result discarded (document changed meanwhile): ${path}`);
     return null;
   }
 
   async applyCrop(): Promise<string | null> {
-    if (!this.document || !this.cropRect || this.cropPending || this.cutPending) return null;
+    if (!this.document || !this.cropRect || this.rebasePending) return null;
     const generation = this.#documentGeneration;
     // Snapshot taken before the IPC; pushed to past only on success so a failed
     // crop doesn't pollute history with a "before failed crop" entry.
@@ -2453,21 +2466,82 @@ export class EditorState {
         return this.#discardStaleResult("crop", result.data.path);
       }
       const capture = rebasedCapture(this.document.capture, result.data);
-      this.historyPast = [...this.historyPast, beforeCrop].slice(-HISTORY_LIMIT);
-      this.historyFuture = [];
-      this.#installCapture(capture);
-      this.annotations = survivors;
-      this.#pushRecent(capture);
+      this.#installRebased(beforeCrop, capture, survivors);
       this.activeTool = "select";
-      // Crop changed the working raster: copy the new base into the document and
-      // re-render its flattened current.png alongside the transformed annotations.
-      void this.#persistCurrentDocument({ replaceBase: true });
       return `${capture.title} created.`;
     } catch (error) {
       return errorText(error, "Crop failed.");
     } finally {
       this.cropPending = false;
     }
+  }
+
+  // The end of a crop, a cut or a transform: one undo step, the new image with
+  // the annotations that belong to it, and the save. The working raster changed,
+  // so the save copies the new base into the document before it renders
+  // current.png.
+  #installRebased(before: EditorSnapshot, capture: RecentCapture, annotations: Annotation[]) {
+    this.historyPast = [...this.historyPast, before].slice(-HISTORY_LIMIT);
+    this.historyFuture = [];
+    this.#installCapture(capture);
+    this.annotations = annotations;
+    this.#pushRecent(capture);
+    void this.#persistCurrentDocument({ replaceBase: true });
+  }
+
+  // Rotate, flip or resize the image together with its annotations. Works like a
+  // crop: a new base image, one undo step, and a result that comes too late is
+  // dropped. A crop frame is dropped as well, because it was drawn on the image
+  // as it was. The tool stays.
+  async transformImage(transform: ImageTransform): Promise<string | null> {
+    if (transform.kind === "resize") {
+      const problem = resizeProblem(transform);
+      if (problem) return problem;
+      const open = this.document?.capture;
+      if (open?.width === transform.width && open.height === transform.height)
+        return "The image already has this size.";
+    }
+    // Normally the blur of the text field has done this.
+    this.commitTextDraft();
+    if (!this.document || this.rebasePending) return null;
+    const generation = this.#documentGeneration;
+    const before = this.#snapshot();
+    const original = this.document.capture;
+    this.transformPending = true;
+    try {
+      const next = await transformedImage(original, transform);
+      const annotations = await orientPastedSections(
+        transformAnnotations(before.annotations, original, transform),
+        transform,
+      );
+      // A turned section can take more bytes than it did.
+      if (!annotationsFit(annotations))
+        return "The image was not changed: its annotations would be too large to save.";
+      await this.#settlePendingCreate(original);
+      if (!this.document || generation !== this.#documentGeneration) {
+        this.#discardStaleResult("transform", next.path);
+        return "The image was not changed, because it was edited meanwhile.";
+      }
+      const capture = rebasedCapture(this.document.capture, next);
+      this.#installRebased(before, capture, annotations);
+      return `The image is now ${capture.width} × ${capture.height}.`;
+    } catch (error) {
+      return errorText(error, "The image was not changed.");
+    } finally {
+      this.transformPending = false;
+    }
+  }
+
+  // The proportions a resize keeps. After a resize that kept them, those of the
+  // image it was made from: rounded sides would drift from step to step.
+  get imageProportions(): Size | null {
+    const capture = this.document?.capture;
+    if (!capture?.source) return capture ?? null;
+    const source = orientedSize(capture.source.capture, capture.source.orientation);
+    const kept =
+      Math.abs(capture.width * source.height - capture.height * source.width) <=
+      Math.max(source.width, source.height) / 2 + 1e-6;
+    return kept ? source : capture;
   }
 
   // Crop/cut re-base an existing document (same documentId, new image): replace
@@ -2610,7 +2684,7 @@ export class EditorState {
   }
 
   async applyCut(): Promise<string | null> {
-    if (!this.document || !this.cutBand || this.cutPending || this.cropPending) return null;
+    if (!this.document || !this.cutBand || this.rebasePending) return null;
     const generation = this.#documentGeneration;
     const beforeCut = this.#snapshot();
     const capturePath = this.document.capture.path;
@@ -2654,14 +2728,8 @@ export class EditorState {
         period: CUT_SEAM_PERIOD_DEFAULT,
       };
       const capture = rebasedCapture(this.document.capture, result.data);
-      this.historyPast = [...this.historyPast, beforeCut].slice(-HISTORY_LIMIT);
-      this.historyFuture = [];
-      this.#installCapture(capture);
-      this.annotations = [seam, ...survivors];
-      this.#pushRecent(capture);
+      this.#installRebased(beforeCut, capture, [seam, ...survivors]);
       this.activeTool = "select";
-      this.cutBand = null;
-      void this.#persistCurrentDocument({ replaceBase: true });
       return `${capture.title} created.`;
     } catch (error) {
       return errorText(error, "Cut failed.");

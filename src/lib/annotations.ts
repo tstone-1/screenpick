@@ -51,6 +51,7 @@ export type ArrowAnnotation = {
 };
 
 export type ShapeKind = "rectangle" | "ellipse" | "triangle" | "diamond";
+export type TriangleApex = "up" | "right" | "down" | "left";
 export type PolygonShapeKind = Exclude<ShapeKind, "rectangle" | "ellipse">;
 
 export type ShapeAnnotation = {
@@ -58,6 +59,8 @@ export type ShapeAnnotation = {
   id: number;
   shape: ShapeKind;
   rect: CropRect;
+  // Where the point of a triangle is after the image was turned; absent means up.
+  apex?: TriangleApex;
   color: string;
   width: number;
   fill: boolean;
@@ -285,6 +288,7 @@ function isRect(value: unknown): value is CropRect {
 }
 
 const SHAPE_KINDS = new Set<ShapeKind>(["rectangle", "ellipse", "triangle", "diamond"]);
+const APEXES = new Set<unknown>([undefined, "up", "right", "down", "left"]);
 
 // Per-kind structural validation for `deserializeAnnotations`. A known `kind`
 // alone is not enough to make an entry safe to hand downstream: nothing past
@@ -341,6 +345,7 @@ const ANNOTATION_VALIDATORS: Record<AnnotationKind, AnnotationValidator> = {
     // and every current.png render for the document.
     entry.rect.width >= 0 &&
     entry.rect.height >= 0 &&
+    APEXES.has(entry.apex) &&
     typeof entry.color === "string" &&
     isFiniteNumber(entry.width) &&
     typeof entry.fill === "boolean" &&
@@ -931,27 +936,47 @@ function polylineHitTest(points: Point[], point: Point, tolerance: number): bool
 // dedicated geometry and return null here. Shared by the SVG renderer
 // (EditorStage), the canvas export (annotationRendering), and hit testing so
 // all three agree on the exact outline.
-export function shapeOutlinePoints(shape: ShapeKind, rect: CropRect): Point[] | null {
-  if (shape === "triangle" || shape === "diamond") return polygonShapePoints(shape, rect);
+export function shapeOutlinePoints(
+  shape: ShapeKind,
+  rect: CropRect,
+  apex?: TriangleApex,
+): Point[] | null {
+  if (shape === "triangle" || shape === "diamond") return polygonShapePoints(shape, rect, apex);
   return null;
 }
 
-export function polygonShapePoints(shape: PolygonShapeKind, rect: CropRect): Point[] {
+export function polygonShapePoints(
+  shape: PolygonShapeKind,
+  rect: CropRect,
+  apex: TriangleApex = "up",
+): Point[] {
   const { x, y, width, height } = rect;
-  switch (shape) {
-    case "triangle":
-      return [
-        { x: x + width / 2, y },
-        { x: x + width, y: y + height },
-        { x, y: y + height },
-      ];
-    case "diamond":
-      return [
-        { x: x + width / 2, y },
-        { x: x + width, y: y + height / 2 },
-        { x: x + width / 2, y: y + height },
-        { x, y: y + height / 2 },
-      ];
+  const middle = { x: x + width / 2, y: y + height / 2 };
+  const right = x + width;
+  const bottom = y + height;
+  if (shape === "diamond") {
+    return [
+      { x: middle.x, y },
+      { x: right, y: middle.y },
+      { x: middle.x, y: bottom },
+      { x, y: middle.y },
+    ];
+  }
+  const corners = [
+    { x, y },
+    { x: right, y },
+    { x: right, y: bottom },
+    { x, y: bottom },
+  ];
+  switch (apex) {
+    case "up":
+      return [{ x: middle.x, y }, corners[2], corners[3]];
+    case "right":
+      return [{ x: right, y: middle.y }, corners[3], corners[0]];
+    case "down":
+      return [{ x: middle.x, y: bottom }, corners[0], corners[1]];
+    case "left":
+      return [{ x, y: middle.y }, corners[1], corners[2]];
   }
 }
 
@@ -986,7 +1011,7 @@ export function shapeHitTest(shape: ShapeAnnotation, point: Point, tolerance: nu
     );
   }
 
-  const polygon = shapeOutlinePoints(shape.shape, rect);
+  const polygon = shapeOutlinePoints(shape.shape, rect, shape.apex);
   if (polygon) {
     if (shape.fill && pointInPolygon(point, polygon)) return true;
     for (let i = 0; i < polygon.length; i += 1) {
@@ -1027,6 +1052,21 @@ function rectContains(rect: CropRect, point: Point): boolean {
     point.y >= rect.y &&
     point.y <= rect.y + rect.height
   );
+}
+
+// The whole image pixels a rectangle touches. A resized image gives rectangles
+// with fractions, and a cover or a blur drawn with a fraction of a pixel lets
+// that pixel shine through at its edge. The tolerance is for sums such as
+// 100.00000000000001.
+export function wholePixels(rect: CropRect): CropRect {
+  const x = Math.floor(rect.x + 1e-6);
+  const y = Math.floor(rect.y + 1e-6);
+  return {
+    x,
+    y,
+    width: Math.ceil(rect.x + rect.width - 1e-6) - x,
+    height: Math.ceil(rect.y + rect.height - 1e-6) - y,
+  };
 }
 
 function expandRect(rect: CropRect, amount: number): CropRect {

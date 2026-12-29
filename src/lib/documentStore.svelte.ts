@@ -25,6 +25,7 @@ import {
   type Annotation,
   type CropRect,
 } from "./annotations";
+import type { Orientation } from "./imageTransform";
 
 // N9: cropCapture/cutoutCapture/copyImageToClipboard/revealInDir are pure
 // `commands.*` pass-throughs used elsewhere (editor.svelte.ts's gesture code,
@@ -55,6 +56,16 @@ export type RecentCapture = CaptureResult & {
   // by `nextThumbnailRevision` from every persisted DocumentRecord; consumed by
   // `recentThumbnailUrl`. Absent for a capture that has never been persisted.
   thumbnailRevision?: number;
+  // Set when `path` was made by turning, flipping or resizing: what it was made
+  // from. The next such step draws from there instead of from its own result,
+  // see `transformedImage` in imageTransformRendering.ts. Lives in the session
+  // only; after a crop, a cut or a restart the working image is the source.
+  source?: ImageSource;
+};
+
+export type ImageSource = {
+  capture: RecentCapture;
+  orientation: Orientation;
 };
 
 // View state (zoom/pan/mode) wrapping the capture currently open in the
@@ -117,7 +128,10 @@ export function workspaceKeyFor(capture: RecentCapture): string {
 // `dirty` are refreshed by the follow-up persist; carrying them keeps the
 // strip/copy-path correct in the gap before that resolves. Pure — no store
 // state — so it's a standalone function rather than a DocumentStore method.
-export function rebasedCapture(previous: RecentCapture, next: CaptureResult): RecentCapture {
+export function rebasedCapture(
+  previous: RecentCapture,
+  next: CaptureResult & Pick<RecentCapture, "source">,
+): RecentCapture {
   return {
     ...next,
     assetUrl: toAssetUrl(next.path),
@@ -382,9 +396,10 @@ export class DocumentStore {
     openCapture: RecentCapture | null,
     currentCapture: RecentCapture | null,
   ): void {
-    const rest = capture.documentId
-      ? this.recentCaptures.filter((entry) => entry.documentId !== capture.documentId)
-      : this.recentCaptures;
+    // The key also matches a capture without a document whose image was turned
+    // back to the first one: two entries with one key would break the strip.
+    const key = workspaceKeyFor(capture);
+    const rest = this.recentCaptures.filter((entry) => workspaceKeyFor(entry) !== key);
     this.recentCaptures = [capture, ...rest];
     this.enforceRetention(openCapture, currentCapture);
   }
