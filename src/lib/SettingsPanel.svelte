@@ -349,7 +349,7 @@
 
   h2 {
     margin: 0;
-    color: var(--text-label);
+    color: var(--text-muted);
     font-size: 13px;
     font-weight: 700;
     text-transform: uppercase;
@@ -375,7 +375,7 @@
     gap: 10px;
     padding: 10px;
     background: var(--surface);
-    border: 1px solid var(--border-control);
+    border: 1px solid var(--border);
     border-radius: 8px;
   }
 
@@ -388,7 +388,7 @@
   }
 
   .setting-label {
-    color: var(--text-label);
+    color: var(--text-muted);
     font-size: 12px;
     font-weight: 700;
   }
@@ -401,12 +401,12 @@
     min-height: 32px;
     padding: 4px 6px;
     background: var(--control);
-    border: 1px solid var(--border-control);
+    border: 1px solid var(--border);
     border-radius: 6px;
   }
 
   .save-folder-input .folder-path {
-    color: var(--text-body);
+    color: var(--text-secondary);
     font-size: 11px;
     overflow: hidden;
     text-overflow: ellipsis;
@@ -419,7 +419,7 @@
     width: 28px;
     height: 28px;
     padding: 0;
-    color: var(--text-label);
+    color: var(--text-muted);
     background: var(--control-strong);
     border: 1px solid var(--border-strong);
     border-radius: 5px;
@@ -430,7 +430,7 @@
     width: 40px;
     height: 22px;
     padding: 0;
-    background: var(--toggle-off);
+    background: var(--border-field);
     border: 0;
     border-radius: 11px;
     cursor: pointer;
@@ -449,7 +449,7 @@
     height: 18px;
     background: var(--toggle-knob);
     border-radius: 50%;
-    box-shadow: 0 1px 3px var(--toggle-knob-shadow);
+    box-shadow: 0 1px 3px var(--shadow);
     transition: transform 0.15s;
   }
 
@@ -463,7 +463,7 @@
 
   .shortcut-note {
     margin: 0;
-    color: var(--text-key);
+    color: var(--text-muted);
     font-size: 11px;
     line-height: 15px;
   }
@@ -476,7 +476,7 @@
   }
 
   .shortcut-mode-group strong {
-    color: var(--text-body);
+    color: var(--text-secondary);
     font-size: 11px;
     text-transform: capitalize;
   }
@@ -496,7 +496,7 @@
     padding: 2px 8px;
     color: var(--text);
     background: var(--control);
-    border: 1px solid var(--border-control);
+    border: 1px solid var(--border-field);
     border-radius: 5px;
     font-family: inherit;
     font-size: 11px;
@@ -510,12 +510,10 @@
     color: var(--accent-text);
     background: var(--surface);
     border-color: var(--accent-line);
-    box-shadow: 0 0 0 2px var(--recording-halo);
-    outline: none;
   }
 
   .shortcut-entry input.shortcut-input::placeholder {
-    color: var(--text-placeholder);
+    color: var(--text-muted);
   }
 
   .shortcut-entry button {
@@ -524,7 +522,7 @@
     width: 28px;
     height: 28px;
     padding: 0;
-    color: var(--icon-quiet);
+    color: var(--text-muted);
     background: transparent;
     border: 0;
     border-radius: 5px;
@@ -538,9 +536,9 @@
   .add-shortcut {
     min-height: 28px;
     padding: 4px 10px;
-    color: var(--text-label);
+    color: var(--text-muted);
     background: var(--control);
-    border: 1px dashed var(--border-input);
+    border: 1px dashed var(--border-strong);
     border-radius: 6px;
     cursor: pointer;
     font-size: 11px;
@@ -597,11 +595,11 @@
   }
 
   .check-updates-button:disabled {
-    opacity: 0.6;
+    opacity: 0.62;
   }
 
   .update-result {
-    color: var(--text-result);
+    color: var(--text-muted);
     font-size: 11px;
     line-height: 16px;
   }
@@ -612,7 +610,7 @@
     width: 24px;
     height: 24px;
     padding: 0;
-    color: var(--icon-quiet);
+    color: var(--text-muted);
     background: transparent;
     border: 0;
     border-radius: 4px;

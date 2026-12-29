@@ -753,3 +753,40 @@ would behave differently for one:
 `tracing` spans with session, monitor and window fields were left out too: the log is
 read as text by a person, and the messages already name the document or the display
 where it matters.
+
+## Every color of the interface has a role in `theme.css` or `overlay.css`
+
+The window follows `prefers-color-scheme` (since 2026-12-29). There is no setting for
+it: Tauri hands the theme of the window to the webview when it is created and at every
+change, so the preference reaches the page without one.
+
+- **`theme.css` is what follows the theme**: the main window and the display picker.
+  Its names are roles (`--surface`, `--text-muted`, `--border-field`), and only what
+  differs is repeated in the dark set. `themeColors.test.ts` refuses a color in a
+  `.svelte` file, a name nothing uses and a name that does not exist.
+- **`overlay.css` is what lies over a capture or over the live screen**: handles,
+  crop and cut frames, the loupe, the picker overlays, the countdown. It has one set,
+  because what is below it does not follow the theme either. So do annotation colors,
+  the checker pattern of transparent pixels, thumbnails and the capture itself.
+- **The transparent windows do not load `theme.css`.** A `color-scheme` also colors
+  what a webview paints behind the page, and over the live screen that has to stay
+  empty. The test compares which page imports which file.
+- **A new text on a new surface needs a line in `themeContrast.test.ts`**: 4.5 for
+  text, 3 for a border, an icon or a fill that tells a state apart. The test finds a
+  pair by itself only when one style rule sets both. One accent cannot do every job on
+  dark: `--accent` is a fill below white text, `--accent-line` a line or a native
+  control, `--accent-text` a text.
+- **`--border` is below 3:1 on purpose.** It separates areas and buttons that are
+  recognized by their text or icon. What has nothing else to show where it is, a
+  field, a switched-off switch or a color, takes `--border-field`.
+- **Disabled controls have no limit in WCAG.** They fade to 0.62 at the most, and
+  their text stays above 3:1.
+- **The open item in Recent has a bar on its left, the selected ones a tint**, because
+  an item can be both. Do not give the open one a fill.
+- **A window is white until its page is drawn**, in a dark theme a flash. Rust sets the
+  background before the first show and on `ThemeChanged` (`main_window.rs`), the
+  display picker in its builder. The two constants repeat `--window`, and the contrast
+  test compares them.
+- **Look at a white and at a dark screenshot in both themes.** `--stage-frame` is the
+  only thing that shows where a dark screenshot ends on the dark canvas; the shadow
+  does not do it.

@@ -48,8 +48,13 @@ function colorsIn(component: string): string[] {
   ];
 }
 
+// Without the dark set, whose names themeContrast.test.ts compares.
 const defined = (file: string) =>
-  [...read("lib", file).matchAll(/^\s*(--[\w-]+):/gm)].map((match) => match[1]);
+  [
+    ...read("lib", file)
+      .split("@media")[0]
+      .matchAll(/^\s*(--[\w-]+):/gm),
+  ].map((match) => match[1]);
 
 describe("the colors of the components", () => {
   it("come from the two color files", () => {
@@ -83,7 +88,7 @@ describe("the colors of the components", () => {
   it("exist, and none is left over", () => {
     const names = [...defined("theme.css"), ...defined("overlay.css")];
     expect(new Set(names).size).toBe(names.length);
-    const used = components.flatMap((file) =>
+    const used = [...components, "lib/theme.css"].flatMap((file) =>
       [...read(file).matchAll(/var\((--[\w-]+)/g)].map((match) => match[1]),
     );
     expect([...new Set(used)].sort()).toEqual([...names].sort());

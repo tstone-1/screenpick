@@ -1115,10 +1115,10 @@
     gap: 16px;
     height: 26px;
     padding: 0 14px;
-    color: var(--text-label);
+    color: var(--text-muted);
     font-size: 12px;
     background: var(--surface);
-    border-top: 1px solid var(--border-panel);
+    border-top: 1px solid var(--border);
   }
 
   .status-bar .status-message,
@@ -1130,7 +1130,7 @@
 
   .status-bar .status-shortcuts {
     flex-shrink: 0;
-    color: var(--text-log);
+    color: var(--text-muted);
   }
 
   .status-bar .status-persist-error {
@@ -1142,7 +1142,7 @@
     text-overflow: ellipsis;
     white-space: nowrap;
     max-width: 40%;
-    color: var(--danger-text-status);
+    color: var(--danger-text);
   }
 
   .capture-panel,
@@ -1152,11 +1152,11 @@
     gap: 22px;
     padding: 20px;
     background: var(--panel);
-    border-color: var(--border-panel);
+    border-color: var(--border);
   }
 
   .capture-panel {
-    border-right: 1px solid var(--border-panel);
+    border-right: 1px solid var(--border);
     /* Scroll the whole panel when content (incl. the never-auto-evicted dirty
        documents) exceeds the height, so the Recent list stays content-sized and
        anchored — it doesn't stretch/shift as the window is resized. */
@@ -1167,7 +1167,7 @@
   .properties {
     min-height: 0;
     overflow-y: auto;
-    border-left: 1px solid var(--border-panel);
+    border-left: 1px solid var(--border);
   }
 
   .brand {
@@ -1200,7 +1200,7 @@
     font-size: 13px;
     font-weight: 700;
     text-transform: uppercase;
-    color: var(--text-label);
+    color: var(--text-muted);
   }
 
   .brand span,
@@ -1226,9 +1226,9 @@
     gap: 10px;
     min-height: 38px;
     padding: 9px 10px;
-    color: var(--text-control);
+    color: var(--text);
     background: var(--surface);
-    border: 1px solid var(--border-control);
+    border: 1px solid var(--border);
     border-radius: 8px;
   }
 
@@ -1270,17 +1270,22 @@
 
   .delay-choice input {
     margin: 0;
-    accent-color: var(--accent-control);
+    accent-color: var(--accent-line);
   }
 
   .capture-list button:disabled {
     cursor: wait;
-    opacity: 0.68;
+    opacity: 0.78;
+  }
+
+  /* The mode that is running stays readable among the dimmed ones. */
+  .capture-list button.active:disabled {
+    opacity: 1;
   }
 
   .window-actions button:disabled {
     cursor: not-allowed;
-    opacity: 0.52;
+    opacity: 0.62;
   }
 
   .capture-list button.active,
@@ -1291,27 +1296,27 @@
   }
 
   kbd {
-    color: var(--text-key);
+    color: var(--text-muted);
     font-size: 11px;
     line-height: 1;
-    background: var(--key);
-    border: 1px solid var(--border-key);
+    background: var(--control-strong);
+    border: 1px solid var(--border);
     border-radius: 5px;
     padding: 4px 5px;
   }
 
   .capture-list button.active kbd {
-    color: var(--on-accent-key);
-    background: var(--on-accent-key-fill);
-    border-color: var(--on-accent-key-border);
+    color: var(--on-accent);
+    background: var(--accent-key);
+    border-color: var(--accent-key-border);
   }
 
   .shortcut-conflicts {
     display: grid;
     gap: 8px;
     padding: 10px;
-    background: var(--warning);
-    border: 1px solid var(--warning-border);
+    background: var(--danger-tint);
+    border: 1px solid var(--danger-edge);
     border-radius: 8px;
   }
 
@@ -1319,8 +1324,8 @@
     display: grid;
     gap: 9px;
     padding: 12px;
-    background: var(--warning);
-    border: 1px solid var(--warning-border);
+    background: var(--danger-tint);
+    border: 1px solid var(--danger-edge);
     border-radius: 8px;
   }
 
@@ -1352,7 +1357,7 @@
 
   .permission-notice p {
     margin: 0;
-    color: var(--text-body);
+    color: var(--text-secondary);
     font-size: 11px;
     line-height: 17px;
   }
@@ -1364,7 +1369,7 @@
     gap: 9px;
     padding: 12px;
     background: var(--notice);
-    border: 1px solid var(--notice-border);
+    border: 1px solid var(--accent-edge);
     border-radius: 8px;
   }
 
@@ -1396,7 +1401,7 @@
 
   .update-notice p {
     margin: 0;
-    color: var(--text-body);
+    color: var(--text-secondary);
     font-size: 11px;
     line-height: 17px;
   }
@@ -1413,7 +1418,7 @@
     overflow: auto;
     padding: 6px 8px;
     background: var(--surface);
-    border: 1px solid var(--notice-field-border);
+    border: 1px solid var(--accent-edge);
     border-radius: 6px;
     font-family: ui-monospace, "Cascadia Mono", Menlo, monospace;
     overflow-wrap: anywhere;
@@ -1504,13 +1509,13 @@
     grid-template-columns: auto 1fr;
     align-items: baseline;
     gap: 4px 8px;
-    color: var(--text-body);
+    color: var(--text-secondary);
     font-size: 11px;
     line-height: 17px;
   }
 
   .conflict-mode {
-    color: var(--text-label);
+    color: var(--text-muted);
     text-transform: capitalize;
   }
 
@@ -1522,7 +1527,7 @@
   }
 
   .shortcut-conflicts kbd {
-    color: var(--text-label);
+    color: var(--text-muted);
     font-size: 10px;
     padding: 2px 4px;
   }
@@ -1556,7 +1561,7 @@
      selected-but-not-open items from the open one's left border, and the two
      can coexist (the open capture may also be in the selection). */
   .recent-item.selected {
-    background: var(--selected);
+    background: var(--accent-tint);
     border-color: var(--accent-line);
   }
 
@@ -1579,7 +1584,7 @@
     width: 8px;
     height: 8px;
     border-radius: 50%;
-    background: var(--accent);
+    background: var(--accent-line);
     pointer-events: none;
   }
 
@@ -1592,9 +1597,9 @@
     width: 22px;
     height: 22px;
     padding: 0;
-    color: var(--icon-muted);
+    color: var(--text-muted);
     background: var(--surface);
-    border: 1px solid var(--border-control);
+    border: 1px solid var(--border);
     border-radius: 6px;
     cursor: pointer;
     opacity: 0;
@@ -1613,10 +1618,9 @@
 
   .recent-close:hover,
   .recent-close:focus-visible {
-    color: var(--danger-text-close);
-    border-color: var(--danger-close-border);
-    background: var(--danger-close);
-    outline: none;
+    color: var(--danger-text);
+    border-color: var(--danger-edge);
+    background: var(--danger-tint);
   }
 
   .recent-item > span:last-child {
@@ -1646,9 +1650,9 @@
     display: grid;
     gap: 2px;
     background: var(--surface);
-    border: 1px solid var(--border-menu);
+    border: 1px solid var(--border);
     border-radius: 8px;
-    box-shadow: 0 10px 28px var(--menu-shadow);
+    box-shadow: 0 10px 28px var(--shadow);
   }
 
   .recent-menu button {
@@ -1659,7 +1663,7 @@
     padding: 7px 10px;
     text-align: left;
     font-size: 13px;
-    color: var(--text-menu);
+    color: var(--text);
     background: transparent;
     border: none;
     border-radius: 5px;
@@ -1668,13 +1672,13 @@
 
   .recent-menu button:hover,
   .recent-menu button:focus-visible {
-    background: var(--menu-hover);
-    outline: none;
+    background: var(--control-strong);
+    outline-offset: -2px;
   }
 
   .recent-menu button :global(svg) {
     flex: 0 0 auto;
-    color: var(--icon-muted);
+    color: var(--text-muted);
   }
 
   .thumb {
@@ -1683,7 +1687,7 @@
     width: 40px;
     height: 32px;
     flex: 0 0 auto;
-    color: var(--icon-muted);
+    color: var(--text-muted);
     background: var(--control-strong);
     border-radius: 6px;
     overflow: hidden;
@@ -1703,7 +1707,7 @@
     padding: 9px 10px;
     color: var(--text-muted);
     background: var(--control);
-    border: 1px dashed var(--border-input);
+    border: 1px dashed var(--border-strong);
     border-radius: 8px;
     font-size: 12px;
   }
@@ -1742,7 +1746,7 @@
     gap: 16px;
     padding: 12px 18px;
     background: var(--surface);
-    border-bottom: 1px solid var(--border-panel);
+    border-bottom: 1px solid var(--border);
     /* The labels below collapse by the width of this bar, not of the window. */
     container-type: inline-size;
   }
@@ -1799,12 +1803,12 @@
      COPIED_FEEDBACK_MS. Colour, icon and word all change, so the state does
      not depend on colour alone. */
   .window-actions .confirmed {
-    color: var(--confirmed-text);
-    background: var(--confirmed);
+    color: var(--accent-text);
+    background: var(--accent-tint);
     border-color: var(--accent-line);
   }
 
-  .window-actions .primary {
+  .window-actions .primary:not(:disabled) {
     color: var(--on-accent);
     background: var(--accent);
     border-color: var(--accent);
@@ -1827,7 +1831,7 @@
     overflow-y: auto;
     scrollbar-width: thin;
     background: var(--surface);
-    border-right: 1px solid var(--border-panel);
+    border-right: 1px solid var(--border);
   }
 
   .tool-rail button {
@@ -1835,9 +1839,9 @@
     place-items: center;
     width: 38px;
     height: 38px;
-    color: var(--text-tool);
+    color: var(--text-secondary);
     background: var(--control);
-    border: 1px solid var(--border-control);
+    border: 1px solid var(--border);
     border-radius: 8px;
   }
 
@@ -1906,9 +1910,9 @@
     gap: 8px;
     min-height: 38px;
     padding: 9px 10px;
-    color: var(--text-label);
+    color: var(--text-muted);
     background: var(--surface);
-    border: 1px solid var(--border-control);
+    border: 1px solid var(--border);
     border-radius: 8px;
     font-size: 13px;
   }

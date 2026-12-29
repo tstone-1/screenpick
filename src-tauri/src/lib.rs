@@ -502,6 +502,9 @@ fn handle_window_event(window: &tauri::Window, event: &tauri::WindowEvent) {
     if window.label() != "main" {
         return;
     }
+    if let tauri::WindowEvent::ThemeChanged(theme) = event {
+        main_window::apply_window_background(window.app_handle(), Some(*theme));
+    }
     if let tauri::WindowEvent::CloseRequested { api, .. } = event {
         let close_to_tray = window
             .app_handle()
@@ -721,6 +724,8 @@ pub fn run() {
 
             set_window_title(app.handle());
             tray::build(app.handle());
+            // Also for a hidden start: the tray shows this window later.
+            main_window::apply_window_background(app.handle(), None);
 
             // The main window is `visible: false` in tauri.conf.json so nothing
             // flashes before we decide here. A login-launched process (its

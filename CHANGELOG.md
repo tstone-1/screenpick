@@ -38,6 +38,11 @@ and this project uses [CalVer](https://calver.org/) `YY.M.MICRO` versioning
 - **Change a placed text**: double-click it, or select it and press Enter. Enter
   or a click elsewhere keeps the change, Escape brings the old text back, and an
   emptied text is removed. Each change is one undo step.
+- **Dark theme**: ScreenPick follows the light or dark setting of the system, also
+  while it is running. Captures, annotations and what you export do not change.
+- The light theme is easier to read: text, field borders, switched-off switches
+  and disabled buttons have more contrast, and every control shows the same ring
+  when you reach it with the keyboard.
 
 ### Fixed
 

@@ -794,7 +794,7 @@
     left: 0;
     right: 0;
     height: 22px;
-    border-bottom: 1px solid var(--stage-ruler-border);
+    border-bottom: 1px solid var(--border-strong);
   }
 
   .ruler.vertical {
@@ -802,7 +802,7 @@
     bottom: 0;
     left: 0;
     width: 22px;
-    border-right: 1px solid var(--stage-ruler-border);
+    border-right: 1px solid var(--border-strong);
   }
 
   /* Only rendered once a capture is open (see the {#if editor.document} guard);
@@ -842,7 +842,7 @@
     /* An outline keeps the content at capture.width * zoom. A border under
        border-box shrinks only the screenshot, misaligning it with overlays. */
     outline: 1px solid var(--stage-frame);
-    box-shadow: 0 18px 44px var(--stage-shadow);
+    box-shadow: 0 18px 44px var(--shadow);
     user-select: none;
   }
 

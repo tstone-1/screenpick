@@ -2,7 +2,32 @@
 //! pickers after a capture, a second launch. Kept out of `capture` so those
 //! modules do not depend on the capture code for a window call.
 
-use tauri::{AppHandle, Manager};
+use tauri::{window::Color, AppHandle, Manager, Theme};
+
+// `--window` in theme.css, for the time before the page is drawn: without it a
+// window opens white, whatever the theme. themeContrast.test.ts compares them.
+const WINDOW_LIGHT: Color = Color(0xee, 0xf1, 0xf4, 0xff);
+const WINDOW_DARK: Color = Color(0x14, 0x18, 0x1d, 0xff);
+
+pub(crate) fn window_background(theme: Theme) -> Color {
+    match theme {
+        Theme::Dark => WINDOW_DARK,
+        _ => WINDOW_LIGHT,
+    }
+}
+
+/// Before the first show, and again when the system changes its theme.
+pub(crate) fn apply_window_background(app: &AppHandle, theme: Option<Theme>) {
+    let Some(window) = app.get_webview_window("main") else {
+        return;
+    };
+    let result = theme
+        .map_or_else(|| window.theme(), Ok)
+        .and_then(|theme| window.set_background_color(Some(window_background(theme))));
+    if let Err(err) = result {
+        log::warn!("could not set the window background: {err}");
+    }
+}
 
 pub(crate) fn restore_main_window(app: &AppHandle) {
     if let Some(window) = app.get_webview_window("main") {
@@ -77,4 +102,16 @@ pub(crate) fn set_background_window_visible(
         window.hide()
     })
     .map_err(crate::errors::error_message)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_window_background_follows_the_theme() {
+        assert_eq!(window_background(Theme::Light), WINDOW_LIGHT);
+        assert_eq!(window_background(Theme::Dark), WINDOW_DARK);
+        assert_ne!(WINDOW_LIGHT, WINDOW_DARK);
+    }
 }

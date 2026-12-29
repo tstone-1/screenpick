@@ -43,6 +43,8 @@ it. It contacts GitHub to check for updates and download an update you choose to
   the app; shortcuts are configurable in Settings.
 - **Clipboard & file export** — copy the result straight to the clipboard or save
   it, with a Recent captures list for quick re-export.
+- **Light and dark** - the window follows the setting of the system. Captures and
+  annotations stay as they are.
 - **Lives in the tray** — stays out of your way and can start hidden at login.
   Its menu starts a region, window or screen capture and opens one of the ten
   latest captures.

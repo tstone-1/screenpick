@@ -128,7 +128,7 @@
   .transform-panel {
     padding: 10px;
     background: var(--surface);
-    border: 1px solid var(--border-control);
+    border: 1px solid var(--border);
     border-radius: 8px;
   }
 
@@ -145,9 +145,9 @@
     padding: 0;
     font: inherit;
     font-size: 12px;
-    color: var(--text-tool);
+    color: var(--text-secondary);
     background: var(--control);
-    border: 1px solid var(--border-control);
+    border: 1px solid var(--border);
     border-radius: 8px;
     cursor: pointer;
   }
@@ -159,7 +159,7 @@
   }
 
   .buttons button.active,
-  .apply {
+  .apply:not(:disabled) {
     color: var(--on-accent);
     background: var(--accent);
     border-color: var(--accent);
@@ -167,7 +167,7 @@
 
   button:disabled {
     cursor: not-allowed;
-    opacity: 0.52;
+    opacity: 0.62;
   }
 
   label {
@@ -182,8 +182,9 @@
   input[type="number"] {
     width: 86px;
     padding: 5px 7px;
-    color: var(--text-control);
-    border: 1px solid var(--border-input);
+    color: var(--text);
+    background: var(--control);
+    border: 1px solid var(--border-field);
     border-radius: 6px;
     font-size: 12px;
   }
@@ -192,7 +193,7 @@
     width: 16px;
     height: 16px;
     margin: 0;
-    accent-color: var(--accent-control);
+    accent-color: var(--accent-line);
   }
 
   p {

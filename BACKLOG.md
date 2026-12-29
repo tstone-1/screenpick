@@ -59,14 +59,6 @@ Remaining: pagination and search by filename for the Recent strip.
 ### 19. Color palette / swatches
 The color picker now keeps auto-recents in the `ToolProperties` panel. Remaining gap: a saved/pinned palette for colors users want to keep across sessions.
 
-### 21. Dark theme
-Single-theme apps feel dated. The first step is useful on its own: the UI
-has no colour variables, and 55 distinct colours are hard-coded across 9
-`.svelte` files (counted 2026-12-20). Move them into CSS custom properties, then
-add a dark set behind `prefers-color-scheme`. Only editor chrome follows the
-theme; annotation colours and the capture itself are exported and stay as they
-are.
-
 ### 22. Telemetry and crash reporting
 Sentry or a self-hosted PostHog. Opt-in. Without this, every released version is shipped blind.
 

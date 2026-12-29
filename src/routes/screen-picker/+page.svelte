@@ -129,8 +129,8 @@
 
   :global(body) {
     margin: 0;
-    color: var(--text-control);
-    background: var(--window-picker);
+    color: var(--text);
+    background: var(--window);
     font-family:
       Inter,
       ui-sans-serif,
@@ -178,9 +178,9 @@
     place-items: center;
     width: 34px;
     height: 34px;
-    color: var(--text-picker-action);
+    color: var(--text-secondary);
     background: var(--surface);
-    border: 1px solid var(--border-panel);
+    border: 1px solid var(--border);
     border-radius: 8px;
   }
 
@@ -200,9 +200,9 @@
     width: 100%;
     min-height: 78px;
     padding: 10px;
-    color: var(--text-control);
+    color: var(--text);
     background: var(--surface);
-    border: 1px solid var(--border-control);
+    border: 1px solid var(--border);
     border-radius: 8px;
     text-align: left;
   }
@@ -215,16 +215,16 @@
   section > button.targeted {
     border-color: var(--target);
     box-shadow:
-      inset 0 0 0 1px var(--target-inner),
-      0 0 0 1px var(--target-outer);
+      inset 0 0 0 1px var(--target-halo),
+      0 0 0 1px var(--target-halo);
   }
 
   section > button.pending,
   section > button.pending:hover:not(:disabled) {
     border-color: var(--pending);
     box-shadow:
-      inset 0 0 0 1px var(--pending-inner),
-      0 0 0 1px var(--pending-outer);
+      inset 0 0 0 1px var(--pending-halo),
+      0 0 0 1px var(--pending-halo);
     background: linear-gradient(
       -45deg,
       var(--surface) 0%,
@@ -249,7 +249,7 @@
 
   section > button:disabled {
     cursor: wait;
-    opacity: 0.68;
+    opacity: 0.78;
   }
 
   /* The pending button is always disabled too; this needs the :disabled
@@ -304,7 +304,7 @@
   .badge {
     padding: 4px 6px;
     color: var(--accent-text);
-    background: var(--badge);
+    background: var(--accent-tint);
     border-radius: 6px;
     font-size: 11px;
     font-weight: 700;
@@ -316,7 +316,7 @@
     min-height: 110px;
     color: var(--text-muted);
     background: var(--surface);
-    border: 1px dashed var(--border-input);
+    border: 1px dashed var(--border-strong);
     border-radius: 8px;
     font-size: 13px;
   }

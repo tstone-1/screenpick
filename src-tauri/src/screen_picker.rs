@@ -8,7 +8,7 @@ use std::{
 
 use tauri::{
     webview::PageLoadEvent, window::Color, AppHandle, Manager, PhysicalPosition, PhysicalSize,
-    WebviewUrl, WebviewWindowBuilder, WindowEvent,
+    Theme, WebviewUrl, WebviewWindowBuilder, WindowEvent,
 };
 
 use crate::capture::{
@@ -17,7 +17,7 @@ use crate::capture::{
 };
 use crate::capture_delay::badge_rect;
 use crate::errors::error_message;
-use crate::main_window::{restore_main_window, set_background_window_visible};
+use crate::main_window::{restore_main_window, set_background_window_visible, window_background};
 use crate::monitor_pairing::{pair_monitor_targets, CapMonitorInfo, TauriMonInfo};
 use crate::picker_session::{
     emit_capture_cancelled, emit_capture_outcome, end_then_teardown, finish_capture,
@@ -619,12 +619,18 @@ fn screen_overlay_targets(
 
 async fn create_screen_picker_window(app: AppHandle, id: u32) {
     let app_for_load = app.clone();
+    // Like the main window, whose theme it shares.
+    let theme = app
+        .get_webview_window("main")
+        .and_then(|window| window.theme().ok())
+        .unwrap_or(Theme::Light);
     let picker = match WebviewWindowBuilder::new(
         &app,
         SCREEN_PICKER,
         WebviewUrl::App(format!("/{SCREEN_PICKER}").into()),
     )
     .title("ScreenPick Display")
+    .background_color(window_background(theme))
     .inner_size(560.0, 600.0)
     .resizable(true)
     .always_on_top(true)

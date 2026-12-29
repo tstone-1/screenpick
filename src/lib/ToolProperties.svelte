@@ -496,7 +496,7 @@
         </button>
       </div>
 
-      <button type="button" onclick={() => editor.deleteSelectedAnnotation()}>
+      <button type="button" class="delete" onclick={() => editor.deleteSelectedAnnotation()}>
         <Trash2 size={16} /> Delete
       </button>
     </div>
@@ -749,7 +749,7 @@
     font-size: 13px;
     font-weight: 700;
     text-transform: uppercase;
-    color: var(--text-label);
+    color: var(--text-muted);
   }
 
   .image-meta,
@@ -761,9 +761,9 @@
     grid-template-columns: minmax(0, 1fr);
     gap: 10px;
     padding: 10px;
-    color: var(--text-body);
+    color: var(--text-secondary);
     background: var(--surface);
-    border: 1px solid var(--border-control);
+    border: 1px solid var(--border);
     border-radius: 8px;
   }
 
@@ -805,13 +805,13 @@
 
   .crop-actions button {
     min-height: 34px;
-    color: var(--text-control);
+    color: var(--text);
     background: var(--control);
-    border: 1px solid var(--border-control);
+    border: 1px solid var(--border);
     border-radius: 8px;
   }
 
-  .crop-actions button:first-child {
+  .crop-actions button:first-child:not(:disabled) {
     color: var(--on-accent);
     background: var(--accent);
     border-color: var(--accent);
@@ -819,19 +819,26 @@
 
   .crop-actions button:disabled {
     cursor: not-allowed;
-    opacity: 0.52;
+    opacity: 0.62;
   }
 
+  .annotation-panel > button,
   .selection-panel > button {
     display: flex;
     align-items: center;
     justify-content: center;
     gap: 7px;
     min-height: 34px;
+    color: var(--text);
+    background: var(--control);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+  }
+
+  .selection-panel > button.delete {
     color: var(--on-danger);
     background: var(--danger);
-    border: 1px solid var(--danger);
-    border-radius: 8px;
+    border-color: var(--danger);
   }
 
   .annotation-panel label,
@@ -848,12 +855,12 @@
   .selection-panel label input[type="range"] {
     grid-column: 1 / -1;
     width: 100%;
-    accent-color: var(--accent-control);
+    accent-color: var(--accent-line);
   }
 
   .annotation-panel label small,
   .selection-panel label small {
-    color: var(--text-body);
+    color: var(--text-secondary);
     font-size: 12px;
     font-weight: 700;
     justify-self: end;
@@ -862,8 +869,9 @@
   .number-input {
     width: 72px;
     padding: 5px 7px;
-    color: var(--text-control);
-    border: 1px solid var(--border-input);
+    color: var(--text);
+    background: var(--control);
+    border: 1px solid var(--border-field);
     border-radius: 6px;
     font-size: 12px;
   }
@@ -882,9 +890,9 @@
 
   .shape-options button {
     min-height: 32px;
-    color: var(--text-tool);
+    color: var(--text-secondary);
     background: var(--control);
-    border: 1px solid var(--border-control);
+    border: 1px solid var(--border);
     border-radius: 8px;
     font-size: 12px;
     font-weight: 700;
@@ -906,7 +914,7 @@
 
   .tool-hint {
     margin: 0;
-    color: var(--text-hint);
+    color: var(--text-muted);
     font-size: 12px;
     line-height: 1.4;
   }
@@ -919,9 +927,9 @@
 
   .fill-toggle button {
     min-height: 32px;
-    color: var(--text-tool);
+    color: var(--text-secondary);
     background: var(--control);
-    border: 1px solid var(--border-control);
+    border: 1px solid var(--border);
     border-radius: 8px;
     font-size: 12px;
     font-weight: 700;
@@ -944,9 +952,9 @@
     align-items: center;
     justify-content: center;
     min-height: 32px;
-    color: var(--text-tool);
+    color: var(--text-secondary);
     background: var(--control);
-    border: 1px solid var(--border-control);
+    border: 1px solid var(--border);
     border-radius: 8px;
   }
 
@@ -958,7 +966,7 @@
 
   .order-actions button:disabled {
     cursor: not-allowed;
-    opacity: 0.52;
+    opacity: 0.62;
   }
 
   .annotation-panel label.checkbox-row,
@@ -970,7 +978,7 @@
   .selection-panel label.checkbox-row input {
     width: 16px;
     height: 16px;
-    accent-color: var(--accent-control);
+    accent-color: var(--accent-line);
   }
 
   .annotation-panel .swatches {
@@ -983,15 +991,15 @@
     width: 26px;
     height: 26px;
     padding: 0;
-    border: 2px solid var(--swatch-gap);
+    border: 2px solid var(--surface);
     border-radius: 50%;
-    box-shadow: 0 0 0 1px var(--swatch-ring);
+    box-shadow: 0 0 0 1px var(--border-field);
   }
 
   .annotation-panel .swatches button.active {
     box-shadow:
       0 0 0 2px var(--accent-line),
-      0 0 0 5px var(--focus-halo);
+      0 0 0 5px var(--accent-tint);
   }
 
   .tool-placeholder {
@@ -1002,7 +1010,7 @@
     padding: 9px 10px;
     color: var(--text-muted);
     background: var(--control);
-    border: 1px dashed var(--border-input);
+    border: 1px dashed var(--border-strong);
     border-radius: 8px;
     font-size: 12px;
   }
@@ -1018,7 +1026,7 @@
   .sampled-color span {
     width: 24px;
     height: 24px;
-    border: 1px solid var(--border-input);
+    border: 1px solid var(--border-field);
     border-radius: 50%;
   }
 </style>

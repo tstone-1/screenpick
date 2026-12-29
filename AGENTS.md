@@ -215,6 +215,10 @@ ScreenPick is an open-source cross-platform screenshot, annotation, and screen u
 
 - *The loupe reads a picture taken before the overlay is shown* - the overlay is a window over the live screen that a webview cannot read; the picture stays in memory, and the capture itself is still live.
 
+## Colors and themes
+
+- *Every color of the interface has a role in `theme.css` or `overlay.css`* - no color in a `.svelte` file, overlays never load the theme, a new pair needs a contrast line, and the native window has its own copy of the background.
+
 ## Editing a placed text
 
 - *A placed text is edited as a draft with the id of the text* - the layer keeps the old text until the commit, so every way out of the editor commits first; plus the field, scroll and baseline traps no jsdom test sees.
