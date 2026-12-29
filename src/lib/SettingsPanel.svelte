@@ -349,7 +349,7 @@
 
   h2 {
     margin: 0;
-    color: #5d6875;
+    color: var(--text-label);
     font-size: 13px;
     font-weight: 700;
     text-transform: uppercase;
@@ -374,8 +374,8 @@
     grid-template-columns: minmax(0, 1fr);
     gap: 10px;
     padding: 10px;
-    background: #ffffff;
-    border: 1px solid #dfe4ea;
+    background: var(--surface);
+    border: 1px solid var(--border-control);
     border-radius: 8px;
   }
 
@@ -388,7 +388,7 @@
   }
 
   .setting-label {
-    color: #5d6875;
+    color: var(--text-label);
     font-size: 12px;
     font-weight: 700;
   }
@@ -400,13 +400,13 @@
     gap: 6px;
     min-height: 32px;
     padding: 4px 6px;
-    background: #f5f7f9;
-    border: 1px solid #dfe4ea;
+    background: var(--control);
+    border: 1px solid var(--border-control);
     border-radius: 6px;
   }
 
   .save-folder-input .folder-path {
-    color: #3c4652;
+    color: var(--text-body);
     font-size: 11px;
     overflow: hidden;
     text-overflow: ellipsis;
@@ -419,9 +419,9 @@
     width: 28px;
     height: 28px;
     padding: 0;
-    color: #5d6875;
-    background: #e8ecef;
-    border: 1px solid #ccd3dc;
+    color: var(--text-label);
+    background: var(--control-strong);
+    border: 1px solid var(--border-strong);
     border-radius: 5px;
   }
 
@@ -430,7 +430,7 @@
     width: 40px;
     height: 22px;
     padding: 0;
-    background: #cbd3dd;
+    background: var(--toggle-off);
     border: 0;
     border-radius: 11px;
     cursor: pointer;
@@ -438,7 +438,7 @@
   }
 
   .toggle-switch.active {
-    background: #1c7c6d;
+    background: var(--accent);
   }
 
   .toggle-track {
@@ -447,9 +447,9 @@
     left: 2px;
     width: 18px;
     height: 18px;
-    background: #ffffff;
+    background: var(--toggle-knob);
     border-radius: 50%;
-    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.18);
+    box-shadow: 0 1px 3px var(--toggle-knob-shadow);
     transition: transform 0.15s;
   }
 
@@ -463,7 +463,7 @@
 
   .shortcut-note {
     margin: 0;
-    color: #6b7684;
+    color: var(--text-key);
     font-size: 11px;
     line-height: 15px;
   }
@@ -476,7 +476,7 @@
   }
 
   .shortcut-mode-group strong {
-    color: #3c4652;
+    color: var(--text-body);
     font-size: 11px;
     text-transform: capitalize;
   }
@@ -494,9 +494,9 @@
     min-width: 0;
     min-height: 28px;
     padding: 2px 8px;
-    color: #20242a;
-    background: #f5f7f9;
-    border: 1px solid #dfe4ea;
+    color: var(--text);
+    background: var(--control);
+    border: 1px solid var(--border-control);
     border-radius: 5px;
     font-family: inherit;
     font-size: 11px;
@@ -507,15 +507,15 @@
   }
 
   .shortcut-entry input.shortcut-input.recording {
-    color: #1c7c6d;
-    background: #ffffff;
-    border-color: #1c7c6d;
-    box-shadow: 0 0 0 2px rgba(28, 124, 109, 0.15);
+    color: var(--accent-text);
+    background: var(--surface);
+    border-color: var(--accent-line);
+    box-shadow: 0 0 0 2px var(--recording-halo);
     outline: none;
   }
 
   .shortcut-entry input.shortcut-input::placeholder {
-    color: #97a2b0;
+    color: var(--text-placeholder);
   }
 
   .shortcut-entry button {
@@ -524,23 +524,23 @@
     width: 28px;
     height: 28px;
     padding: 0;
-    color: #8794a3;
+    color: var(--icon-quiet);
     background: transparent;
     border: 0;
     border-radius: 5px;
   }
 
   .shortcut-entry button:hover {
-    color: #b42318;
-    background: rgba(180, 35, 24, 0.08);
+    color: var(--danger-text);
+    background: var(--danger-wash);
   }
 
   .add-shortcut {
     min-height: 28px;
     padding: 4px 10px;
-    color: #5d6875;
-    background: #f5f7f9;
-    border: 1px dashed #cbd3dd;
+    color: var(--text-label);
+    background: var(--control);
+    border: 1px dashed var(--border-input);
     border-radius: 6px;
     cursor: pointer;
     font-size: 11px;
@@ -555,45 +555,45 @@
   }
 
   .shortcut-state.ok {
-    color: #1c7c6d;
+    color: var(--accent-text);
   }
 
   .shortcut-state.bad {
-    color: #b42318;
+    color: var(--danger-text);
   }
 
   .quit-button {
     min-height: 30px;
     padding: 5px 10px;
-    color: #b42318;
-    background: rgba(180, 35, 24, 0.08);
-    border: 1px solid rgba(180, 35, 24, 0.3);
+    color: var(--danger-text);
+    background: var(--danger-wash);
+    border: 1px solid var(--danger-edge);
     border-radius: 6px;
     font-size: 12px;
     font-weight: 600;
   }
 
   .quit-button:hover {
-    color: #ffffff;
-    background: #b42318;
-    border-color: #b42318;
+    color: var(--on-danger);
+    background: var(--danger);
+    border-color: var(--danger);
   }
 
   .check-updates-button {
     min-height: 30px;
     padding: 5px 10px;
-    color: #1c7c6d;
-    background: rgba(28, 124, 109, 0.08);
-    border: 1px solid rgba(28, 124, 109, 0.3);
+    color: var(--accent-text);
+    background: var(--accent-wash);
+    border: 1px solid var(--accent-edge);
     border-radius: 6px;
     font-size: 12px;
     font-weight: 600;
   }
 
   .check-updates-button:hover:not(:disabled) {
-    color: #ffffff;
-    background: #1c7c6d;
-    border-color: #1c7c6d;
+    color: var(--on-accent);
+    background: var(--accent);
+    border-color: var(--accent);
   }
 
   .check-updates-button:disabled {
@@ -601,7 +601,7 @@
   }
 
   .update-result {
-    color: #5b6673;
+    color: var(--text-result);
     font-size: 11px;
     line-height: 16px;
   }
@@ -612,7 +612,7 @@
     width: 24px;
     height: 24px;
     padding: 0;
-    color: #8794a3;
+    color: var(--icon-quiet);
     background: transparent;
     border: 0;
     border-radius: 4px;
@@ -620,7 +620,7 @@
   }
 
   .reset-shortcuts:hover {
-    color: #1c7c6d;
-    background: rgba(28, 124, 109, 0.08);
+    color: var(--accent-text);
+    background: var(--accent-wash);
   }
 </style>

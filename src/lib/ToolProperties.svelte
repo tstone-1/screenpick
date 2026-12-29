@@ -749,7 +749,7 @@
     font-size: 13px;
     font-weight: 700;
     text-transform: uppercase;
-    color: #5d6875;
+    color: var(--text-label);
   }
 
   .image-meta,
@@ -761,9 +761,9 @@
     grid-template-columns: minmax(0, 1fr);
     gap: 10px;
     padding: 10px;
-    color: #3c4652;
-    background: #ffffff;
-    border: 1px solid #dfe4ea;
+    color: var(--text-body);
+    background: var(--surface);
+    border: 1px solid var(--border-control);
     border-radius: 8px;
   }
 
@@ -784,7 +784,7 @@
   .image-meta span,
   .crop-panel span,
   .selection-panel span {
-    color: #66717f;
+    color: var(--text-muted);
     font-size: 12px;
   }
 
@@ -805,16 +805,16 @@
 
   .crop-actions button {
     min-height: 34px;
-    color: #252a31;
-    background: #f5f7f9;
-    border: 1px solid #dfe4ea;
+    color: var(--text-control);
+    background: var(--control);
+    border: 1px solid var(--border-control);
     border-radius: 8px;
   }
 
   .crop-actions button:first-child {
-    color: #ffffff;
-    background: #1c7c6d;
-    border-color: #1c7c6d;
+    color: var(--on-accent);
+    background: var(--accent);
+    border-color: var(--accent);
   }
 
   .crop-actions button:disabled {
@@ -828,9 +828,9 @@
     justify-content: center;
     gap: 7px;
     min-height: 34px;
-    color: #ffffff;
-    background: #b42318;
-    border: 1px solid #b42318;
+    color: var(--on-danger);
+    background: var(--danger);
+    border: 1px solid var(--danger);
     border-radius: 8px;
   }
 
@@ -841,19 +841,19 @@
     align-items: center;
     gap: 6px 12px;
     font-size: 12px;
-    color: #66717f;
+    color: var(--text-muted);
   }
 
   .annotation-panel label input[type="range"],
   .selection-panel label input[type="range"] {
     grid-column: 1 / -1;
     width: 100%;
-    accent-color: #1c7c6d;
+    accent-color: var(--accent-control);
   }
 
   .annotation-panel label small,
   .selection-panel label small {
-    color: #3c4652;
+    color: var(--text-body);
     font-size: 12px;
     font-weight: 700;
     justify-self: end;
@@ -862,8 +862,8 @@
   .number-input {
     width: 72px;
     padding: 5px 7px;
-    color: #252a31;
-    border: 1px solid #cbd3dd;
+    color: var(--text-control);
+    border: 1px solid var(--border-input);
     border-radius: 6px;
     font-size: 12px;
   }
@@ -882,18 +882,18 @@
 
   .shape-options button {
     min-height: 32px;
-    color: #384350;
-    background: #f5f7f9;
-    border: 1px solid #dfe4ea;
+    color: var(--text-tool);
+    background: var(--control);
+    border: 1px solid var(--border-control);
     border-radius: 8px;
     font-size: 12px;
     font-weight: 700;
   }
 
   .shape-options button.active {
-    color: #ffffff;
-    background: #1c7c6d;
-    border-color: #1c7c6d;
+    color: var(--on-accent);
+    background: var(--accent);
+    border-color: var(--accent);
   }
 
   .crop-presets {
@@ -906,7 +906,7 @@
 
   .tool-hint {
     margin: 0;
-    color: #5b6573;
+    color: var(--text-hint);
     font-size: 12px;
     line-height: 1.4;
   }
@@ -919,18 +919,18 @@
 
   .fill-toggle button {
     min-height: 32px;
-    color: #384350;
-    background: #f5f7f9;
-    border: 1px solid #dfe4ea;
+    color: var(--text-tool);
+    background: var(--control);
+    border: 1px solid var(--border-control);
     border-radius: 8px;
     font-size: 12px;
     font-weight: 700;
   }
 
   .fill-toggle button.active {
-    color: #ffffff;
-    background: #1c7c6d;
-    border-color: #1c7c6d;
+    color: var(--on-accent);
+    background: var(--accent);
+    border-color: var(--accent);
   }
 
   .order-actions {
@@ -944,16 +944,16 @@
     align-items: center;
     justify-content: center;
     min-height: 32px;
-    color: #384350;
-    background: #f5f7f9;
-    border: 1px solid #dfe4ea;
+    color: var(--text-tool);
+    background: var(--control);
+    border: 1px solid var(--border-control);
     border-radius: 8px;
   }
 
   .order-actions button:hover:not(:disabled) {
-    color: #1c7c6d;
-    background: #eef3f2;
-    border-color: #1c7c6d;
+    color: var(--accent-text);
+    background: var(--control-hover);
+    border-color: var(--accent-line);
   }
 
   .order-actions button:disabled {
@@ -970,7 +970,7 @@
   .selection-panel label.checkbox-row input {
     width: 16px;
     height: 16px;
-    accent-color: #1c7c6d;
+    accent-color: var(--accent-control);
   }
 
   .annotation-panel .swatches {
@@ -983,15 +983,15 @@
     width: 26px;
     height: 26px;
     padding: 0;
-    border: 2px solid #ffffff;
+    border: 2px solid var(--swatch-gap);
     border-radius: 50%;
-    box-shadow: 0 0 0 1px #ccd3dc;
+    box-shadow: 0 0 0 1px var(--swatch-ring);
   }
 
   .annotation-panel .swatches button.active {
     box-shadow:
-      0 0 0 2px #1c7c6d,
-      0 0 0 5px #dbece9;
+      0 0 0 2px var(--accent-line),
+      0 0 0 5px var(--focus-halo);
   }
 
   .tool-placeholder {
@@ -1000,9 +1000,9 @@
     gap: 9px;
     min-height: 38px;
     padding: 9px 10px;
-    color: #66717f;
-    background: #f5f7f9;
-    border: 1px dashed #cbd3dd;
+    color: var(--text-muted);
+    background: var(--control);
+    border: 1px dashed var(--border-input);
     border-radius: 8px;
     font-size: 12px;
   }
@@ -1018,7 +1018,7 @@
   .sampled-color span {
     width: 24px;
     height: 24px;
-    border: 1px solid #cbd3dd;
+    border: 1px solid var(--border-input);
     border-radius: 50%;
   }
 </style>

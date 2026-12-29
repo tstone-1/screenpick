@@ -55,19 +55,19 @@
     position: absolute;
     z-index: 1;
     pointer-events: none;
-    background: #1c7c6d;
+    background: var(--overlay-accent);
     border-radius: 6px;
     box-shadow:
-      0 0 0 2px #1c7c6d,
-      0 0 0 3px rgba(255, 255, 255, 0.92),
-      0 4px 14px rgba(10, 16, 22, 0.45);
+      0 0 0 2px var(--overlay-accent),
+      0 0 0 3px var(--overlay-halo),
+      0 4px 14px var(--overlay-loupe-shadow);
   }
 
   .view {
     position: relative;
     overflow: hidden;
     /* Beyond the edge of the display. */
-    background: #0a1016;
+    background: var(--overlay-loupe);
     border-radius: 4px 4px 0 0;
   }
 
@@ -83,13 +83,13 @@
   i {
     position: absolute;
     box-shadow:
-      0 0 0 1px #0a1016,
-      0 0 0 2px #ffffff;
+      0 0 0 1px var(--overlay-loupe),
+      0 0 0 2px var(--overlay-loupe-text);
   }
 
   span {
     display: block;
-    color: #ffffff;
+    color: var(--overlay-loupe-text);
     font:
       12px/24px system-ui,
       sans-serif;

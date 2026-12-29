@@ -604,7 +604,6 @@
                 width={blur.rect.width}
                 height={blur.rect.height}
                 fill="none"
-                stroke="#6b7280"
                 stroke-width="1"
               />
             {/snippet}
@@ -766,7 +765,7 @@
     pointer-events: none;
   }
   .cut-source {
-    background: #ffffff;
+    background: var(--capture-cut-source);
   }
   .region-selection {
     border-style: dashed;
@@ -779,15 +778,15 @@
     overflow: hidden;
     min-width: 0;
     background:
-      linear-gradient(#d7dde4 1px, transparent 1px),
-      linear-gradient(90deg, #d7dde4 1px, transparent 1px);
+      linear-gradient(var(--stage-grid) 1px, transparent 1px),
+      linear-gradient(90deg, var(--stage-grid) 1px, transparent 1px);
     background-size: 24px 24px;
   }
 
   .ruler {
     position: absolute;
     z-index: 1;
-    background: rgba(255, 255, 255, 0.72);
+    background: var(--stage-ruler);
   }
 
   .ruler.horizontal {
@@ -795,7 +794,7 @@
     left: 0;
     right: 0;
     height: 22px;
-    border-bottom: 1px solid #ccd3dc;
+    border-bottom: 1px solid var(--stage-ruler-border);
   }
 
   .ruler.vertical {
@@ -803,7 +802,7 @@
     bottom: 0;
     left: 0;
     width: 22px;
-    border-right: 1px solid #ccd3dc;
+    border-right: 1px solid var(--stage-ruler-border);
   }
 
   /* Only rendered once a capture is open (see the {#if editor.document} guard);
@@ -830,7 +829,7 @@
     max-width: none;
     max-height: none;
     object-fit: fill;
-    background: #101418;
+    background: var(--capture-back);
   }
 
   .image-frame {
@@ -842,8 +841,8 @@
     overflow: clip;
     /* An outline keeps the content at capture.width * zoom. A border under
        border-box shrinks only the screenshot, misaligning it with overlays. */
-    outline: 1px solid #8794a3;
-    box-shadow: 0 18px 44px rgba(35, 44, 56, 0.2);
+    outline: 1px solid var(--stage-frame);
+    box-shadow: 0 18px 44px var(--stage-shadow);
     user-select: none;
   }
 
@@ -899,9 +898,9 @@
   .eraser-preview {
     position: absolute;
     z-index: 5;
-    border: 1px solid #b42318;
-    background: rgba(180, 35, 24, 0.08);
-    box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.92);
+    border: 1px solid var(--overlay-eraser);
+    background: var(--overlay-eraser-wash);
+    box-shadow: 0 0 0 1px var(--overlay-halo);
     border-radius: 50%;
     pointer-events: none;
   }
@@ -927,7 +926,7 @@
   .text-draft {
     position: absolute;
     line-height: 1.2;
-    outline: 1px dashed #1c7c6d;
+    outline: 1px dashed var(--overlay-accent);
   }
 
   .text-draft-input {
@@ -985,6 +984,7 @@
      exports thinner or thicker than it was drawn. Only editor chrome that is
      never exported keeps a constant screen width. */
   .annotation-layer .blur-outline {
+    stroke: var(--overlay-blur-frame);
     vector-effect: non-scaling-stroke;
   }
 
@@ -1015,11 +1015,11 @@
   .blur-rect {
     position: absolute;
     overflow: hidden;
-    border: 1px solid #6b7280;
+    border: 1px solid var(--overlay-blur-frame);
   }
 
   .blur-rect.draft {
-    border: 1px dashed #6b7280;
+    border: 1px dashed var(--overlay-blur-frame);
   }
 
   .pixelate-rect {
@@ -1043,16 +1043,16 @@
     position: absolute;
     z-index: 5;
     pointer-events: none;
-    border: 1px solid #1c7c6d;
-    box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.88);
+    border: 1px solid var(--overlay-accent);
+    box-shadow: 0 0 0 1px var(--overlay-selection-halo);
   }
 
   .selection-outline span {
     position: absolute;
     width: 7px;
     height: 7px;
-    background: #ffffff;
-    border: 1px solid #1c7c6d;
+    background: var(--overlay-handle);
+    border: 1px solid var(--overlay-accent);
     border-radius: 2px;
   }
 
@@ -1065,10 +1065,10 @@
     height: 9px;
     margin: -6.5px 0 0 -6.5px;
     pointer-events: none;
-    background: #1c7c6d;
-    border: 2px solid #ffffff;
+    background: var(--overlay-accent);
+    border: 2px solid var(--overlay-handle);
     border-radius: 50%;
-    box-shadow: 0 0 0 1px #1c7c6d;
+    box-shadow: 0 0 0 1px var(--overlay-accent);
   }
 
   .selection-outline span:nth-child(1) {
@@ -1095,10 +1095,10 @@
     position: absolute;
     z-index: 5;
     pointer-events: none;
-    border: 2px solid #ffffff;
+    border: 2px solid var(--overlay-crop-frame);
     box-shadow:
-      0 0 0 9999px rgba(17, 24, 39, 0.34),
-      0 0 0 1px #1c7c6d;
+      0 0 0 9999px var(--overlay-crop-shade),
+      0 0 0 1px var(--overlay-accent);
   }
 
   .crop-selection span {
@@ -1107,8 +1107,8 @@
     bottom: 6px;
     white-space: nowrap;
     padding: 3px 6px;
-    color: #ffffff;
-    background: rgba(28, 124, 109, 0.94);
+    color: var(--overlay-on-accent);
+    background: var(--overlay-accent-label);
     border-radius: 5px;
     font-size: 11px;
     font-weight: 700;
@@ -1118,9 +1118,9 @@
     position: absolute;
     z-index: 5;
     pointer-events: none;
-    background: rgba(240, 180, 41, 0.2);
-    border: 1px solid rgba(32, 36, 42, 0.32);
-    box-shadow: 0 0 0 9999px rgba(17, 24, 39, 0.16);
+    background: var(--overlay-cut-band);
+    border: 1px solid var(--overlay-cut-edge);
+    box-shadow: 0 0 0 9999px var(--overlay-cut-shade);
   }
 
   .cut-selection svg {
@@ -1133,7 +1133,7 @@
 
   .cut-selection polyline {
     fill: none;
-    stroke: #ffffff;
+    stroke: var(--overlay-cut-seam);
     stroke-width: 2;
     stroke-linejoin: round;
     vector-effect: non-scaling-stroke;
@@ -1144,9 +1144,9 @@
     right: 6px;
     bottom: 6px;
     padding: 3px 6px;
-    color: #20242a;
-    background: rgba(255, 255, 255, 0.94);
-    border: 1px solid rgba(32, 36, 42, 0.18);
+    color: var(--overlay-label-text);
+    background: var(--overlay-label);
+    border: 1px solid var(--overlay-label-border);
     border-radius: 5px;
     font-size: 11px;
     font-weight: 700;
@@ -1159,16 +1159,16 @@
     place-items: center;
     width: 28px;
     height: 28px;
-    border: 2px solid #ffffff;
+    border: 2px solid var(--overlay-sample-frame);
     border-radius: 50%;
-    box-shadow: 0 0 0 1px rgba(32, 36, 42, 0.5);
+    box-shadow: 0 0 0 1px var(--overlay-sample-ring);
     pointer-events: none;
   }
 
   .color-sample-preview span {
     width: 18px;
     height: 18px;
-    border: 1px solid rgba(32, 36, 42, 0.32);
+    border: 1px solid var(--overlay-sample-edge);
     border-radius: 50%;
   }
 </style>

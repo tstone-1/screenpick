@@ -1,4 +1,5 @@
 <script lang="ts">
+  import "#lib/overlay.css";
   import { commands } from "#lib/bindings.ts";
   import { usePickerSession } from "#lib/pickerSession.svelte.ts";
   import { emitScreenTargetChanged } from "#lib/screenSelectionEvents.ts";
@@ -87,10 +88,10 @@
   }
 
   button.hovered {
-    border-color: #d73535;
+    border-color: var(--overlay-target);
     box-shadow:
-      inset 0 0 0 2px rgba(255, 255, 255, 0.92),
-      0 0 0 1px rgba(215, 53, 53, 0.72);
+      inset 0 0 0 2px var(--overlay-halo),
+      0 0 0 1px var(--overlay-target-edge);
   }
 
   button:disabled {

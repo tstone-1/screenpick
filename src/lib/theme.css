@@ -1,0 +1,102 @@
+/* The colors of the app's own windows, named by role. No color is written in a
+   .svelte file (themeColors.test.ts); what lies over a capture or over the live
+   screen is in overlay.css. */
+:root {
+  /* Text and icons */
+  --text: #20242a;
+  --text-control: #252a31;
+  --text-menu: #2b3640;
+  --text-tool: #384350;
+  --text-body: #3c4652;
+  --text-picker-action: #46515f;
+  --text-hint: #5b6573;
+  --text-result: #5b6673;
+  --text-label: #5d6875;
+  --text-muted: #66717f;
+  --text-key: #6b7684;
+  --text-log: #8b95a1;
+  --text-placeholder: #97a2b0;
+  --icon-muted: #60707c;
+  --icon-quiet: #8794a3;
+
+  /* Surfaces, from the window up */
+  --window: #eef1f4;
+  --window-picker: #f4f6f8;
+  --panel: #f9fafb;
+  --panel-veil: rgba(249, 250, 251, 0.82);
+  --surface: #ffffff;
+  --control: #f5f7f9;
+  --control-strong: #e8ecef;
+  --control-hover: #eef3f2;
+  --menu-hover: #eef1f4;
+  --key: #eef1f4;
+
+  /* Lines */
+  --border-panel: #d9dee5;
+  --border-menu: #d8dee3;
+  --border-control: #dfe4ea;
+  --border-strong: #ccd3dc;
+  --border-input: #cbd3dd;
+  --border-key: #d9dee5;
+
+  /* Accent: a fill with text on it, a line, a text, a native control */
+  --accent: #1c7c6d;
+  --accent-hover: #186b5f;
+  --on-accent: #ffffff;
+  --on-accent-key: #e9fffb;
+  --on-accent-key-fill: rgba(255, 255, 255, 0.14);
+  --on-accent-key-border: rgba(255, 255, 255, 0.24);
+  --accent-line: #1c7c6d;
+  --accent-text: #1c7c6d;
+  --accent-control: #1c7c6d;
+  --accent-wash: rgba(28, 124, 109, 0.08);
+  --accent-edge: rgba(28, 124, 109, 0.3);
+  --selected: #e2f1ee;
+  --confirmed: #e3f2ef;
+  --confirmed-text: #14665a;
+  --badge: #e5f4f1;
+  --focus-halo: #dbece9;
+  --recording-halo: rgba(28, 124, 109, 0.15);
+  --notice: #f2f8f7;
+  --notice-border: #a8cfc8;
+  --notice-field-border: #d5e6e3;
+
+  /* Errors, warnings and what deletes */
+  --danger: #b42318;
+  --on-danger: #ffffff;
+  --danger-text: #b42318;
+  --danger-text-status: #b3261e;
+  --danger-text-close: #b23b3b;
+  --danger-wash: rgba(180, 35, 24, 0.08);
+  --danger-edge: rgba(180, 35, 24, 0.3);
+  --danger-close: #fdf3f3;
+  --danger-close-border: #e2b3b3;
+  --warning: #fef8f6;
+  --warning-border: #e6b0a3;
+  --invalid: #d73535;
+  --invalid-halo: #f8d8d8;
+
+  /* Parts of single controls */
+  --toggle-off: #cbd3dd;
+  --toggle-knob: #ffffff;
+  --toggle-knob-shadow: rgba(0, 0, 0, 0.18);
+  --swatch-gap: #ffffff;
+  --swatch-ring: #ccd3dc;
+  --menu-shadow: rgba(15, 23, 32, 0.18);
+
+  /* The canvas around the image */
+  --stage-grid: #d7dde4;
+  --stage-ruler: rgba(255, 255, 255, 0.72);
+  --stage-ruler-border: #ccd3dc;
+  --stage-frame: #8794a3;
+  --stage-shadow: rgba(35, 44, 56, 0.2);
+
+  /* The display picker: the display under the pointer, and the chosen one */
+  --target: #d73535;
+  --target-inner: rgba(215, 53, 53, 0.32);
+  --target-outer: rgba(215, 53, 53, 0.18);
+  --pending: #3b82f6;
+  --pending-inner: rgba(59, 130, 246, 0.32);
+  --pending-outer: rgba(59, 130, 246, 0.18);
+  --pending-shimmer: #eef6ff;
+}

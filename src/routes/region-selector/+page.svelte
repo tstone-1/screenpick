@@ -1,4 +1,5 @@
 <script lang="ts">
+  import "#lib/overlay.css";
   import { commands } from "#lib/bindings.ts";
   import type { Point } from "#lib/loupe.ts";
   import { usePickerSession } from "#lib/pickerSession.svelte.ts";
@@ -139,7 +140,7 @@
     position: fixed;
     inset: 0;
     cursor: crosshair;
-    background: rgba(10, 16, 22, 0.24);
+    background: var(--overlay-region-shade);
     user-select: none;
   }
 
@@ -149,11 +150,11 @@
 
   .selection {
     position: absolute;
-    border: 2px solid #1c7c6d;
-    background: rgba(28, 124, 109, 0.12);
+    border: 2px solid var(--overlay-accent);
+    background: var(--overlay-accent-wash);
     box-shadow:
-      0 0 0 1px rgba(255, 255, 255, 0.92),
-      0 0 0 9999px rgba(10, 16, 22, 0.34);
+      0 0 0 1px var(--overlay-halo),
+      0 0 0 9999px var(--overlay-region-outside);
   }
 
   .selection span {
@@ -162,8 +163,8 @@
     bottom: calc(100% + 8px);
     min-width: max-content;
     padding: 5px 7px;
-    color: #ffffff;
-    background: #1c7c6d;
+    color: var(--overlay-on-accent);
+    background: var(--overlay-accent);
     border-radius: 6px;
     font:
       12px/1.2 system-ui,

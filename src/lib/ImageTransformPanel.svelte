@@ -127,8 +127,8 @@
 
   .transform-panel {
     padding: 10px;
-    background: #ffffff;
-    border: 1px solid #dfe4ea;
+    background: var(--surface);
+    border: 1px solid var(--border-control);
     border-radius: 8px;
   }
 
@@ -145,24 +145,24 @@
     padding: 0;
     font: inherit;
     font-size: 12px;
-    color: #384350;
-    background: #f5f7f9;
-    border: 1px solid #dfe4ea;
+    color: var(--text-tool);
+    background: var(--control);
+    border: 1px solid var(--border-control);
     border-radius: 8px;
     cursor: pointer;
   }
 
   .buttons button:hover:not(:disabled) {
-    color: #1c7c6d;
-    background: #eef3f2;
-    border-color: #1c7c6d;
+    color: var(--accent-text);
+    background: var(--control-hover);
+    border-color: var(--accent-line);
   }
 
   .buttons button.active,
   .apply {
-    color: #ffffff;
-    background: #1c7c6d;
-    border-color: #1c7c6d;
+    color: var(--on-accent);
+    background: var(--accent);
+    border-color: var(--accent);
   }
 
   button:disabled {
@@ -176,14 +176,14 @@
     justify-content: space-between;
     gap: 12px;
     font-size: 12px;
-    color: #66717f;
+    color: var(--text-muted);
   }
 
   input[type="number"] {
     width: 86px;
     padding: 5px 7px;
-    color: #252a31;
-    border: 1px solid #cbd3dd;
+    color: var(--text-control);
+    border: 1px solid var(--border-input);
     border-radius: 6px;
     font-size: 12px;
   }
@@ -192,12 +192,12 @@
     width: 16px;
     height: 16px;
     margin: 0;
-    accent-color: #1c7c6d;
+    accent-color: var(--accent-control);
   }
 
   p {
     margin: 0;
-    color: #b42318;
+    color: var(--danger-text);
     font-size: 12px;
     line-height: 1.4;
   }

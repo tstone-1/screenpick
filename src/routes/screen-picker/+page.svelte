@@ -2,6 +2,7 @@
   import { onMount } from "svelte";
   import { LoaderCircle, Monitor, RefreshCcw, X } from "@lucide/svelte";
 
+  import "#lib/theme.css";
   import { commands, type CapturableMonitor } from "#lib/bindings.ts";
   import { usePickerSession } from "#lib/pickerSession.svelte.ts";
   import { listenForScreenTargetChanged } from "#lib/screenSelectionEvents.ts";
@@ -128,8 +129,8 @@
 
   :global(body) {
     margin: 0;
-    color: #252a31;
-    background: #f4f6f8;
+    color: var(--text-control);
+    background: var(--window-picker);
     font-family:
       Inter,
       ui-sans-serif,
@@ -163,7 +164,7 @@
 
   header span,
   small {
-    color: #66717f;
+    color: var(--text-muted);
     font-size: 12px;
   }
 
@@ -177,9 +178,9 @@
     place-items: center;
     width: 34px;
     height: 34px;
-    color: #46515f;
-    background: #ffffff;
-    border: 1px solid #d9dee5;
+    color: var(--text-picker-action);
+    background: var(--surface);
+    border: 1px solid var(--border-panel);
     border-radius: 8px;
   }
 
@@ -199,32 +200,37 @@
     width: 100%;
     min-height: 78px;
     padding: 10px;
-    color: #252a31;
-    background: #ffffff;
-    border: 1px solid #dfe4ea;
+    color: var(--text-control);
+    background: var(--surface);
+    border: 1px solid var(--border-control);
     border-radius: 8px;
     text-align: left;
   }
 
   section > button:hover:not(:disabled),
   section > button.primary {
-    border-color: #1c7c6d;
+    border-color: var(--accent-line);
   }
 
   section > button.targeted {
-    border-color: #d73535;
+    border-color: var(--target);
     box-shadow:
-      inset 0 0 0 1px rgba(215, 53, 53, 0.32),
-      0 0 0 1px rgba(215, 53, 53, 0.18);
+      inset 0 0 0 1px var(--target-inner),
+      0 0 0 1px var(--target-outer);
   }
 
   section > button.pending,
   section > button.pending:hover:not(:disabled) {
-    border-color: #3b82f6;
+    border-color: var(--pending);
     box-shadow:
-      inset 0 0 0 1px rgba(59, 130, 246, 0.32),
-      0 0 0 1px rgba(59, 130, 246, 0.18);
-    background: linear-gradient(-45deg, #ffffff 0%, #eef6ff 50%, #ffffff 100%);
+      inset 0 0 0 1px var(--pending-inner),
+      0 0 0 1px var(--pending-outer);
+    background: linear-gradient(
+      -45deg,
+      var(--surface) 0%,
+      var(--pending-shimmer) 50%,
+      var(--surface) 100%
+    );
     background-size: 200% 200%;
     animation: pending-shimmer 1.6s ease-in-out infinite;
   }
@@ -257,8 +263,8 @@
     place-items: center;
     width: 44px;
     height: 36px;
-    color: #ffffff;
-    background: #1c7c6d;
+    color: var(--on-accent);
+    background: var(--accent);
     border-radius: 8px;
   }
 
@@ -297,8 +303,8 @@
 
   .badge {
     padding: 4px 6px;
-    color: #1c7c6d;
-    background: #e5f4f1;
+    color: var(--accent-text);
+    background: var(--badge);
     border-radius: 6px;
     font-size: 11px;
     font-weight: 700;
@@ -308,9 +314,9 @@
     display: grid;
     place-items: center;
     min-height: 110px;
-    color: #66717f;
-    background: #ffffff;
-    border: 1px dashed #cbd3dd;
+    color: var(--text-muted);
+    background: var(--surface);
+    border: 1px dashed var(--border-input);
     border-radius: 8px;
     font-size: 13px;
   }

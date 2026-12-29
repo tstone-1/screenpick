@@ -123,22 +123,22 @@
     width: 26px;
     height: 26px;
     padding: 0;
-    border: 2px solid #ffffff;
+    border: 2px solid var(--swatch-gap);
     border-radius: 50%;
-    box-shadow: 0 0 0 1px #ccd3dc;
+    box-shadow: 0 0 0 1px var(--swatch-ring);
     cursor: pointer;
   }
 
   .swatches button.active {
     box-shadow:
-      0 0 0 2px #1c7c6d,
-      0 0 0 5px #dbece9;
+      0 0 0 2px var(--accent-line),
+      0 0 0 5px var(--focus-halo);
   }
 
   .custom-swatch:focus-within {
     box-shadow:
-      0 0 0 2px #1c7c6d,
-      0 0 0 5px #dbece9;
+      0 0 0 2px var(--accent-line),
+      0 0 0 5px var(--focus-halo);
   }
 
   /* The custom-color entry point: a rainbow ring that opens the OS color wheel.
@@ -148,8 +148,8 @@
     width: 26px;
     height: 26px;
     border-radius: 50%;
-    border: 2px solid #ffffff;
-    box-shadow: 0 0 0 1px #ccd3dc;
+    border: 2px solid var(--swatch-gap);
+    box-shadow: 0 0 0 1px var(--swatch-ring);
     background: conic-gradient(red, #ff8a00, #f0b429, lime, aqua, blue, magenta, red);
     cursor: pointer;
     overflow: hidden;
@@ -178,7 +178,7 @@
     width: 22px;
     height: 22px;
     flex: none;
-    border: 1px solid #cbd3dd;
+    border: 1px solid var(--border-input);
     border-radius: 6px;
   }
 
@@ -187,23 +187,23 @@
     min-width: 0;
     min-height: 30px;
     padding: 0 8px;
-    color: #252a31;
+    color: var(--text-control);
     font-size: 12px;
     font-variant-numeric: tabular-nums;
-    background: #f5f7f9;
-    border: 1px solid #dfe4ea;
+    background: var(--control);
+    border: 1px solid var(--border-control);
     border-radius: 8px;
   }
 
   .hex-input:focus {
     outline: none;
-    border-color: #1c7c6d;
-    box-shadow: 0 0 0 2px #dbece9;
+    border-color: var(--accent-line);
+    box-shadow: 0 0 0 2px var(--focus-halo);
   }
 
   .hex-input.invalid {
-    border-color: #d73535;
-    box-shadow: 0 0 0 2px #f8d8d8;
+    border-color: var(--invalid);
+    box-shadow: 0 0 0 2px var(--invalid-halo);
   }
 
   .sr-only {

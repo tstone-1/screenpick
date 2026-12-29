@@ -1,0 +1,44 @@
+/* Colors that lie over or under a capture or over the live screen: the frames of
+   the selections on the canvas, and the picker windows. They have to be seen on
+   any picture, so they are the same in every theme. */
+:root {
+  /* Behind the transparent parts of a capture. */
+  --capture-back: #101418;
+  /* What a cut section leaves behind, as the export paints it. */
+  --capture-cut-source: #ffffff;
+
+  --overlay-accent: #1c7c6d;
+  --overlay-on-accent: #ffffff;
+  --overlay-accent-wash: rgba(28, 124, 109, 0.12);
+  --overlay-accent-label: rgba(28, 124, 109, 0.94);
+  --overlay-halo: rgba(255, 255, 255, 0.92);
+  --overlay-selection-halo: rgba(255, 255, 255, 0.88);
+  --overlay-handle: #ffffff;
+
+  /* Crop, cut, eraser, blur frame and color sample on the canvas */
+  --overlay-crop-frame: #ffffff;
+  --overlay-crop-shade: rgba(17, 24, 39, 0.34);
+  --overlay-cut-band: rgba(240, 180, 41, 0.2);
+  --overlay-cut-edge: rgba(32, 36, 42, 0.32);
+  --overlay-cut-shade: rgba(17, 24, 39, 0.16);
+  --overlay-cut-seam: #ffffff;
+  --overlay-label-text: #20242a;
+  --overlay-label: rgba(255, 255, 255, 0.94);
+  --overlay-label-border: rgba(32, 36, 42, 0.18);
+  --overlay-eraser: #b42318;
+  --overlay-eraser-wash: rgba(180, 35, 24, 0.08);
+  --overlay-blur-frame: #6b7280;
+  --overlay-sample-frame: #ffffff;
+  --overlay-sample-ring: rgba(32, 36, 42, 0.5);
+  --overlay-sample-edge: rgba(32, 36, 42, 0.32);
+
+  /* The picker windows over the live screen */
+  --overlay-region-shade: rgba(10, 16, 22, 0.24);
+  --overlay-region-outside: rgba(10, 16, 22, 0.34);
+  --overlay-window-shade: rgba(10, 16, 22, 0.08);
+  --overlay-target: #d73535;
+  --overlay-target-edge: rgba(215, 53, 53, 0.72);
+  --overlay-loupe: #0a1016;
+  --overlay-loupe-text: #ffffff;
+  --overlay-loupe-shadow: rgba(10, 16, 22, 0.45);
+}

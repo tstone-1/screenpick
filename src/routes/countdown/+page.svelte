@@ -4,6 +4,7 @@
   // cancel. The window never has the focus, so there is no key to listen for.
   import { onMount } from "svelte";
 
+  import "#lib/overlay.css";
   import { commands } from "#lib/bindings.ts";
 
   const requested = Number(new URLSearchParams(location.search).get("seconds"));
@@ -66,12 +67,12 @@
     align-items: center;
     justify-content: center;
     gap: 12px;
-    color: #ffffff;
+    color: var(--overlay-on-accent);
     font-family: system-ui, sans-serif;
     font-size: 13px;
     cursor: pointer;
-    background: #1c7c6d;
-    border: 2px solid #ffffff;
+    background: var(--overlay-accent);
+    border: 2px solid var(--overlay-on-accent);
     border-radius: 14px;
     user-select: none;
   }

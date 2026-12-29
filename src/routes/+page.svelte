@@ -48,6 +48,8 @@
   import { qrReader } from "#lib/qrReader.svelte.ts";
   import { listenForExit } from "#lib/shutdown.ts";
   import { suppressMiddleClickAutoscroll, targetIsEditable } from "#lib/domUtils.ts";
+  import "#lib/theme.css";
+  import "#lib/overlay.css";
   import EditorStage from "../lib/EditorStage.svelte";
   import SettingsPanel from "../lib/SettingsPanel.svelte";
   import ToolProperties from "../lib/ToolProperties.svelte";
@@ -1057,8 +1059,8 @@
     min-width: 980px;
     min-height: 680px;
     overflow: hidden;
-    color: #20242a;
-    background: #eef1f4;
+    color: var(--text);
+    background: var(--window);
     font-family:
       Inter,
       ui-sans-serif,
@@ -1102,7 +1104,7 @@
     grid-template-columns: 264px minmax(520px, 1fr) 256px;
     grid-template-rows: minmax(0, 1fr) auto;
     height: 100vh;
-    background: #eef1f4;
+    background: var(--window);
   }
 
   .status-bar {
@@ -1113,10 +1115,10 @@
     gap: 16px;
     height: 26px;
     padding: 0 14px;
-    color: #5d6875;
+    color: var(--text-label);
     font-size: 12px;
-    background: #ffffff;
-    border-top: 1px solid #d9dee5;
+    background: var(--surface);
+    border-top: 1px solid var(--border-panel);
   }
 
   .status-bar .status-message,
@@ -1128,7 +1130,7 @@
 
   .status-bar .status-shortcuts {
     flex-shrink: 0;
-    color: #8b95a1;
+    color: var(--text-log);
   }
 
   .status-bar .status-persist-error {
@@ -1140,7 +1142,7 @@
     text-overflow: ellipsis;
     white-space: nowrap;
     max-width: 40%;
-    color: #b3261e;
+    color: var(--danger-text-status);
   }
 
   .capture-panel,
@@ -1149,12 +1151,12 @@
     flex-direction: column;
     gap: 22px;
     padding: 20px;
-    background: #f9fafb;
-    border-color: #d9dee5;
+    background: var(--panel);
+    border-color: var(--border-panel);
   }
 
   .capture-panel {
-    border-right: 1px solid #d9dee5;
+    border-right: 1px solid var(--border-panel);
     /* Scroll the whole panel when content (incl. the never-auto-evicted dirty
        documents) exceeds the height, so the Recent list stays content-sized and
        anchored — it doesn't stretch/shift as the window is resized. */
@@ -1165,7 +1167,7 @@
   .properties {
     min-height: 0;
     overflow-y: auto;
-    border-left: 1px solid #d9dee5;
+    border-left: 1px solid var(--border-panel);
   }
 
   .brand {
@@ -1179,8 +1181,8 @@
     place-items: center;
     width: 42px;
     height: 42px;
-    color: #ffffff;
-    background: #1c7c6d;
+    color: var(--on-accent);
+    background: var(--accent);
     border-radius: 8px;
   }
 
@@ -1198,13 +1200,13 @@
     font-size: 13px;
     font-weight: 700;
     text-transform: uppercase;
-    color: #5d6875;
+    color: var(--text-label);
   }
 
   .brand span,
   .document-title span,
   small {
-    color: #66717f;
+    color: var(--text-muted);
     font-size: 12px;
   }
 
@@ -1224,9 +1226,9 @@
     gap: 10px;
     min-height: 38px;
     padding: 9px 10px;
-    color: #252a31;
-    background: #ffffff;
-    border: 1px solid #dfe4ea;
+    color: var(--text-control);
+    background: var(--surface);
+    border: 1px solid var(--border-control);
     border-radius: 8px;
   }
 
@@ -1256,7 +1258,7 @@
     display: flex;
     gap: 14px;
     padding: 0 10px 4px;
-    color: #66717f;
+    color: var(--text-muted);
     font-size: 12px;
   }
 
@@ -1268,7 +1270,7 @@
 
   .delay-choice input {
     margin: 0;
-    accent-color: #1c7c6d;
+    accent-color: var(--accent-control);
   }
 
   .capture-list button:disabled {
@@ -1283,33 +1285,33 @@
 
   .capture-list button.active,
   .tool-rail button.active {
-    color: #ffffff;
-    background: #1c7c6d;
-    border-color: #1c7c6d;
+    color: var(--on-accent);
+    background: var(--accent);
+    border-color: var(--accent);
   }
 
   kbd {
-    color: #6b7684;
+    color: var(--text-key);
     font-size: 11px;
     line-height: 1;
-    background: #eef1f4;
-    border: 1px solid #d9dee5;
+    background: var(--key);
+    border: 1px solid var(--border-key);
     border-radius: 5px;
     padding: 4px 5px;
   }
 
   .capture-list button.active kbd {
-    color: #e9fffb;
-    background: rgba(255, 255, 255, 0.14);
-    border-color: rgba(255, 255, 255, 0.24);
+    color: var(--on-accent-key);
+    background: var(--on-accent-key-fill);
+    border-color: var(--on-accent-key-border);
   }
 
   .shortcut-conflicts {
     display: grid;
     gap: 8px;
     padding: 10px;
-    background: #fef8f6;
-    border: 1px solid #e6b0a3;
+    background: var(--warning);
+    border: 1px solid var(--warning-border);
     border-radius: 8px;
   }
 
@@ -1317,8 +1319,8 @@
     display: grid;
     gap: 9px;
     padding: 12px;
-    background: #fef8f6;
-    border: 1px solid #e6b0a3;
+    background: var(--warning);
+    border: 1px solid var(--warning-border);
     border-radius: 8px;
   }
 
@@ -1326,7 +1328,7 @@
     display: flex;
     align-items: center;
     gap: 7px;
-    color: #b42318;
+    color: var(--danger-text);
     font-size: 12px;
     font-weight: 700;
   }
@@ -1338,19 +1340,19 @@
     height: 22px;
     margin-left: auto;
     padding: 0;
-    color: #b42318;
+    color: var(--danger-text);
     background: transparent;
     border: 0;
     border-radius: 4px;
   }
 
   .permission-notice .notice-header button:hover {
-    background: rgba(180, 35, 24, 0.08);
+    background: var(--danger-wash);
   }
 
   .permission-notice p {
     margin: 0;
-    color: #3c4652;
+    color: var(--text-body);
     font-size: 11px;
     line-height: 17px;
   }
@@ -1361,8 +1363,8 @@
     display: grid;
     gap: 9px;
     padding: 12px;
-    background: #f2f8f7;
-    border: 1px solid #a8cfc8;
+    background: var(--notice);
+    border: 1px solid var(--notice-border);
     border-radius: 8px;
   }
 
@@ -1370,7 +1372,7 @@
     display: flex;
     align-items: center;
     gap: 7px;
-    color: #1c7c6d;
+    color: var(--accent-text);
     font-size: 12px;
     font-weight: 700;
   }
@@ -1382,19 +1384,19 @@
     height: 22px;
     margin-left: auto;
     padding: 0;
-    color: #1c7c6d;
+    color: var(--accent-text);
     background: transparent;
     border: 0;
     border-radius: 4px;
   }
 
   .update-notice .notice-header button:hover {
-    background: rgba(28, 124, 109, 0.08);
+    background: var(--accent-wash);
   }
 
   .update-notice p {
     margin: 0;
-    color: #3c4652;
+    color: var(--text-body);
     font-size: 11px;
     line-height: 17px;
   }
@@ -1410,8 +1412,8 @@
     max-height: 120px;
     overflow: auto;
     padding: 6px 8px;
-    background: #ffffff;
-    border: 1px solid #d5e6e3;
+    background: var(--surface);
+    border: 1px solid var(--notice-field-border);
     border-radius: 6px;
     font-family: ui-monospace, "Cascadia Mono", Menlo, monospace;
     overflow-wrap: anywhere;
@@ -1434,7 +1436,7 @@
   .notice-link {
     padding: 0;
     border: 0;
-    color: #1c7c6d;
+    color: var(--accent-text);
     font: inherit;
     font-size: 11px;
     font-weight: 600;
@@ -1451,23 +1453,23 @@
   .notice-action {
     min-height: 34px;
     padding: 8px 10px;
-    color: #ffffff;
-    background: #1c7c6d;
-    border: 1px solid #1c7c6d;
+    color: var(--on-accent);
+    background: var(--accent);
+    border: 1px solid var(--accent);
     border-radius: 8px;
     font-size: 12px;
     font-weight: 600;
   }
 
   .notice-action:hover {
-    background: #186b5f;
+    background: var(--accent-hover);
   }
 
   .conflicts-header {
     display: flex;
     align-items: center;
     gap: 7px;
-    color: #b42318;
+    color: var(--danger-text);
     font-size: 12px;
     font-weight: 700;
   }
@@ -1479,14 +1481,14 @@
     height: 22px;
     margin-left: auto;
     padding: 0;
-    color: #b42318;
+    color: var(--danger-text);
     background: transparent;
     border: 0;
     border-radius: 4px;
   }
 
   .conflicts-header button:hover {
-    background: rgba(180, 35, 24, 0.08);
+    background: var(--danger-wash);
   }
 
   .shortcut-conflicts ul {
@@ -1502,25 +1504,25 @@
     grid-template-columns: auto 1fr;
     align-items: baseline;
     gap: 4px 8px;
-    color: #3c4652;
+    color: var(--text-body);
     font-size: 11px;
     line-height: 17px;
   }
 
   .conflict-mode {
-    color: #5d6875;
+    color: var(--text-label);
     text-transform: capitalize;
   }
 
   .conflict-error {
     grid-column: 1 / -1;
-    color: #b42318;
+    color: var(--danger-text);
     white-space: normal;
     overflow-wrap: anywhere;
   }
 
   .shortcut-conflicts kbd {
-    color: #5d6875;
+    color: var(--text-label);
     font-size: 10px;
     padding: 2px 4px;
   }
@@ -1546,20 +1548,20 @@
   }
 
   .recent-item.active {
-    border-color: #1c7c6d;
-    box-shadow: inset 3px 0 0 #1c7c6d;
+    border-color: var(--accent-line);
+    box-shadow: inset 3px 0 0 var(--accent-line);
   }
 
   /* Multi-selection (CTRL/SHIFT click) tint. A teal-tinted fill distinguishes
      selected-but-not-open items from the open one's left border, and the two
      can coexist (the open capture may also be in the selection). */
   .recent-item.selected {
-    background: #e2f1ee;
-    border-color: #1c7c6d;
+    background: var(--selected);
+    border-color: var(--accent-line);
   }
 
   .recent-item.active.selected {
-    box-shadow: inset 3px 0 0 #1c7c6d;
+    box-shadow: inset 3px 0 0 var(--accent-line);
   }
 
   /* Padding so the title/size text never slides under the dot / close button. */
@@ -1577,7 +1579,7 @@
     width: 8px;
     height: 8px;
     border-radius: 50%;
-    background: #1c7c6d;
+    background: var(--accent);
     pointer-events: none;
   }
 
@@ -1590,9 +1592,9 @@
     width: 22px;
     height: 22px;
     padding: 0;
-    color: #60707c;
-    background: #ffffff;
-    border: 1px solid #dfe4ea;
+    color: var(--icon-muted);
+    background: var(--surface);
+    border: 1px solid var(--border-control);
     border-radius: 6px;
     cursor: pointer;
     opacity: 0;
@@ -1611,9 +1613,9 @@
 
   .recent-close:hover,
   .recent-close:focus-visible {
-    color: #b23b3b;
-    border-color: #e2b3b3;
-    background: #fdf3f3;
+    color: var(--danger-text-close);
+    border-color: var(--danger-close-border);
+    background: var(--danger-close);
     outline: none;
   }
 
@@ -1643,10 +1645,10 @@
     padding: 4px;
     display: grid;
     gap: 2px;
-    background: #ffffff;
-    border: 1px solid #d8dee3;
+    background: var(--surface);
+    border: 1px solid var(--border-menu);
     border-radius: 8px;
-    box-shadow: 0 10px 28px rgba(15, 23, 32, 0.18);
+    box-shadow: 0 10px 28px var(--menu-shadow);
   }
 
   .recent-menu button {
@@ -1657,7 +1659,7 @@
     padding: 7px 10px;
     text-align: left;
     font-size: 13px;
-    color: #2b3640;
+    color: var(--text-menu);
     background: transparent;
     border: none;
     border-radius: 5px;
@@ -1666,13 +1668,13 @@
 
   .recent-menu button:hover,
   .recent-menu button:focus-visible {
-    background: #eef1f4;
+    background: var(--menu-hover);
     outline: none;
   }
 
   .recent-menu button :global(svg) {
     flex: 0 0 auto;
-    color: #60707c;
+    color: var(--icon-muted);
   }
 
   .thumb {
@@ -1681,8 +1683,8 @@
     width: 40px;
     height: 32px;
     flex: 0 0 auto;
-    color: #60707c;
-    background: #e8ecef;
+    color: var(--icon-muted);
+    background: var(--control-strong);
     border-radius: 6px;
     overflow: hidden;
   }
@@ -1699,9 +1701,9 @@
     gap: 9px;
     min-height: 38px;
     padding: 9px 10px;
-    color: #66717f;
-    background: #f5f7f9;
-    border: 1px dashed #cbd3dd;
+    color: var(--text-muted);
+    background: var(--control);
+    border: 1px dashed var(--border-input);
     border-radius: 8px;
     font-size: 12px;
   }
@@ -1713,11 +1715,11 @@
     z-index: 95;
     display: grid;
     place-items: center;
-    color: #1c7c6d;
+    color: var(--accent-text);
     font-size: 18px;
     font-weight: 600;
-    background: rgba(249, 250, 251, 0.82);
-    border: 2px dashed #1c7c6d;
+    background: var(--panel-veil);
+    border: 2px dashed var(--accent-line);
     border-radius: 8px;
     pointer-events: none;
   }
@@ -1739,8 +1741,8 @@
     justify-content: space-between;
     gap: 16px;
     padding: 12px 18px;
-    background: #ffffff;
-    border-bottom: 1px solid #d9dee5;
+    background: var(--surface);
+    border-bottom: 1px solid var(--border-panel);
     /* The labels below collapse by the width of this bar, not of the window. */
     container-type: inline-size;
   }
@@ -1797,15 +1799,15 @@
      COPIED_FEEDBACK_MS. Colour, icon and word all change, so the state does
      not depend on colour alone. */
   .window-actions .confirmed {
-    color: #14665a;
-    background: #e3f2ef;
-    border-color: #1c7c6d;
+    color: var(--confirmed-text);
+    background: var(--confirmed);
+    border-color: var(--accent-line);
   }
 
   .window-actions .primary {
-    color: #ffffff;
-    background: #1c7c6d;
-    border-color: #1c7c6d;
+    color: var(--on-accent);
+    background: var(--accent);
+    border-color: var(--accent);
   }
 
   .editor-row {
@@ -1824,8 +1826,8 @@
     overflow-x: hidden;
     overflow-y: auto;
     scrollbar-width: thin;
-    background: #ffffff;
-    border-right: 1px solid #d9dee5;
+    background: var(--surface);
+    border-right: 1px solid var(--border-panel);
   }
 
   .tool-rail button {
@@ -1833,9 +1835,9 @@
     place-items: center;
     width: 38px;
     height: 38px;
-    color: #384350;
-    background: #f5f7f9;
-    border: 1px solid #dfe4ea;
+    color: var(--text-tool);
+    background: var(--control);
+    border: 1px solid var(--border-control);
     border-radius: 8px;
   }
 
@@ -1904,16 +1906,16 @@
     gap: 8px;
     min-height: 38px;
     padding: 9px 10px;
-    color: #5d6875;
-    background: #ffffff;
-    border: 1px solid #dfe4ea;
+    color: var(--text-label);
+    background: var(--surface);
+    border: 1px solid var(--border-control);
     border-radius: 8px;
     font-size: 13px;
   }
 
   .settings-toggle.active {
-    color: #ffffff;
-    background: #1c7c6d;
-    border-color: #1c7c6d;
+    color: var(--on-accent);
+    background: var(--accent);
+    border-color: var(--accent);
   }
 </style>
