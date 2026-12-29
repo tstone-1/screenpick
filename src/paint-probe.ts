@@ -5,7 +5,65 @@ import { editor } from "./lib/editor.svelte.ts";
 import { cropAnnotations, type Annotation } from "./lib/annotations.ts";
 import { renderFlattenedPng } from "./lib/annotationRendering.ts";
 
+// Pixelate must leave no original pixel in the PNG, over an erased area either,
+// where a block is partly transparent.
+async function checkPixelate() {
+  const canvas = document.createElement("canvas");
+  canvas.width = 120;
+  canvas.height = 90;
+  const ctx = canvas.getContext("2d")!;
+  const noise = ctx.createImageData(120, 90);
+  let seed = 1;
+  for (let i = 0; i < noise.data.length; i += 4) {
+    seed = (seed * 48271) % 2147483647;
+    noise.data.fill(seed % 2 ? 255 : 0, i, i + 3);
+    noise.data[i + 3] = 255;
+  }
+  ctx.putImageData(noise, 0, 0);
+  const base = {
+    width: 120,
+    height: 90,
+    assetUrl: canvas.toDataURL(),
+    path: "pixelate-probe.png",
+    title: "Probe",
+    mode: "region",
+  };
+  const erase: Annotation = {
+    kind: "erase",
+    id: 1,
+    points: [
+      { x: 20, y: 22 },
+      { x: 60, y: 22 },
+    ],
+    width: 14,
+    color: null,
+  };
+  const pixelate: Annotation = {
+    kind: "pixelate",
+    id: 2,
+    rect: { x: 10, y: 10, width: 70, height: 50 },
+    blockSize: 16,
+  };
+  async function originals(layer: Annotation[]) {
+    const png = await renderFlattenedPng(base, layer);
+    const image = new Image();
+    image.src = URL.createObjectURL(new Blob([png.slice()], { type: "image/png" }));
+    await image.decode();
+    URL.revokeObjectURL(image.src);
+    ctx.clearRect(0, 0, 120, 90);
+    ctx.drawImage(image, 0, 0);
+    const { data } = ctx.getImageData(10, 10, 70, 50);
+    return data.filter((v, i) => i % 4 === 0 && (v < 16 || v > 239)).length;
+  }
+  if ((await originals([])) !== 3500) throw new Error("Pixelate control failed");
+  for (const layer of [[pixelate], [erase, pixelate]]) {
+    const count = await originals(layer);
+    if (count > 0) throw new Error(`${count} original pixels under a pixelate`);
+  }
+}
+
 export async function checkPaint() {
+  await checkPixelate();
   const canvas = document.createElement("canvas");
   const ctx = canvas.getContext("2d")!;
   const image = new Image();

@@ -10,6 +10,7 @@
     Download,
     Eraser,
     FolderOpen,
+    Grid3x3,
     Hand,
     Highlighter,
     Image,
@@ -67,6 +68,7 @@
     { id: "text", label: "Text", icon: Type },
     { id: "highlight", label: "Highlight", icon: Highlighter },
     { id: "blur", label: "Blur", icon: Blend },
+    { id: "pixelate", label: "Pixelate", icon: Grid3x3 },
     { id: "erase", label: "Eraser (remove annotations)", icon: Eraser },
     { id: "erase-area", label: "Erase area (erase the screenshot)", icon: SprayCan },
     { id: "color", label: "Color picker", icon: Pipette },
@@ -1818,9 +1820,10 @@
     }
   }
 
-  /* 14 tools at full size need 660px. At the minimum window height the rail has
-     560px on macOS, where the 680px include the title bar (content 648px). */
-  @media (max-height: 760px) {
+  /* 15 tools at full size need 706px, 596px in the first step and 522px in the
+     second. The rail gets the window's content height minus 88px: 560px at the
+     minimum on macOS, where the 680px include the title bar (content 648px). */
+  @media (max-height: 794px) {
     .tool-rail {
       gap: 5px;
       padding: 8px 10px;
@@ -1828,6 +1831,16 @@
 
     .tool-rail button {
       height: 34px;
+    }
+  }
+
+  @media (max-height: 684px) {
+    .tool-rail {
+      gap: 4px;
+    }
+
+    .tool-rail button {
+      height: 30px;
     }
   }
 

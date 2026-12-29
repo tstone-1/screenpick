@@ -10,7 +10,9 @@
     type EraseStroke,
     type HighlightAnnotation,
     type PenStroke,
+    type PixelateAnnotation,
     type ShapeAnnotation,
+    PIXELATE_BLOCK_MIN,
   } from "#lib/editor.svelte.ts";
   import {
     annotationsInPaintOrder,
@@ -21,6 +23,7 @@
     CUT_SEAM_CASING_EXTRA_WIDTH,
   } from "#lib/annotations.ts";
   import { cropStyle, eraserStyle, samplePreviewStyle, selectionStyle } from "#lib/editorStyles.ts";
+  import { PixelatePreview } from "#lib/pixelatePreview.svelte.ts";
   import { suppressMiddleClickAutoscroll, targetIsEditable } from "#lib/domUtils.ts";
 
   const groups = $derived(
@@ -29,6 +32,7 @@
         ...editor.annotations,
         editor.eraseAreaDraft,
         editor.blurDraft,
+        editor.pixelateDraft,
         editor.highlightDraft,
         editor.penDraft,
         editor.arrowDraft,
@@ -36,6 +40,12 @@
       ].filter((a): a is Annotation => a !== null),
     ),
   );
+
+  const pixelatePreview = new PixelatePreview();
+  $effect(() => pixelatePreview.update(editor.document?.capture ?? null, groups.flat()));
+
+  const showCanvas = (canvas: HTMLCanvasElement) => (node: HTMLElement) =>
+    node.replaceChildren(canvas);
 
   function erasePath(points: { x: number; y: number }[]): string {
     const [first, ...rest] = points;
@@ -287,6 +297,7 @@
         class:shape-active={editor.activeTool === "shape"}
         class:highlight-active={editor.activeTool === "highlight"}
         class:blur-active={editor.activeTool === "blur"}
+        class:pixelate-active={editor.activeTool === "pixelate"}
         class:text-active={editor.activeTool === "text"}
         class:color-active={editor.activeTool === "color"}
         class:erase-active={editor.activeTool === "erase"}
@@ -410,7 +421,7 @@
                 {/each}
               </svg>
             {/if}
-            {#if group.some((a) => a.kind === "blur")}
+            {#if group.some((a) => a.kind === "blur" || a.kind === "pixelate")}
               <div class="blur-layer">
                 {#each group as annotation (annotation.id)}
                   {#if annotation.kind === "blur"}
@@ -419,6 +430,30 @@
                       class:draft={annotation.id === editor.blurDraft?.id}
                       style={`left:${annotation.rect.x * editor.document.zoom}px;top:${annotation.rect.y * editor.document.zoom}px;width:${annotation.rect.width * editor.document.zoom}px;height:${annotation.rect.height * editor.document.zoom}px;backdrop-filter:blur(${annotation.radius * editor.document.zoom}px);`}
                     ></div>
+                  {:else if annotation.kind === "pixelate"}
+                    {@const tile = pixelatePreview.tiles.get(annotation.id)}
+                    {@const fallback = `blur(${Math.max(PIXELATE_BLOCK_MIN, annotation.blockSize) * editor.document.zoom}px)`}
+                    <div
+                      class="pixelate-rect"
+                      style={`${cropStyle(annotation.rect, editor.document.zoom)}-webkit-backdrop-filter:${fallback};backdrop-filter:${fallback};`}
+                    >
+                      {#if tile}
+                        <!-- Placed by its own rect: while a drag is ahead of the
+                             drawing, the rest of the area shows the blur. -->
+                        <div
+                          class="pixelate-tile"
+                          style={cropStyle(
+                            {
+                              ...tile.rect,
+                              x: tile.rect.x - annotation.rect.x,
+                              y: tile.rect.y - annotation.rect.y,
+                            },
+                            editor.document.zoom,
+                          )}
+                          {@attach showCanvas(tile.canvas)}
+                        ></div>
+                      {/if}
+                    </div>
                   {/if}
                 {/each}
               </div>
@@ -491,7 +526,7 @@
                 stroke="none"
               />
             {/snippet}
-            {#snippet renderBlur(blur: BlurAnnotation)}
+            {#snippet renderBlur(blur: BlurAnnotation | PixelateAnnotation)}
               <rect
                 class="blur-outline"
                 x={blur.rect.x}
@@ -510,7 +545,7 @@
                 aria-hidden="true"
               >
                 {#each svgAnnotations as annotation (annotation.id)}
-                  {#if annotation.kind === "blur"}
+                  {#if annotation.kind === "blur" || annotation.kind === "pixelate"}
                     {@render renderBlur(annotation)}
                   {:else if annotation.kind === "highlight"}
                     {@render renderHighlight(annotation)}
@@ -760,6 +795,7 @@
   .image-frame.shape-active,
   .image-frame.highlight-active,
   .image-frame.blur-active,
+  .image-frame.pixelate-active,
   .image-frame.color-active {
     cursor: crosshair;
   }
@@ -895,6 +931,23 @@
 
   .blur-rect.draft {
     border: 1px dashed #6b7280;
+  }
+
+  .pixelate-rect {
+    position: absolute;
+    overflow: hidden;
+  }
+
+  .pixelate-tile {
+    position: absolute;
+  }
+
+  /* The canvas is created by the renderer, outside this component's markup. */
+  .pixelate-tile :global(canvas) {
+    display: block;
+    width: 100%;
+    height: 100%;
+    image-rendering: pixelated;
   }
 
   .selection-outline {

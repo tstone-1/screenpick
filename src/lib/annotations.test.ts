@@ -920,6 +920,12 @@ const VALID_ANNOTATIONS: Record<Annotation["kind"], Annotation> = {
     rect: { x: 4, y: 5, width: 12, height: 12 },
     radius: 6,
   },
+  pixelate: {
+    kind: "pixelate",
+    id: 9,
+    rect: { x: 4, y: 5, width: 12, height: 12 },
+    blockSize: 24,
+  },
   cut: cutSeam({ id: 8 }),
 };
 
@@ -1068,6 +1074,12 @@ describe("deserializeAnnotations", () => {
     [
       "blur with zero height",
       { ...VALID_ANNOTATIONS.blur, rect: { x: 1, y: 1, width: 2, height: 0 } },
+    ],
+    ["pixelate with a zero block", { ...VALID_ANNOTATIONS.pixelate, blockSize: 0 }],
+    ["pixelate without a block", { ...VALID_ANNOTATIONS.pixelate, blockSize: undefined }],
+    [
+      "pixelate with zero width",
+      { ...VALID_ANNOTATIONS.pixelate, rect: { x: 1, y: 1, width: 0, height: 2 } },
     ],
     ["blur without a radius", { ...VALID_ANNOTATIONS.blur, radius: undefined }],
     ["blur with a rect instead of a number", { ...VALID_ANNOTATIONS.blur, rect: 4 }],

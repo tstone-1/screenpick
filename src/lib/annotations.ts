@@ -95,6 +95,15 @@ export type BlurAnnotation = {
   radius: number;
 };
 
+// Averages the pixels under it into blocks (see canvasPixelate.ts). `blockSize`
+// is in image pixels.
+export type PixelateAnnotation = {
+  kind: "pixelate";
+  id: number;
+  rect: CropRect;
+  blockSize: number;
+};
+
 // A freehand brush that removes screenshot content (NOT a placed object like a
 // filled shape, and NOT the object eraser which deletes annotations). At export
 // it is composited at the very bottom of the stack, directly over the base
@@ -149,6 +158,7 @@ type Mark =
   | TextAnnotation
   | HighlightAnnotation
   | BlurAnnotation
+  | PixelateAnnotation
   | EraseStroke
   | CutSeamAnnotation;
 
@@ -327,6 +337,14 @@ const ANNOTATION_VALIDATORS: Record<AnnotationKind, AnnotationValidator> = {
     entry.rect.height > 0 &&
     isFiniteNumber(entry.radius) &&
     entry.radius > 0,
+  // Any positive block size: the renderer raises one below its minimum. Dropping
+  // the entry instead would drop a redaction.
+  pixelate: (entry) =>
+    isRect(entry.rect) &&
+    entry.rect.width > 0 &&
+    entry.rect.height > 0 &&
+    isFiniteNumber(entry.blockSize) &&
+    entry.blockSize > 0,
   cut: (entry) =>
     (entry.orientation === "horizontal" || entry.orientation === "vertical") &&
     isFiniteNumber(entry.position) &&
@@ -453,6 +471,9 @@ const ANNOTATION_LAYER: Record<AnnotationKind, AnnotationLayer> = {
   erase: "erase",
   cut: "cut",
   blur: "blur",
+  // The same layer as blur, so whichever of the two was added last is on top
+  // and reads the result of the other.
+  pixelate: "blur",
   highlight: "highlight",
   pen: "middle",
   arrow: "middle",
@@ -540,6 +561,7 @@ export function annotationBounds(annotation: Annotation): AnnotationBounds {
     case "highlight":
       return annotation.rect;
     case "blur":
+    case "pixelate":
       return annotation.rect;
     case "cut":
       return annotation.orientation === "horizontal"
@@ -779,6 +801,7 @@ export function annotationHitTest(
     case "highlight":
       return rectContains(expandRect(annotation.rect, tolerance), point);
     case "blur":
+    case "pixelate":
       return rectContains(expandRect(annotation.rect, tolerance), point);
     case "cut":
       return rectContains(expandRect(annotationBounds(annotation), tolerance), point);
@@ -1010,6 +1033,7 @@ export function translateAnnotation(annotation: Annotation, dx: number, dy: numb
         rect: { ...annotation.rect, x: annotation.rect.x + dx, y: annotation.rect.y + dy },
       };
     case "blur":
+    case "pixelate":
       return {
         ...annotation,
         rect: { ...annotation.rect, x: annotation.rect.x + dx, y: annotation.rect.y + dy },

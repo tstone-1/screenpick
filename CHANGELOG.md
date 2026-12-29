@@ -6,6 +6,15 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project uses [CalVer](https://calver.org/) `YY.M.MICRO` versioning
 (see [BUILD.md](BUILD.md#version-management)).
 
+## [Unreleased]
+
+### Added
+
+- **Pixelate** in the editor replaces an area with blocks of its average color.
+  The exported image, the clipboard and a dragged file hold only the blocks, and
+  the editor shows the same blocks while you work. A block is at least 16 pixels
+  wide and high, also in a small area.
+
 ## [26.12.7] - 2026-12-27
 
 ### Added

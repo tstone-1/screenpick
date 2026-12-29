@@ -145,6 +145,8 @@ ScreenPick is an open-source cross-platform screenshot, annotation, and screen u
 
 - *Blur export probe in WKWebView* - a canvas can accept `filter` and export the original pixels; run `swift tools/blur-export-probe.swift` against the dev server when changing the blur renderer.
 
+- *Pixelate is a redaction, so it is written over the pixels* - `putImageData`, no leftover strip, a block minimum in the renderer, and a stage preview made by the export renderer; test every new export path.
+
 - *macOS screen shortcut, issue #2* - 26.12.1 captured the right display in all eight cases on a Retina plus 1x setup, focus behaviour included; the measured setups.
 
 - *A full-screen window on macOS can be several windows* - Edge puts untitled toolbar strips in front of its page; `macos_window_parts.rs` joins them. How it was measured, and the live test.

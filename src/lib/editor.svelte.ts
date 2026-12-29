@@ -38,6 +38,7 @@ import {
   type HighlightAnnotation,
   type ImageAnnotation,
   type PenStroke,
+  type PixelateAnnotation,
   type Point,
   type SampledColor,
   type ShapeAnnotation,
@@ -72,6 +73,7 @@ import {
   slugifyCaptureTitle,
 } from "./editorExport";
 import { errorText } from "./errorText";
+import { PIXELATE_BLOCK_MIN } from "./canvasPixelate";
 
 export type { CaptureResult };
 export type { RecentCapture, EditorView };
@@ -84,6 +86,7 @@ export type {
   EraseStroke,
   HighlightAnnotation,
   PenStroke,
+  PixelateAnnotation,
   Point,
   ShapeAnnotation,
   ShapeKind,
@@ -91,7 +94,7 @@ export type {
 };
 // Re-exported (like slugifyCaptureTitle) so +page.svelte keeps taking its
 // editor surface from this one module rather than reaching into the store.
-export { slugifyCaptureTitle, recentThumbnailUrl };
+export { slugifyCaptureTitle, recentThumbnailUrl, PIXELATE_BLOCK_MIN };
 
 export type AnnotationStylePatch =
   | Partial<Pick<PenStroke, "color" | "width">>
@@ -99,7 +102,8 @@ export type AnnotationStylePatch =
   | Partial<Pick<ShapeAnnotation, "color" | "width" | "fill" | "fillOpacity">>
   | Partial<Pick<TextAnnotation, "color" | "fontSize" | "background" | "backgroundOpacity">>
   | Partial<Pick<HighlightAnnotation, "color" | "opacity">>
-  | Partial<Pick<BlurAnnotation, "radius">>;
+  | Partial<Pick<BlurAnnotation, "radius">>
+  | Partial<Pick<PixelateAnnotation, "blockSize">>;
 
 type SelectionDrag = {
   id: number;
@@ -163,7 +167,8 @@ const BEND_STRAIGHTEN_PX = 5;
 
 // The annotations placed by a rectangle drag. `arrow` is excluded on purpose —
 // it is a two-point drag, not a rect (see the rectangle-tools section below).
-type RectDragAnnotation = ShapeAnnotation | HighlightAnnotation | BlurAnnotation;
+type RectDragAnnotation =
+  ShapeAnnotation | HighlightAnnotation | BlurAnnotation | PixelateAnnotation;
 
 // What one rectangle tool has to supply to share the drag implementation: where
 // its draft lives, how to build one, and whether placing it selects it. The
@@ -178,7 +183,7 @@ type RectDragSpec<A extends RectDragAnnotation> = {
   makeDraft: (start: Point, id: number) => A;
   selectOnPlace: boolean;
   // Shift draws equal width and height. Only the shape tool: a square
-  // highlight or blur has no use the free drag lacks.
+  // highlight, blur or pixelate has no use the free drag lacks.
   squareWithShift: boolean;
 };
 
@@ -206,6 +211,9 @@ export const BLUR_RADIUS_MIN = 4;
 export const BLUR_RADIUS_MAX = 32;
 const BLUR_RADIUS_DEFAULT = 10;
 
+export const PIXELATE_BLOCK_MAX = 96;
+const PIXELATE_BLOCK_DEFAULT = 24;
+
 export const TEXT_FONT_SIZE_MIN = 12;
 export const TEXT_FONT_SIZE_MAX = 72;
 export const TEXT_BACKGROUND_OPACITY_MIN = 0.1;
@@ -231,6 +239,7 @@ export type Tool =
   | "shape"
   | "highlight"
   | "blur"
+  | "pixelate"
   | "text"
   | "erase"
   | "erase-area"
@@ -329,6 +338,9 @@ export class EditorState {
   blurDraft = $state<BlurAnnotation | null>(null);
   blurRadius = $state(BLUR_RADIUS_DEFAULT);
   blurDragStart = $state<Point | null>(null);
+  pixelateDraft = $state<PixelateAnnotation | null>(null);
+  pixelateBlockSize = $state(PIXELATE_BLOCK_DEFAULT);
+  pixelateDragStart = $state<Point | null>(null);
   textDraft = $state<TextAnnotation | null>(null);
   textFontSize = $state(24);
   textBackground = $state(true);
@@ -478,6 +490,8 @@ export class EditorState {
     this.highlightDragStart = null;
     this.blurDraft = null;
     this.blurDragStart = null;
+    this.pixelateDraft = null;
+    this.pixelateDragStart = null;
     this.textDraft = null;
     this.selectedAnnotationId = null;
     this.selectionDrag = null;
@@ -1337,6 +1351,10 @@ export class EditorState {
       this.cancelBlurDrag();
       return true;
     }
+    if (this.pixelateDraft) {
+      this.cancelPixelateDrag();
+      return true;
+    }
     if (this.eraserDrag) {
       this.cancelErase();
       return true;
@@ -1426,6 +1444,12 @@ export class EditorState {
         onPointerMove: (e) => this.updateBlurDrag(e),
         onPointerUp: (e) => this.finishBlurDrag(e),
         onPointerCancel: () => this.cancelBlurDrag(),
+      },
+      pixelate: {
+        onPointerDown: (e) => this.startPixelateDrag(e),
+        onPointerMove: (e) => this.updatePixelateDrag(e),
+        onPointerUp: (e) => this.finishPixelateDrag(e),
+        onPointerCancel: () => this.cancelPixelateDrag(),
       },
       erase: {
         onPointerDown: (e) => this.startErase(e),
@@ -1568,12 +1592,12 @@ export class EditorState {
     this.arrowDraft = null;
   }
 
-  // --- Rectangle tools (shape / highlight / blur) -------------------------
+  // --- Rectangle tools (shape / highlight / blur / pixelate) --------------
   //
-  // These three are one gesture with three payloads. They differ only in the
+  // These four are one gesture with four payloads. They differ only in the
   // draft they construct and whether placing one selects it; the primary-button
   // filter, pointer capture, rect normalisation, minimum-size discard, and
-  // history recording are identical, and used to be written out three times.
+  // history recording are identical.
   // `arrow` deliberately does NOT participate: it is a two-point drag with a
   // distance threshold, not a rectangle, and forcing it in here would cost more
   // than the duplication it removes.
@@ -1646,6 +1670,28 @@ export class EditorState {
         id,
         rect: { x: start.x, y: start.y, width: 0, height: 0 },
         radius: this.blurRadius,
+      }),
+      selectOnPlace: false,
+    };
+  }
+
+  #pixelateRectDrag(): RectDragSpec<PixelateAnnotation> {
+    return {
+      tool: "pixelate",
+      getDraft: () => this.pixelateDraft,
+      setDraft: (draft) => {
+        this.pixelateDraft = draft;
+      },
+      getStart: () => this.pixelateDragStart,
+      setStart: (start) => {
+        this.pixelateDragStart = start;
+      },
+      squareWithShift: false,
+      makeDraft: (start, id) => ({
+        kind: "pixelate",
+        id,
+        rect: { x: start.x, y: start.y, width: 0, height: 0 },
+        blockSize: this.pixelateBlockSize,
       }),
       selectOnPlace: false,
     };
@@ -1754,6 +1800,22 @@ export class EditorState {
 
   cancelBlurDrag() {
     this.#cancelRectDrag(this.#blurRectDrag());
+  }
+
+  startPixelateDrag(event: PointerEvent) {
+    this.#startRectDrag(this.#pixelateRectDrag(), event);
+  }
+
+  updatePixelateDrag(event: PointerEvent) {
+    this.#updateRectDrag(this.#pixelateRectDrag(), event);
+  }
+
+  finishPixelateDrag(event: PointerEvent) {
+    this.#finishRectDrag(this.#pixelateRectDrag(), event);
+  }
+
+  cancelPixelateDrag() {
+    this.#cancelRectDrag(this.#pixelateRectDrag());
   }
 
   startTextDraft(event: PointerEvent) {
@@ -1949,8 +2011,8 @@ export class EditorState {
   // color, width, opacity, ...) without an extra click. Matches the placement
   // behavior of Figma/PowerPoint. Called only by the one-shot tool finishers
   // (shape, arrow, text) on a successful commit (a too-small or empty draft
-  // never selects). The repetitive tools (pen, highlight, blur) intentionally
-  // stay armed for rapid drawing and do not call this.
+  // never selects). The repetitive tools (pen, highlight, blur,
+  // pixelate) intentionally stay armed for rapid drawing and do not call this.
   #selectPlacedAnnotation(id: number) {
     this.selectedAnnotationId = id;
     this.selectionDrag = null;
@@ -2237,6 +2299,8 @@ export class EditorState {
         return "Highlight";
       case "blur":
         return "Blur";
+      case "pixelate":
+        return "Pixelate";
       case "cut":
         return "Cut";
     }

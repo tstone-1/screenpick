@@ -33,15 +33,6 @@ On macOS, capture silently produces a black/empty image until the user grants Sc
 
 Remaining: proactive first-run onboarding *before* the first capture attempt (today the banner appears after the first denied capture / on the startup poll).
 
-### 6. Pixelate annotation tool
-Blur is implemented but pixelate is the more common redaction style for screenshots showing sensitive data (the rounded blur leaves shape hints; mosaic does not). Recommended as a separate tool rather than a mode toggle on blur, because users reach for them differently.
-
-- Implement as a new `Tool` registry entry alongside `blur`.
-- Extract and share a rect-drag controller with blur/highlight/shape as part of
-  the first pixelate commit, so a fourth rectangle tool does not add a fourth
-  copied gesture lifecycle.
-- Canvas export path renders a downsample-then-nearest-neighbor block; SVG preview renders a CSS-filter approximation.
-
 ### 7. Number / step annotation tool
 Auto-numbered circles (1, 2, 3, …) are the second most-requested annotation in tutorial workflows after arrows. Doing this by hand with the text tool is awkward.
 

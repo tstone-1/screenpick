@@ -24,6 +24,8 @@
     HIGHLIGHT_OPACITY_STEP,
     PEN_WIDTH_MAX,
     PEN_WIDTH_MIN,
+    PIXELATE_BLOCK_MAX,
+    PIXELATE_BLOCK_MIN,
     SHAPE_FILL_OPACITY_MAX,
     SHAPE_FILL_OPACITY_MIN,
     SHAPE_FILL_OPACITY_STEP,
@@ -367,6 +369,17 @@
           1,
           (value) => editor.updateSelectedAnnotation({ radius: value }, { commitHistory: false }),
         )}
+      {:else if editor.selectedAnnotation.kind === "pixelate"}
+        {@render rangeRow(
+          "Block size",
+          editor.selectedAnnotation.blockSize,
+          `${editor.selectedAnnotation.blockSize}px`,
+          PIXELATE_BLOCK_MIN,
+          PIXELATE_BLOCK_MAX,
+          1,
+          (value) =>
+            editor.updateSelectedAnnotation({ blockSize: value }, { commitHistory: false }),
+        )}
       {/if}
 
       <div class="order-actions" role="group" aria-label="Stacking order">
@@ -519,6 +532,24 @@
           bind:value={editor.blurRadius}
         />
         <small>{editor.blurRadius}px</small>
+      </label>
+    </div>
+  {/if}
+
+  {#if editor.activeTool === "pixelate"}
+    <div class="annotation-panel">
+      <p class="tool-hint">
+        Replaces the area with blocks of its average color. Use blocks larger than the letters.
+      </p>
+      <label>
+        <span>Block size</span>
+        <input
+          type="range"
+          min={PIXELATE_BLOCK_MIN}
+          max={PIXELATE_BLOCK_MAX}
+          bind:value={editor.pixelateBlockSize}
+        />
+        <small>{editor.pixelateBlockSize}px</small>
       </label>
     </div>
   {/if}

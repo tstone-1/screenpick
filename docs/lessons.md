@@ -45,8 +45,38 @@ original pixels. Start the Vite dev server and run
 `swift tools/blur-export-probe.swift` when changing the blur renderer. It
 decodes the production export and checks both sides of a black-white edge
 inside and outside the selected area. The same command runs the paint
-order and stacking checks in `src/paint-probe.ts` at 980 x 648. Vite serves
+order, pixelate and stacking checks in `src/paint-probe.ts` at 980 x 648. Vite serves
 the test module under src, while tools is outside its serving allowlist.
+
+## Pixelate is a redaction, so it is written over the pixels
+
+Blur may be approximate; pixelate is used to hide keys and names. Four things
+keep the original out of the exported file, and each looks like a detail:
+
+- Blocks are written with `putImageData`, which replaces pixels. Drawing them
+  (`fillRect`, `drawImage`) blends, and a block over a transparently erased area
+  has less than full opacity, so the original would show through.
+- The remainder of a rectangle is spread over the blocks. The usual leftover
+  strip can be one pixel wide, and its corner block one pixel: the original.
+- A rectangle smaller than one block takes its color from a whole block around
+  it. `PIXELATE_BLOCK_MIN` is a floor in the renderer, in image pixels, so a
+  stored value, a small rectangle and the display scale cannot lower it. It is
+  16 because a lowercase letter of body text is about that high at 200%.
+- The stage shows the exported blocks themselves (`pixelatePreview.svelte.ts`
+  runs the export renderer up to the last pixelate). A CSS blur in its place
+  looks unreadable where the exported blocks may not be. The blur is only the
+  state before the first blocks are ready.
+
+Pixelate shares the paint layer of blur. Of two overlapping ones the later reads
+the result of the earlier; text, arrows, shapes and highlights stay above both,
+whatever the order they were added in, so a pixelate does not hide text that was
+typed over the screenshot. A section pasted later covers it, as it covers a blur.
+
+Every way out of the editor renders through `paintFlattened`: export, batch
+export, clipboard, region copy and cut, and the saved `current.png` behind
+drag-out, reveal and copy path. `editorPixelateExport.component.test.ts` runs
+each of them; a new one belongs there. The document folder also holds the
+original as `base*.png`, by design, so that the annotation stays editable.
 
 ## macOS screen shortcut, issue #2
 

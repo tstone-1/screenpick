@@ -1,5 +1,6 @@
 import { arrowGeometry, strokeCurve } from "./strokeGeometry";
 import { blurPixels } from "./canvasBlur";
+import { pixelatePixels, pixelatePlan } from "./canvasPixelate";
 import {
   annotationsInPaintOrder,
   colorWithAlpha,
@@ -18,6 +19,7 @@ import {
   type EraseStroke,
   type HighlightAnnotation,
   type PenStroke,
+  type PixelateAnnotation,
   type ShapeAnnotation,
   type TextAnnotation,
 } from "./annotations";
@@ -104,29 +106,67 @@ async function renderFlattenedCanvas(
   capture: RecentCapture,
   annotations: Annotation[],
 ): Promise<HTMLCanvasElement> {
-  const image = await loadImage(capture.assetUrl);
+  const canvas = document.createElement("canvas");
+  const ctx = canvas.getContext("2d");
+  if (!ctx) throw new Error("Canvas 2D context unavailable.");
+  await paintFlattened(ctx, capture, annotations, loadImage);
+  return canvas;
+}
+
+async function paintFlattened(
+  ctx: CanvasRenderingContext2D,
+  capture: RecentCapture,
+  annotations: Annotation[],
+  load: typeof loadImage,
+  painted?: (annotation: Annotation) => void,
+) {
+  const image = await load(capture.assetUrl);
 
   await ensureTextFontsReady(annotations);
 
-  const canvas = document.createElement("canvas");
-  canvas.width = capture.width;
-  canvas.height = capture.height;
-  const ctx = canvas.getContext("2d");
-  if (!ctx) throw new Error("Canvas 2D context unavailable.");
-
+  ctx.canvas.width = capture.width;
+  ctx.canvas.height = capture.height;
   ctx.drawImage(image, 0, 0, capture.width, capture.height);
 
   for (const annotation of annotationsInPaintOrder(annotations)) {
     if (annotation.kind === "image" && annotation.dataUrl !== null) {
-      const image = await loadImage(annotation.dataUrl);
+      const image = await load(annotation.dataUrl);
       const { x, y, width, height } = annotation.rect;
       ctx.drawImage(image, x, y, width, height);
     } else {
       drawAnnotation(ctx, annotation);
     }
+    painted?.(annotation);
   }
+}
 
-  return canvas;
+// One pixelate annotation's blocks as the export has them, for the stage.
+export type PixelateTile = { rect: CropRect; canvas: HTMLCanvasElement };
+
+export async function renderPixelateTiles(
+  canvas: HTMLCanvasElement,
+  capture: RecentCapture,
+  annotations: Annotation[],
+  load: typeof loadImage,
+): Promise<Map<number, PixelateTile>> {
+  const ctx = canvas.getContext("2d", { willReadFrequently: true });
+  if (!ctx) throw new Error("Canvas 2D context unavailable.");
+  const tiles = new Map<number, PixelateTile>();
+  await paintFlattened(ctx, capture, annotations, load, (annotation) => {
+    if (annotation.kind !== "pixelate") return;
+    const plan = pixelatePlan(annotation.rect, annotation.blockSize, canvas);
+    if (!plan) return;
+    const { left, top, right, bottom } = plan.area;
+    const rect = { x: left, y: top, width: right - left, height: bottom - top };
+    const tile = document.createElement("canvas");
+    tile.width = rect.width;
+    tile.height = rect.height;
+    const tctx = tile.getContext("2d");
+    if (!tctx) throw new Error("Canvas 2D context unavailable.");
+    tctx.drawImage(canvas, left, top, rect.width, rect.height, 0, 0, rect.width, rect.height);
+    tiles.set(annotation.id, { rect, canvas: tile });
+  });
+  return tiles;
 }
 
 export function drawAnnotation(ctx: CanvasRenderingContext2D, annotation: Annotation) {
@@ -157,6 +197,9 @@ export function drawAnnotation(ctx: CanvasRenderingContext2D, annotation: Annota
       break;
     case "blur":
       drawBlur(ctx, annotation);
+      break;
+    case "pixelate":
+      drawPixelate(ctx, annotation);
       break;
     case "erase":
       drawErase(ctx, annotation);
@@ -380,6 +423,32 @@ function drawBlur(ctx: CanvasRenderingContext2D, blur: BlurAnnotation) {
   ctx.clip();
   ctx.drawImage(temp, sx, sy);
   ctx.restore();
+}
+
+// Redaction: nothing of the original may remain in the exported file. The blocks
+// are written with putImageData because it replaces pixels. Drawing them would
+// blend, and a block that is partly transparent (over an erased area) would let
+// the original through.
+function drawPixelate(ctx: CanvasRenderingContext2D, pixelate: PixelateAnnotation) {
+  const plan = pixelatePlan(pixelate.rect, pixelate.blockSize, ctx.canvas);
+  if (!plan) return;
+  const { area, source } = plan;
+  const pixels = ctx.getImageData(
+    source.left,
+    source.top,
+    source.right - source.left,
+    source.bottom - source.top,
+  );
+  pixelatePixels(pixels, plan);
+  ctx.putImageData(
+    pixels,
+    source.left,
+    source.top,
+    area.left - source.left,
+    area.top - source.top,
+    area.right - area.left,
+    area.bottom - area.top,
+  );
 }
 
 async function ensureTextFontsReady(annotations: Annotation[]) {
