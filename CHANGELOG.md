@@ -22,6 +22,8 @@ and this project uses [CalVer](https://calver.org/) `YY.M.MICRO` versioning
   Annotations move with the picture: text and step numbers stay readable, and
   blur and pixelate keep covering what they covered. Turning or flipping back,
   or going back to the first size, gives the original pixels again.
+- **Crop presets**: keep a crop at 1:1, 4:3, 16:9 or the proportions of the
+  screen, in every drag direction and at the edges of the image.
 
 ### Fixed
 

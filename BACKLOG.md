@@ -70,9 +70,6 @@ What is left:
 
 ## P2 — Later
 
-### 13. Aspect-ratio presets for crop
-1:1, 4:3, 16:9, current screen ratio. Drives the crop tool from `ToolProperties`.
-
 ### 14. Editable ScreenPick document format
 Today, once a capture is exported as PNG, annotations are flattened and unrecoverable. A `.screenpick` (JSON + base64 PNG, or a zip) lets users re-open and edit. Useful for iterative bug reports.
 

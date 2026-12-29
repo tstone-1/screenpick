@@ -12,6 +12,7 @@
 
   import ColorPicker from "./ColorPicker.svelte";
   import ImageTransformPanel from "./ImageTransformPanel.svelte";
+  import { CROP_PRESETS } from "#lib/cropPresets.ts";
   import {
     editor,
     BLUR_RADIUS_MAX,
@@ -71,6 +72,14 @@
 
   // A resized image leaves annotations with sizes such as 12.8.
   const pixels = (value: number) => `${Math.round(value * 10) / 10}px`;
+
+  const PRESET_TEXTS = {
+    free: { label: "Free", title: "Any proportions" },
+    "1:1": { label: "1:1", title: "Square" },
+    "4:3": { label: "4:3", title: "Keep 4:3" },
+    "16:9": { label: "16:9", title: "Keep 16:9" },
+    screen: { label: "Screen", title: "Proportions of the screen this window is on" },
+  };
 
   async function handleApplyCrop() {
     const message = await editor.applyCrop();
@@ -161,6 +170,20 @@
             ? `${Math.round(editor.cropRect.width)} × ${Math.round(editor.cropRect.height)}`
             : "Drag on image"}
         </strong>
+      </div>
+      <div class="shape-options crop-presets" role="group" aria-label="Aspect ratio">
+        {#each CROP_PRESETS as preset (preset)}
+          <button
+            class={{ active: editor.cropPreset === preset }}
+            type="button"
+            title={PRESET_TEXTS[preset].title}
+            aria-pressed={editor.cropPreset === preset}
+            disabled={editor.rebasePending}
+            onclick={() => editor.setCropPreset(preset)}
+          >
+            {PRESET_TEXTS[preset].label}
+          </button>
+        {/each}
       </div>
       <div class="crop-actions">
         <button
@@ -871,6 +894,14 @@
     color: #ffffff;
     background: #1c7c6d;
     border-color: #1c7c6d;
+  }
+
+  .crop-presets {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .crop-presets button {
+    padding: 0;
   }
 
   .tool-hint {

@@ -149,6 +149,7 @@ ScreenPick is an open-source cross-platform screenshot, annotation, and screen u
 
 - *Step numbers come from the page, not from a counter* - highest number plus one; what undo, delete, crop and an edited number do follows from that; the digits are placed by their ink.
 - *Rotate, flip and resize draw from the first image again* - one matrix for pixels and annotations, what each annotation kind does, and which rectangles are rounded outward.
+- *A crop preset constrains the drag, not the stored frame* - whole pixels inside the image, the screen's ratio and its fallback, and what a preset does after rotate and undo.
 
 - *macOS screen shortcut, issue #2* - 26.12.1 captured the right display in all eight cases on a Retina plus 1x setup, focus behaviour included; the measured setups.
 

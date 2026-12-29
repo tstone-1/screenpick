@@ -77,6 +77,7 @@ import {
 import { errorText } from "./errorText";
 import { BLUR_RADIUS_MIN } from "./canvasBlur";
 import { PIXELATE_BLOCK_MIN } from "./canvasPixelate";
+import { cropRatio, fitRatio, ratioRect, type CropPreset } from "./cropPresets";
 import {
   orientedSize,
   resizeProblem,
@@ -325,6 +326,8 @@ export class EditorState {
   cropRect = $state<CropRect | null>(null);
   cropDraft = $state<CropRect | null>(null);
   cropDragStart = $state<{ x: number; y: number } | null>(null);
+  // A setting for the next frame, not part of the document or its history.
+  cropPreset = $state<CropPreset>("free");
   cropPending = $state(false);
   regionRect = $state<CropRect | null>(null);
   regionDraft = $state<CropRect | null>(null);
@@ -1272,7 +1275,7 @@ export class EditorState {
     if (!this.cropDragStart || this.activeTool !== "crop") return;
     const point = this.#pointInImage(event);
     if (!point) return;
-    this.cropDraft = this.#rectFromPoints(this.cropDragStart, point);
+    this.cropDraft = this.#cropFromPoints(this.cropDragStart, point);
   }
 
   finishCropDrag(event: PointerEvent) {
@@ -1285,9 +1288,26 @@ export class EditorState {
       this.cropDraft = null;
       return;
     }
-    const rect = this.#rectFromPoints(start, point);
+    const rect = this.#cropFromPoints(start, point);
     this.cropRect = rect.width >= 2 && rect.height >= 2 ? rect : null;
     this.cropDraft = null;
+  }
+
+  #cropFromPoints(start: Point, end: Point): CropRect {
+    const ratio = cropRatio(this.cropPreset);
+    return ratio === null || !this.document
+      ? this.#rectFromPoints(start, end)
+      : ratioRect(start, end, this.document.capture, ratio);
+  }
+
+  // A frame on the image is fitted at once; "free" leaves it as it is.
+  setCropPreset(preset: CropPreset) {
+    if (this.rebasePending) return;
+    this.cropPreset = preset;
+    const ratio = cropRatio(preset);
+    if (!this.cropRect || ratio === null) return;
+    const rect = fitRatio(this.cropRect, ratio);
+    this.cropRect = rect.width >= 2 && rect.height >= 2 ? rect : null;
   }
 
   cancelCrop() {

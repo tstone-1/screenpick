@@ -142,6 +142,24 @@ A section copied with the region tool is not turned with the image.
 pixel of the original is recognisable in an export, and its letters are an "F",
 which shows a mirrored text.
 
+## A crop preset constrains the drag, not the stored frame
+
+`cropPresets.ts` turns a drag into a frame of the chosen ratio. The width is
+rounded down and the height to the nearest pixel, and both stay inside the image:
+`applyCrop` rounds position and size on their own, so a fraction at the edge could
+ask for one pixel too many. The frame follows the side the pointer is further along
+and stops when one of its sides reaches the edge. There are no handles; a frame is
+changed by drawing it again.
+
+- "Screen" reads `window.screen` each time, because the window can move to another
+  display. Without a usable size it is 16:9.
+- The preset is a setting of the tool. It is not saved, not part of undo, and stays
+  after a crop, rotate, flip or resize, while the frame is dropped, since it
+  was drawn on the image before. A portrait image does not turn 16:9 into 9:16.
+- Choosing a preset fits a frame that is already there, in its middle and never
+  larger. Undoing a crop brings back the exact frame of before, also when another
+  preset is chosen by then.
+
 ## macOS screen shortcut, issue #2
 
 macOS screen shortcut, issue #2 (2026-12-02). ScreenPick 26.12.1 at
