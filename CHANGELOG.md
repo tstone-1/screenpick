@@ -47,6 +47,8 @@ and this project uses [CalVer](https://calver.org/) `YY.M.MICRO` versioning
   have shared it. A blur away from the border was not affected.
 - In a window of the smallest width, the color settings no longer run out of the
   properties panel.
+- After picking a color, its preview no longer comes back when the pointer has
+  already left the image or moved on.
 
 ## [26.12.7] - 2026-12-27
 

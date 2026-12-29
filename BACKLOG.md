@@ -52,13 +52,6 @@ What remains is optional:
   system notification + log line; an in-app banner would need a new IPC command,
   i.e. a `bindings.ts` regen on macOS).
 
-### 11. Remaining test-coverage leftovers
-What is left:
-
-- Color-sample race guards (`#sampleRequestId` staleness in `editor.svelte.ts`) are untested.
-- `EditorStage` has no component-level coverage of paint-order parity with `annotationsInPaintOrder` or crop overlay geometry.
-- The main `+page.svelte` has no component harness (the picker suites are the model), so its Recent-card wiring -- e.g. cancelling a pending drag when the pointer is released -- is covered only at the `EditorState` level.
-
 ---
 
 ## P2 — Later

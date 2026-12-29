@@ -2984,7 +2984,7 @@ export class EditorState {
     if (event.button !== 0) return null;
     event.preventDefault();
     const capturePath = this.document.capture.path;
-    this.#sampleRequestId += 1;
+    const requestId = ++this.#sampleRequestId;
     const point = this.#pointInImage(event);
     if (!point) return "Could not read image coordinates.";
     try {
@@ -2992,7 +2992,8 @@ export class EditorState {
       if (this.document?.capture.path !== capturePath || this.activeTool !== "color") return null;
       this.penColor = sample.color;
       this.#rememberColor(sample.color);
-      this.colorSample = sample;
+      // The pick counts wherever the pointer is by now; its preview does not.
+      if (this.#sampleRequestId === requestId) this.colorSample = sample;
       return null;
     } catch (error) {
       return error instanceof Error ? error.message : "Color sampling failed.";
