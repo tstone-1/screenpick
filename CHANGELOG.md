@@ -50,6 +50,10 @@ and this project uses [CalVer](https://calver.org/) `YY.M.MICRO` versioning
 - A long Recent list shows 50 captures at a time, with a button for the next ones,
   and loads a thumbnail when you get near it. Point at a capture to read its full
   title and file name.
+- **Read text** copies the text in the open image, or in an area selected with
+  Rectangular selection, on Windows and macOS. The text recognition of the system
+  reads it on your computer. It gets the image as you would export it, so what is
+  blurred, pixelated or erased is not read.
 - The light theme is easier to read: text, field borders, switched-off switches
   and disabled buttons have more contrast, and every control shows the same ring
   when you reach it with the keyboard.

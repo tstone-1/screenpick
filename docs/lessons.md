@@ -843,3 +843,38 @@ only somebody who annotates a lot gets a long list. The tray menu takes the firs
   `focus()` or `scrollIntoView()`, and a body with `min-height: 680px` was 32 px higher
   than the smallest window on macOS: the whole app moved up. Nothing above the panels
   may be higher than the window.
+
+## Reading text: what the two engines need
+
+`Windows.Media.Ocr` and Vision, both on the computer, no model of our own. Linux has
+nothing comparable in the system, so `can_read_text` says no and the button is not
+shown. Measured on synthetic pictures, 2026-12-29.
+
+- **The page sends the picture, Rust takes no path.** `exportedPicture` renders it like
+  an export, with every redaction in it; the original on disk would give a blurred
+  password back. Transparent pixels are made white first, because an erased area can
+  still hold its colors. Checked with the default blur and pixelate over 14 px text at
+  100% and 200%: both engines read the lines around it and nothing of it.
+- **Text is copied by Rust, and only if the editor still shows the same picture.** The
+  webview may write to the clipboard only shortly after a click, and a large picture
+  takes seconds. The text is never logged, only its length.
+- **Windows reads one language**, the first of the user's list that has a language pack;
+  no pack gives a message that says where to add one. German umlauts and the sharp s
+  were read right with the German and with the English pack.
+- **One pass is not enough on Windows.** At its own size the engine misses most
+  one-word menu lines; at three times the size it finds them but reads code worse. So
+  the first pass decides and the second adds what it did not see: 75 wrong characters
+  over all samples instead of 133 or 131 with one pass at 1 or 2. macOS is best with one
+  pass at double size (55 against 69 at its own size) and without language correction.
+- **Most of what is left is source code**: a space around a dot, `O` for `0`, `lxl` for
+  `||`. On macOS one capital A came back as the Cyrillic letter that looks the same.
+- **Pieces**: Windows takes 10,000 pixels a side (`MaxImageDimension`) but drops most
+  words of a line wider than about 3,500. Vision has no stated limit, reads letters wrong
+  from 3,400 and nothing from about 5,000. The pieces share 600 pixels; a word at a cut
+  edge is taken from the neighbour. 500 numbered lines, 12,500 pixels high: none lost
+  or doubled on either system.
+- **Word places are not where they seem.** Windows gives them in a picture it has turned
+  by `TextAngle`, and it sees one or two degrees in a level menu. Vision read a flat
+  strip upside down until the piece was at least a quarter as high as wide.
+- **Columns** come one after the other, in the order of the engine. There is no layout
+  analysis on top of it: rows are only joined when the gap is small.

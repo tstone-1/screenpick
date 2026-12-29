@@ -91,8 +91,10 @@ qrcode = { version = "0.14", default-features = false }
 half = "2"
 scopeguard = "1"
 windows = { version = "0.62", features = [
-    "Foundation", "Graphics_Capture", "Graphics_DirectX",
+    "Foundation", "Foundation_Collections", "Graphics_Capture", "Graphics_DirectX",
     "Graphics_DirectX_Direct3D11", "Win32_Foundation",
+    # Reading text (ocr_windows.rs).
+    "Globalization", "Graphics_Imaging", "Media_Ocr", "Storage_Streams",
     "Win32_Devices_Display", "Win32_Graphics_Gdi",
     "Win32_Graphics_Direct3D", "Win32_Graphics_Direct3D11",
     "Win32_Graphics_Dxgi", "Win32_Graphics_Dxgi_Common",
@@ -116,4 +118,13 @@ objc2-app-kit = { version = "0.3.2", default-features = false, features = [
     "std", "NSApplication", "NSPasteboard", "NSResponder", "NSWindow",
     # The picture of the mouse pointer (cursor_macos.rs).
     "NSCursor", "NSGraphicsContext", "NSImage", "NSImageRep", "objc2-core-graphics",
+] }
+# Reading text (ocr_macos.rs).
+objc2-foundation = { version = "0.3.2", default-features = false, features = [
+    "std", "NSArray", "NSData", "NSDictionary", "NSEnumerator", "NSError", "NSLocale",
+    "NSObject", "NSRange", "NSString",
+] }
+objc2-vision = { version = "0.3.2", default-features = false, features = [
+    "std", "VNObservation", "VNRecognizeTextRequest", "VNRequest", "VNRequestHandler",
+    "VNTypes", "objc2-core-foundation",
 ] }

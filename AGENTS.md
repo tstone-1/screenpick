@@ -254,6 +254,10 @@ ScreenPick is an open-source cross-platform screenshot, annotation, and screen u
   local server, a URL with `?q=a,b,c` arrived intact through ShellExecute and
   not at all through explorer.
 
+## Reading text
+
+- *Reading text: what the two engines need* - the picture as exported, never a path; overlapping pieces, two passes on Windows and one at double size on macOS, with the measured errors; run `real_engine` with `--ignored` after a change.
+
 ## Command line
 
 `cli.rs` parses (pure, tested on Windows too); `run()` and `cli_capture.rs` act.

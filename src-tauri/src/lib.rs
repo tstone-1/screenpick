@@ -27,6 +27,21 @@ mod image_decode;
 #[cfg_attr(all(test, target_os = "windows"), allow(dead_code))]
 mod loupe;
 mod monitor_pairing;
+// The text recognition. Pure or without the desktop stack, so tested on Windows
+// too; the commands that call it are not. Linux has no engine for it.
+#[cfg_attr(
+    any(
+        all(test, target_os = "windows"),
+        not(any(target_os = "windows", target_os = "macos"))
+    ),
+    allow(dead_code)
+)]
+mod ocr;
+#[cfg(target_os = "macos")]
+mod ocr_macos;
+#[cfg(target_os = "windows")]
+#[cfg_attr(test, allow(dead_code))]
+mod ocr_windows;
 mod path_utils;
 mod qr;
 mod shortcut_config;
@@ -88,6 +103,8 @@ mod macos_terminate;
 mod macos_window_parts;
 #[cfg(not(all(test, target_os = "windows")))]
 mod main_window;
+#[cfg(not(all(test, target_os = "windows")))]
+mod ocr_read;
 #[cfg(not(all(test, target_os = "windows")))]
 mod picker_session;
 #[cfg(not(all(test, target_os = "windows")))]
@@ -391,6 +408,9 @@ fn specta_builder() -> Builder<tauri::Wry> {
             capture::reveal_in_dir,
             image_import::import_image,
             image_import::import_clipboard_image,
+            ocr_read::can_read_text,
+            ocr_read::read_text_in_image,
+            ocr_read::copy_text,
             capture::capture_active_window,
             capture::screen_recording_access,
             capture::open_screen_recording_settings,

@@ -19,6 +19,12 @@ use crate::picker_session::run_capture_off_ui_thread;
 /// byte into a decimal number in a string, several times the size of the file.
 pub(crate) struct ImageBytes(Vec<u8>);
 
+impl AsRef<[u8]> for ImageBytes {
+    fn as_ref(&self) -> &[u8] {
+        &self.0
+    }
+}
+
 impl<'a, R: Runtime> CommandArg<'a, R> for ImageBytes {
     fn from_command(command: CommandItem<'a, R>) -> Result<Self, InvokeError> {
         match command.message.payload() {

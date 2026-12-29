@@ -22,6 +22,7 @@
     QrCode,
     Scissors,
     Scan,
+    ScanText,
     Settings,
     Shapes,
     SprayCan,
@@ -48,6 +49,7 @@
   import { update } from "#lib/updateState.svelte.ts";
   import { imageImport } from "#lib/imageImport.svelte.ts";
   import { qrReader } from "#lib/qrReader.svelte.ts";
+  import { textReader } from "#lib/textReader.svelte.ts";
   import { listenForExit } from "#lib/shutdown.ts";
   import { suppressMiddleClickAutoscroll, targetIsEditable } from "#lib/domUtils.ts";
   import "#lib/theme.css";
@@ -453,7 +455,8 @@
       return true;
     }
     if (key !== "c") return false;
-    // Keep the native copy action for selected text (e.g. part of a QR result).
+    // Keep the native copy action for selected text (e.g. part of a QR result or
+    // of a text that was read).
     // Consume this shortcut so the capture fallback cannot claim it either.
     if (window.getSelection()?.isCollapsed === false) return true;
     event.preventDefault();
@@ -576,6 +579,7 @@
     window.addEventListener("pointerdown", maybeUnlock);
     window.addEventListener("keydown", maybeUnlock);
     editor.setupResize();
+    void textReader.checkAvailable();
     // Repopulate the Recent strip from persisted annotation documents (the editor
     // opens empty; clicking a tab loads that document with its saved annotations).
     void editor.loadPersistedDocuments();
@@ -756,6 +760,30 @@
             </div>
           </div>
         {/each}
+      </div>
+    {/if}
+
+    {#if textReader.result !== null}
+      <div class="update-notice qr-notice" role="status">
+        <div class="notice-header">
+          <ScanText size={16} />
+          <span>{textReader.result ? "Text" : "No text found"}</span>
+          <button type="button" aria-label="Dismiss text" onclick={() => textReader.dismiss()}>
+            <X size={14} />
+          </button>
+        </div>
+        {#if textReader.result}
+          <div class="qr-code">
+            <p class="qr-text">{textReader.result}</p>
+            <div class="qr-actions">
+              <button type="button" class="notice-link" onclick={() => void textReader.copy()}>
+                Copy
+              </button>
+            </div>
+          </div>
+        {:else}
+          <p>Very small or handwritten text is often not recognized.</p>
+        {/if}
       </div>
     {/if}
 
@@ -984,8 +1012,18 @@
           onclick={() => editor.document && void qrReader.readCapture(editor.document.capture.path)}
           title="Read QR codes in this capture"
         >
-          <QrCode size={17} /> <span class="action-label secondary">Read QR</span>
+          <QrCode size={17} /> <span class="action-label reader">Read QR</span>
         </button>
+        {#if textReader.available}
+          <button
+            type="button"
+            disabled={!editor.document || textReader.pending}
+            onclick={() => void textReader.read(() => editor.exportedPicture())}
+            title="Copy the text in this screenshot, or in the selection"
+          >
+            <ScanText size={17} /> <span class="action-label reader">Read text</span>
+          </button>
+        {/if}
         <button
           type="button"
           class:confirmed={copyConfirmed}
@@ -1968,7 +2006,18 @@
   /* Labels give way before the buttons do, the secondary actions first. They
      are hidden visually only, so they stay the buttons' accessible names. The
      widths are the bar's content box (36px less than its outer width): 724px
-     in the default 1280px window, which keeps every label. */
+     in the default 1280px window, which keeps all but the labels of the two
+     readers. Each step leaves the title 63px or more. */
+  @container (max-width: 871px) {
+    .action-label.reader {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+    }
+  }
+
   @container (max-width: 723px) {
     .action-label.secondary {
       position: absolute;
@@ -1979,7 +2028,7 @@
     }
   }
 
-  @container (max-width: 664px) {
+  @container (max-width: 697px) {
     .action-label {
       position: absolute;
       width: 1px;

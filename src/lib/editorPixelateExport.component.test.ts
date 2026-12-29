@@ -163,6 +163,26 @@ describe("no exported image contains a pixel from under a pixelate", () => {
     expect(survey(io.copyPngBytesToClipboard.mock.calls[0][0])).toEqual(REDACTED);
   });
 
+  it("the picture the text is read from, all of it and a selection", async () => {
+    const picture = async (state: InstanceType<typeof EditorState>) => {
+      const answer = await state.exportedPicture();
+      if (typeof answer === "string") throw new Error(answer);
+      return answer.bytes;
+    };
+    const state = open();
+    expect(survey(await picture(state))).toEqual(REDACTED);
+    const region = { x: 5, y: 30, width: 60, height: 45 };
+    state.regionRect = region;
+    // Left over from the region tool, which is not in use.
+    expect(survey(await picture(state))).toEqual(REDACTED);
+    state.activeTool = "region";
+    expect(survey(await picture(state), region)).toEqual({
+      inside: 55 * 30,
+      original: 0,
+      changedOutside: 0,
+    });
+  });
+
   it("copy and cut of a region, and the section pasted back", async () => {
     const region = { x: 5, y: 30, width: 60, height: 45 };
     const state = open();
@@ -328,6 +348,9 @@ describe("after a rotate, flip or resize", () => {
         state.regionRect = { ...size };
         await state.copyRegion(false);
         check(io.copyPngBytesToClipboard.mock.calls[1][0]);
+        const handed = await state.exportedPicture();
+        if (typeof handed === "string") throw new Error(handed);
+        check(handed.bytes);
 
         // Control: without the mark all of it is original.
         state.annotations = [];

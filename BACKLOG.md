@@ -50,9 +50,6 @@ Today, once a capture is exported as PNG, annotations are flattened and unrecove
 ### 15. Cloud upload / share link
 Imgur, S3, or a generic POST endpoint. One-click share is what makes CleanShot's free tier sticky. Scope down: ship a "POST PNG to webhook URL" first, integrate specific providers later if users ask.
 
-### 16. OCR — extract text from selection
-"Copy text from this screenshot" is a high-value workflow. macOS has Vision framework (free, accurate); Windows has Windows.Media.Ocr. Per-OS implementations behind a single `commands.ocrRegion` command.
-
 ### 22. Telemetry and crash reporting
 Sentry or a self-hosted PostHog. Opt-in. Without this, every released version is shipped blind.
 

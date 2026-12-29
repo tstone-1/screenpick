@@ -3,7 +3,7 @@
 // The wiring of the main page: the Recent cards with their pointer gestures,
 // selection and menu, the tool rail and the keys. What the actions do is tested
 // at EditorState; here it counts which one is called, and when.
-import { clearMocks, mockConvertFileSrc } from "@tauri-apps/api/mocks";
+import { clearMocks, mockConvertFileSrc, mockIPC } from "@tauri-apps/api/mocks";
 import { cleanup, fireEvent, render } from "@testing-library/svelte";
 import { tick } from "svelte";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
@@ -14,6 +14,7 @@ import { capture as orchestration } from "./captureOrchestration.svelte";
 import { editor, type RecentCapture } from "./editor.svelte";
 import { confirmDiscard } from "./editorCommands";
 import { statusLine } from "./statusLine.svelte";
+import { textReader } from "./textReader.svelte";
 import { update } from "./updateState.svelte";
 
 vi.mock("./shutdown", () => ({ listenForExit: () => () => {} }));
@@ -37,6 +38,7 @@ beforeEach(async () => {
   vi.spyOn(update, "loadTransition").mockResolvedValue(undefined);
   vi.spyOn(update, "scheduleStartupCheck").mockReturnValue(() => {});
   vi.spyOn(update, "listenForTrayChecks").mockReturnValue(() => {});
+  vi.spyOn(commands, "canReadText").mockResolvedValue(true);
   vi.spyOn(commands, "setTrayRecents").mockResolvedValue({ status: "ok", data: null });
   vi.spyOn(commands, "createDocument").mockResolvedValue({ status: "error", error: "no disk" });
   // The newest is first in the list: three, two, one.
@@ -66,6 +68,8 @@ const card = (title: string) =>
   )!;
 const selected = () =>
   [...document.querySelectorAll(".recent-item.selected strong")].map((entry) => entry.textContent);
+const readTextButton = () =>
+  document.querySelector<HTMLButtonElement>("button[title^='Copy the text']");
 const status = () => document.querySelector(".status-message")!.textContent.trim();
 const titles = (captures: RecentCapture[]) => captures.map((entry) => entry.title);
 
@@ -310,5 +314,33 @@ describe("the tools and keys", () => {
     expect(editor.annotations).toHaveLength(0);
     await fireEvent.keyDown(document.body, { key: "z", ctrlKey: true });
     expect(editor.annotations).toHaveLength(1);
+  });
+});
+
+describe("the Read text button", () => {
+  afterEach(() => textReader.dismiss());
+
+  it("reads what the editor would export and shows the text", async () => {
+    vi.spyOn(commands, "copyText").mockResolvedValue({ status: "ok", data: null });
+    vi.spyOn(editor, "exportedPicture").mockResolvedValue({
+      bytes: new Uint8Array([1]),
+      isCurrent: () => true,
+    });
+    mockIPC((command) => (command === "read_text_in_image" ? "first\nsecond" : null));
+    await vi.waitFor(() => expect(readTextButton()).not.toBeNull());
+    await fireEvent.click(readTextButton()!);
+    await vi.waitFor(() =>
+      expect(document.querySelector(".qr-text")?.textContent).toBe("first\nsecond"),
+    );
+    expect(status()).toBe("Text copied to the clipboard.");
+    await fireEvent.click(document.querySelector("button[aria-label='Dismiss text']")!);
+    expect(document.querySelector(".qr-text")).toBeNull();
+  });
+
+  it("is not there on a system without text recognition", async () => {
+    vi.mocked(commands.canReadText).mockResolvedValue(false);
+    await textReader.checkAvailable();
+    await tick();
+    expect(readTextButton()).toBeNull();
   });
 });

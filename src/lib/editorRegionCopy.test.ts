@@ -12,10 +12,11 @@ vi.mock("./editorCommands", () => ({
 }));
 vi.mock("./annotationRendering", async (original) => ({
   ...(await original<typeof import("./annotationRendering")>()),
+  renderFlattenedPng: vi.fn(),
   renderSelectionPng: vi.fn(),
 }));
 const { EditorState } = await import("./editor.svelte");
-const { renderSelectionPng } = await import("./annotationRendering");
+const { renderFlattenedPng, renderSelectionPng } = await import("./annotationRendering");
 const { copyPngBytesToClipboard } = await import("./editorCommands");
 
 const rect = { x: 10, y: 20, width: 30, height: 40 };
@@ -119,5 +120,48 @@ describe("copying a large selection", () => {
 
     expect(state.annotations).toHaveLength(1);
     expect(state.historyPast).toEqual([]);
+  });
+});
+
+describe("the picture handed out for reading its text", () => {
+  const bytes = new Uint8Array([7]);
+  async function picture(state: InstanceType<typeof EditorState>) {
+    const answer = await state.exportedPicture();
+    if (typeof answer === "string") throw new Error(answer);
+    return answer;
+  }
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    vi.mocked(renderFlattenedPng).mockResolvedValue(bytes);
+    vi.mocked(renderSelectionPng).mockResolvedValue("data:image/png;base64,AQID");
+  });
+
+  it("is the selection of the region tool, else the whole picture", async () => {
+    const state = setup();
+    expect((await picture(state)).bytes).toEqual(new Uint8Array([1, 2, 3]));
+    expect(vi.mocked(renderSelectionPng).mock.calls[0][2]).toEqual(rect);
+    state.activeTool = "arrow";
+    expect((await picture(state)).bytes).toBe(bytes);
+  });
+
+  it("is out of date once the picture was edited, replaced or closed", async () => {
+    const state = setup();
+    const first = await picture(state);
+    expect(first.isCurrent()).toBe(true);
+    state.annotations = [
+      { kind: "blur", id: 1, radius: 8, rect: { x: 1, y: 1, width: 20, height: 20 } },
+    ];
+    expect(first.isCurrent()).toBe(false);
+    const second = await picture(state);
+    expect(second.isCurrent()).toBe(true);
+    state.openCapture({ ...state.document!.capture, title: "Other", path: "/other.png" });
+    state.annotations = [];
+    expect(first.isCurrent()).toBe(false);
+    expect(second.isCurrent()).toBe(false);
+  });
+
+  it("is refused without a document", async () => {
+    expect(await new EditorState().exportedPicture()).toBe("No screenshot to read.");
   });
 });

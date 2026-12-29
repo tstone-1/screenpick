@@ -50,6 +50,7 @@ import {
 import {
   arrowGeometry as buildArrowGeometry,
   measureTextWidth,
+  renderFlattenedPng,
   renderSelectionPng,
   strokePath as buildStrokePath,
   textStyle as buildTextStyle,
@@ -108,6 +109,9 @@ export type {
 // Re-exported (like slugifyCaptureTitle) so +page.svelte keeps taking its
 // editor surface from this one module rather than reaching into the store.
 export { slugifyCaptureTitle, recentThumbnailUrl, BLUR_RADIUS_MIN, PIXELATE_BLOCK_MIN };
+
+// A picture as an export would hand it out, and whether the editor still shows it.
+export type ExportedPicture = { bytes: Uint8Array; isCurrent: () => boolean };
 
 export type AnnotationStylePatch =
   | Partial<Pick<PenStroke, "color" | "width">>
@@ -200,6 +204,10 @@ type RectDragSpec<A extends RectDragAnnotation> = {
   // highlight, blur or pixelate has no use the free drag lacks.
   squareWithShift: boolean;
 };
+
+function bytesOfDataUrl(dataUrl: string): Uint8Array {
+  return Uint8Array.from(atob(dataUrl.split(",")[1]), (c) => c.charCodeAt(0));
+}
 
 // The document store takes 8 MiB of annotation JSON; the rest is for its envelope.
 function annotationsFit(annotations: Annotation[]): boolean {
@@ -1140,6 +1148,27 @@ export class EditorState {
     }
   }
 
+  // The picture for reading its text: the selection if there is one, else all of
+  // it, as an export would hand it out, so a redaction holds here too. A string
+  // says why there is none.
+  async exportedPicture(): Promise<ExportedPicture | string> {
+    if (!this.document) return "No screenshot to read.";
+    const capture = this.#exportSourceFor(this.document.capture);
+    const error = this.#handoffError(capture);
+    if (error) return error;
+    const annotations = [...this.annotations];
+    const before = JSON.stringify(annotations);
+    const rect = this.activeTool === "region" && this.regionRect ? { ...this.regionRect } : null;
+    const bytes = rect
+      ? bytesOfDataUrl(await renderSelectionPng(capture, annotations, rect))
+      : await renderFlattenedPng(capture, annotations);
+    return {
+      bytes,
+      isCurrent: () =>
+        this.document?.capture.path === capture.path && JSON.stringify(this.annotations) === before,
+    };
+  }
+
   startRegionDrag(event: PointerEvent) {
     if (!this.document || this.activeTool !== "region" || event.button !== 0 || this.regionPending)
       return;
@@ -1192,8 +1221,7 @@ export class EditorState {
     this.regionPending = true;
     try {
       const dataUrl = await renderSelectionPng(capture, annotations, rect);
-      const bytes = Uint8Array.from(atob(dataUrl.split(",")[1]), (c) => c.charCodeAt(0));
-      const result = await copyPngBytesToClipboard(bytes);
+      const result = await copyPngBytesToClipboard(bytesOfDataUrl(dataUrl));
       if (result.status === "error") return result.error || "Could not copy selection.";
       this.regionClipboard = { rect, dataUrl };
       // Embedded pixels count toward the document store's 8 MiB JSON limit.

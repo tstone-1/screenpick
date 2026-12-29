@@ -64,9 +64,19 @@ export function copyPngBytesToClipboard(bytes: Uint8Array): CommandResult<null> 
 // would be written out as decimal numbers in JSON. The generated
 // `commands.importImage` has no way to say that, hence the direct invoke with
 // the same result shape as the generated commands.
-export async function importImage(bytes: Uint8Array): CommandResult<CaptureResult> {
+export function importImage(bytes: Uint8Array): CommandResult<CaptureResult> {
+  return invokeWithBytes("import_image", bytes);
+}
+
+// Read the text in a PNG with the system's text recognition. Sent like
+// `importImage`.
+export function readTextInImage(bytes: Uint8Array): CommandResult<string> {
+  return invokeWithBytes("read_text_in_image", bytes);
+}
+
+async function invokeWithBytes<T>(command: string, bytes: Uint8Array): CommandResult<T> {
   try {
-    return { status: "ok", data: await invoke<CaptureResult>("import_image", bytes) };
+    return { status: "ok", data: await invoke<T>(command, bytes) };
   } catch (error) {
     if (typeof error === "string") return { status: "error", error };
     throw error;

@@ -31,6 +31,10 @@ it. It contacts GitHub to check for updates and download an update you choose to
 - **QR reader** - drag around a QR code on screen (or use Read QR in the
   editor) to copy its text; links get an Open button and never open by
   themselves.
+- **Read text** - copy the text in the open image, or in an area you select with
+  Rectangular selection. The text recognition of Windows or macOS reads it on your
+  computer, in the languages of your system. It gets the image as you would export
+  it: what is blurred, pixelated or erased is not read.
 - **Open images you already have** - drop image files (PNG, JPEG, GIF, WebP,
   BMP or TIFF) on the window, or press Ctrl/Cmd+V to open the image on the
   clipboard. ScreenPick works on a copy; your file stays as it is.
@@ -185,7 +189,7 @@ The committer, reviewer and release approver is
 ### Privacy
 
 ScreenPick has no account, no analytics and no telemetry, and it uploads no
-capture. Update checks and downloads use
+capture; reading text and QR codes happens on your computer. Update checks and downloads use
 HTTPS requests to GitHub, which carry the connection's IP address and
 request metadata and is covered by GitHub's
 [privacy statement](https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement).

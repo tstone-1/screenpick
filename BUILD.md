@@ -886,6 +886,10 @@ entirely, and its clippy line lacked `--all-targets -- -D warnings`).
       `cargo test --manifest-path src-tauri/Cargo.toml export_typescript_bindings` with
       `BINDINGS_UPDATE=1` first to regenerate `src/lib/bindings.ts`, commit that, then
       re-run without the env var to confirm it's back in sync.
+- [ ] After a change to the text recognition (`src-tauri/src/ocr*.rs`): `cargo test
+      --manifest-path src-tauri/Cargo.toml --locked real_engine -- --ignored`, on
+      Windows and on macOS. The default run leaves these two tests out, because a CI
+      machine may have no language pack.
 - [ ] Manually smoke-tested via `npm run tauri dev`.
 - [ ] **Windows signing rehearsed, if anything it depends on changed** since the
       last signed release: `SSIGN_REV`, `tools/sign-windows.*`,
