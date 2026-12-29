@@ -56,9 +56,6 @@ Imgur, S3, or a generic POST endpoint. One-click share is what makes CleanShot's
 ### 18. Recent-captures persistence + management
 Remaining: pagination and search by filename for the Recent strip.
 
-### 19. Color palette / swatches
-The color picker now keeps auto-recents in the `ToolProperties` panel. Remaining gap: a saved/pinned palette for colors users want to keep across sessions.
-
 ### 22. Telemetry and crash reporting
 Sentry or a self-hosted PostHog. Opt-in. Without this, every released version is shipped blind.
 

@@ -218,6 +218,7 @@ ScreenPick is an open-source cross-platform screenshot, annotation, and screen u
 ## Colors and themes
 
 - *Every color of the interface has a role in `theme.css` or `overlay.css`* - no color in a `.svelte` file, overlays never load the theme, a new pair needs a contrast line, and the native window has its own copy of the background.
+- *Saved colors are settings, recent colors are not* - one notation, refused twice, 12 at most in Rust and in the page; removing one never chooses it, because choosing recolors the selected annotation.
 
 ## Editing a placed text
 

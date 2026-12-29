@@ -12,6 +12,7 @@
 
   import ColorPicker from "./ColorPicker.svelte";
   import ImageTransformPanel from "./ImageTransformPanel.svelte";
+  import SavedColors from "./SavedColors.svelte";
   import { CROP_PRESETS } from "#lib/cropPresets.ts";
   import {
     editor,
@@ -713,7 +714,9 @@
         <strong>{editor.penColor}</strong>
       </div>
       <button type="button" onclick={() => void handleCopyColor()}> Copy hex </button>
+      <SavedColors current={editor.penColor} onpick={(color) => (editor.penColor = color)} />
       {#if editor.recentColors.length > 0}
+        <span class="caption" aria-hidden="true">Recent</span>
         <div class="swatches" aria-label="Recent sampled colors">
           {#each editor.recentColors as color (color)}
             <button
@@ -979,6 +982,12 @@
     width: 16px;
     height: 16px;
     accent-color: var(--accent-line);
+  }
+
+  .caption {
+    font-size: 11px;
+    line-height: 1;
+    color: var(--text-muted);
   }
 
   .annotation-panel .swatches {

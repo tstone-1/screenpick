@@ -6,6 +6,7 @@
   // call sites can pass a value/change target for selected annotations.
   import { normalizeHexColor } from "#lib/annotations.ts";
   import { editor, PEN_COLORS } from "#lib/editor.svelte.ts";
+  import SavedColors from "./SavedColors.svelte";
 
   type ColorPickerProps = {
     label: string;
@@ -72,7 +73,10 @@
     </label>
   </div>
 
+  <SavedColors current={currentColor} onpick={applyColor} />
+
   {#if editor.recentColors.length > 0}
+    <span class="caption" aria-hidden="true">Recent</span>
     <div class="swatches recent" aria-label="Recent colors">
       {#each editor.recentColors as color (color)}
         <button
@@ -111,6 +115,12 @@
     display: grid;
     grid-template-columns: minmax(0, 1fr);
     gap: 8px;
+  }
+
+  .caption {
+    font-size: 11px;
+    line-height: 1;
+    color: var(--text-muted);
   }
 
   .swatches {

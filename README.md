@@ -38,7 +38,8 @@ it. It contacts GitHub to check for updates and download an update you choose to
   numbered steps, highlighter, blur, pixelate, crop (free or at fixed proportions),
   cut, rotate, flip, and resize, with undo/redo, pan, and zoom. Double-click a
   placed text to change it. Hold Shift to
-  lock an arrow to 45-degree steps or to draw a square or circle.
+  lock an arrow to 45-degree steps or to draw a square or circle. Save the colors
+  you use often; every tool offers them.
 - **Global shortcuts** — trigger any capture mode from anywhere without focusing
   the app; shortcuts are configurable in Settings.
 - **Clipboard & file export** — copy the result straight to the clipboard or save

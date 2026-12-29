@@ -129,6 +129,7 @@ export type CaptureSettings_Deserialize = {
 	checkForUpdatesOnStartup?: boolean,
 	lastRunVersion?: string | null,
 	shortcutOverrides?: { [key in string]: string[] },
+	savedColors?: string[],
 };
 
 export type CaptureSettings_Serialize = {
@@ -144,6 +145,7 @@ export type CaptureSettings_Serialize = {
 	checkForUpdatesOnStartup: boolean,
 	lastRunVersion: string | null,
 	shortcutOverrides: { [key in string]: string[] },
+	savedColors: string[],
 };
 
 export type CaptureShortcut = string;

@@ -29,6 +29,10 @@ const MAX_SETTINGS_BYTES: u64 = 256 * 1024;
 /// one mutator, `remember_capture_file`.
 const TRUSTED_CAPTURE_FILES_CAP: usize = 512;
 
+/// Three rows of the properties panel at its smallest width. The panel stops at
+/// the same number (SAVED_COLORS_MAX in settingsState.svelte.ts).
+const SAVED_COLORS_MAX: usize = 12;
+
 #[derive(Serialize, Deserialize, Clone, Debug, Type)]
 #[serde(rename_all = "camelCase")]
 pub(crate) struct CaptureSettings {
@@ -60,6 +64,8 @@ pub(crate) struct CaptureSettings {
     pub(crate) last_run_version: Option<String>,
     #[serde(default)]
     pub(crate) shortcut_overrides: HashMap<String, Vec<String>>,
+    #[serde(default)]
+    pub(crate) saved_colors: Vec<String>,
 }
 
 fn default_version() -> u32 {
@@ -93,6 +99,7 @@ impl Default for CaptureSettings {
             check_for_updates_on_startup: true,
             last_run_version: None,
             shortcut_overrides: HashMap::new(),
+            saved_colors: Vec::new(),
         }
     }
 }
@@ -421,8 +428,41 @@ fn preserve_backend_owned_fields(
     incoming
 }
 
+// `#rrggbb` in lower case, as normalizeHexColor in annotations.ts writes it.
+fn normalized_color(color: &str) -> Option<String> {
+    let color = color.trim();
+    let digits = color
+        .strip_prefix('#')
+        .unwrap_or(color)
+        .to_ascii_lowercase();
+    if !digits.bytes().all(|byte| byte.is_ascii_hexdigit()) {
+        return None;
+    }
+    match digits.len() {
+        3 => Some(digits.chars().fold(String::from("#"), |mut full, digit| {
+            full.extend([digit, digit]);
+            full
+        })),
+        6 => Some(format!("#{digits}")),
+        _ => None,
+    }
+}
+
+// The file can be edited by hand, so one color can be in it twice, in two
+// notations. The first one keeps its place.
+fn sanitized_colors(colors: Vec<String>) -> Vec<String> {
+    let mut result = Vec::new();
+    for color in colors.iter().filter_map(|color| normalized_color(color)) {
+        if result.len() < SAVED_COLORS_MAX && !result.contains(&color) {
+            result.push(color);
+        }
+    }
+    result
+}
+
 fn sanitize_settings(mut settings: CaptureSettings) -> CaptureSettings {
     settings.capture_delay_seconds = offered_delay(settings.capture_delay_seconds);
+    settings.saved_colors = sanitized_colors(settings.saved_colors);
     settings.shortcut_overrides = settings
         .shortcut_overrides
         .into_iter()
@@ -859,6 +899,32 @@ mod tests {
             };
             assert_eq!(sanitize_settings(settings).capture_delay_seconds, used);
         }
+    }
+
+    #[test]
+    fn sanitize_settings_keeps_each_saved_color_once_in_one_notation() {
+        let settings: CaptureSettings = serde_json::from_str(
+            r##"{"savedColors": ["#D73535", " abc ", "#aabbcc", "d73535", "", "red", "#12345", "#\u00e4\u00e4\u00e4", "#000"]}"##,
+        )
+        .unwrap();
+        assert_eq!(
+            sanitize_settings(settings).saved_colors,
+            ["#d73535", "#aabbcc", "#000000"]
+        );
+
+        let many = CaptureSettings {
+            saved_colors: (0..20).map(|n| format!("#0000{n:02}")).collect(),
+            ..CaptureSettings::default()
+        };
+        let kept = sanitize_settings(many).saved_colors;
+        assert_eq!(kept.len(), super::SAVED_COLORS_MAX);
+        assert_eq!(kept[0], "#000000");
+    }
+
+    #[test]
+    fn a_settings_file_without_saved_colors_still_loads() {
+        let settings: CaptureSettings = serde_json::from_str("{}").unwrap();
+        assert!(settings.saved_colors.is_empty());
     }
 
     #[test]

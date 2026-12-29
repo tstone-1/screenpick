@@ -29,10 +29,14 @@ import { pickDirectory } from "./editorCommands";
 import { errorText } from "./errorText";
 import { statusLine } from "./statusLine.svelte";
 import { acceleratorKey } from "./shortcutRecording";
+import { normalizeHexColor } from "./annotations";
 
 // The delays Rust accepts (CAPTURE_DELAYS in capture_delay.rs); it replaces any
 // other value by the default.
 export const CAPTURE_DELAYS = [3, 5, 10];
+
+// As in settings.rs, which drops what is above it.
+export const SAVED_COLORS_MAX = 12;
 
 const defaultSettings: CaptureSettings = {
   saveDirectory: null,
@@ -45,6 +49,7 @@ const defaultSettings: CaptureSettings = {
   closeToTray: false,
   checkForUpdatesOnStartup: true,
   shortcutOverrides: {},
+  savedColors: [],
 };
 
 // Platform check for both halves of the app: the shortcut editor renders macOS
@@ -319,6 +324,41 @@ export class SettingsState {
     await this.#enqueueSettingsTask(async () => {
       this.settings = { ...this.settings, captureDelaySeconds: seconds };
       await this.#saveAndApplySettings();
+    });
+  }
+
+  get savedColors(): string[] {
+    return this.settings.savedColors ?? [];
+  }
+
+  // The checks are part of the queued task: a second press while the first one
+  // is being written has to see its color. Rust sanitizes the list again, but
+  // silently, and here the user gets to know why nothing happened.
+  async saveColor(input: string) {
+    await this.#enqueueSettingsTask(async () => {
+      const color = normalizeHexColor(input);
+      if (!color) return;
+      const saved = this.savedColors;
+      if (saved.includes(color)) {
+        statusLine.set(`${color} is already saved.`);
+        return;
+      }
+      if (saved.length >= SAVED_COLORS_MAX) {
+        statusLine.set(`Up to ${SAVED_COLORS_MAX} colors can be saved. Remove one first.`);
+        return;
+      }
+      this.settings = { ...this.settings, savedColors: [...saved, color] };
+      if (await this.#saveAndApplySettings()) statusLine.set(`${color} saved.`);
+    });
+  }
+
+  async removeSavedColor(color: string) {
+    await this.#enqueueSettingsTask(async () => {
+      const saved = this.savedColors.filter((entry) => entry !== color);
+      if (saved.length === this.savedColors.length) return;
+      this.settings = { ...this.settings, savedColors: saved };
+      if (await this.#saveAndApplySettings())
+        statusLine.set(`${color} removed from the saved colors.`);
     });
   }
 

@@ -790,3 +790,23 @@ change, so the preference reaches the page without one.
 - **Look at a white and at a dark screenshot in both themes.** `--stage-frame` is the
   only thing that shows where a dark screenshot ends on the dark canvas; the shadow
   does not do it.
+
+## Saved colors are settings, recent colors are not
+
+The recent colors live in the editor and end with the session. The saved ones are
+`savedColors` in the settings file (since 2026-12-29), so they take the way of every
+setting: through the queue in `settingsState.svelte.ts`, back when the write fails.
+
+- **One notation, `#rrggbb` in lower case.** The page normalizes and says why it
+  refuses (`#aabbcc is already saved.`); Rust normalizes, drops duplicates and
+  what is no color, and cuts the list again without a word, for a file edited by hand.
+  Both stop at 12: three rows of the panel at 980 x 648. A test compares the number.
+- **The check for a duplicate runs inside the queued task**, not at the click, or a
+  second press during the first write would save the color twice.
+- **Removing has a button of its own on each color.** One switch for "save or remove the
+  current color" would need no small button, but a color has to be the current one
+  for that, and choosing it recolors the selected annotation. Delete and Backspace on a
+  focused color remove it and must not reach the page, where they delete the annotation.
+- **After a removal the focus goes to the color that takes the place.** The pressed
+  button is gone, also when the write fails and the color comes back.
+- The preset colors can be saved too. Somebody may want their own set in one place.

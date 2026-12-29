@@ -40,6 +40,9 @@ and this project uses [CalVer](https://calver.org/) `YY.M.MICRO` versioning
   emptied text is removed. Each change is one undo step.
 - **Dark theme**: ScreenPick follows the light or dark setting of the system, also
   while it is running. Captures, annotations and what you export do not change.
+- **Saved colors**: the plus button in the color settings keeps the current color for
+  every tool and for the next start, up to 12 of them. Point at a saved color, or
+  reach it with the keyboard, to remove it.
 - The light theme is easier to read: text, field borders, switched-off switches
   and disabled buttons have more contrast, and every control shows the same ring
   when you reach it with the keyboard.
