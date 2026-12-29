@@ -1,4 +1,7 @@
-use std::sync::Mutex;
+use std::{
+    sync::{Mutex, MutexGuard},
+    time::{Duration, Instant},
+};
 
 use serde::{Deserialize, Serialize};
 use specta::Type;
@@ -14,6 +17,7 @@ use crate::capture::{
 };
 use crate::cursor::CursorSnapshot;
 use crate::errors::error_message;
+use crate::loupe::{LoupePixels, LoupeSnapshot, SnapshotSlot};
 use crate::picker_session::{
     emit_capture_cancelled, finish_capture, finish_picker, hide_before_capture, place_overlay,
     run_capture_off_ui_thread, PickerSession,
@@ -21,6 +25,14 @@ use crate::picker_session::{
 use crate::qr_scan::{emit_qr_scan_outcome, QrScanResult};
 
 const REGION_WINDOW: &str = "region-selector";
+
+// The main window has to be gone from the screen before the picture for the
+// loupe is taken, as before a capture.
+const MAIN_WINDOW_SETTLE: Duration = Duration::from_millis(180);
+// How long a loaded overlay stays hidden for that picture. After this it is shown
+// without a loupe: the selection matters more.
+const SNAPSHOT_LIMIT: Duration = Duration::from_millis(600);
+const SNAPSHOT_POLL: Duration = Duration::from_millis(10);
 
 /// What a finished region selection is for. The overlay is the same for both
 /// and does not know which one it serves; the session records it at start and
@@ -43,6 +55,8 @@ pub(crate) struct RegionPickerSession {
     /// in between (e.g. a hot-plug changed the "primary" monitor).
     target_monitor_id: Mutex<Option<u32>>,
     purpose: Mutex<RegionPurpose>,
+    /// The picture the loupe reads. In memory only, and gone with the session.
+    snapshot: Mutex<SnapshotSlot<LoupeSnapshot>>,
 }
 
 impl RegionPickerSession {
@@ -51,6 +65,12 @@ impl RegionPickerSession {
     // resolving invisibly through pseudo-inheritance.
     fn session(&self) -> &PickerSession {
         &self.session
+    }
+
+    fn snapshot(&self) -> MutexGuard<'_, SnapshotSlot<LoupeSnapshot>> {
+        self.snapshot
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner())
     }
 
     fn set_target_monitor(&self, id: Option<u32>) {
@@ -115,6 +135,7 @@ pub(crate) fn begin_region_selection(
     app.state::<RegionPickerSession>()
         .session()
         .close_existing(&app, REGION_WINDOW);
+    app.state::<RegionPickerSession>().snapshot().clear();
 
     let primary = primary_monitor()?;
     let monitor_id = primary.id().ok();
@@ -125,7 +146,11 @@ pub(crate) fn begin_region_selection(
     let position = *tauri_primary.position();
     let size = *tauri_primary.size();
 
+    let mut settle = Duration::ZERO;
     if let Some(window) = app.get_webview_window("main") {
+        if window.is_visible().unwrap_or(true) {
+            settle = MAIN_WINDOW_SETTLE;
+        }
         let _ = window.hide();
     }
 
@@ -134,10 +159,73 @@ pub(crate) fn begin_region_selection(
     session_state.set_purpose(purpose);
     session_state.session().set_pointer(pointer);
     session_state.session().record(id);
+    match purpose {
+        RegionPurpose::Capture => {
+            session_state.snapshot().expect(id);
+            let app = app.clone();
+            let reported_scale = tauri_primary.scale_factor();
+            tauri::async_runtime::spawn_blocking(move || {
+                std::thread::sleep(settle);
+                let snapshot = loupe_snapshot(monitor_id, reported_scale)
+                    .inspect_err(|err| log::warn!("no picture for the loupe: {err}"))
+                    .ok();
+                app.state::<RegionPickerSession>()
+                    .snapshot()
+                    .fill(id, snapshot);
+            });
+        }
+        // A QR code is framed roughly; its overlay opens without the wait.
+        RegionPurpose::QrScan => session_state.snapshot().clear(),
+    }
 
     tauri::async_runtime::spawn(create_region_window(app.clone(), id, position, size));
 
     Ok(())
+}
+
+fn loupe_snapshot(monitor_id: Option<u32>, reported_scale: f64) -> Result<LoupeSnapshot, String> {
+    let monitor = resolve_target_monitor(monitor_id)?;
+    let desktop_size = (
+        monitor.width().map_err(error_message)?,
+        monitor.height().map_err(error_message)?,
+    );
+    let image = crate::capture_backend::monitor_image(&monitor)?;
+    Ok(LoupeSnapshot {
+        image,
+        css_to_desktop: region_coordinate_scale_factor(preferred_region_scale(
+            &monitor,
+            reported_scale,
+        )),
+        desktop_size,
+    })
+}
+
+/// Show the loaded overlay once the picture for the loupe is there. The picture
+/// must not show the overlay, so one that comes later is not used.
+async fn show_after_snapshot(app: AppHandle, id: u32, window: tauri::WebviewWindow) {
+    let deadline = Instant::now() + SNAPSHOT_LIMIT;
+    while app.state::<RegionPickerSession>().snapshot().is_awaited(id) && Instant::now() < deadline
+    {
+        tokio::time::sleep(SNAPSHOT_POLL).await;
+    }
+    let session = app.state::<RegionPickerSession>();
+    session.snapshot().stop_waiting(id);
+    // Cancelled or replaced meanwhile: its window is being closed.
+    if session.session().is_current(id) {
+        let _ = window.show();
+        let _ = window.set_focus();
+    }
+}
+
+// The pixels around a point of the overlay, for its loupe. `None` when there is
+// no picture; there will be none later in this selection either.
+#[tauri::command]
+#[specta::specta]
+pub(crate) fn loupe_pixels(app: AppHandle, x: f64, y: f64, radius: u32) -> Option<LoupePixels> {
+    let session = app.state::<RegionPickerSession>();
+    let id = session.session().current()?;
+    let pixels = session.snapshot().get(id)?.around(x, y, radius);
+    pixels
 }
 
 async fn create_region_window(
@@ -146,6 +234,7 @@ async fn create_region_window(
     position: PhysicalPosition<i32>,
     size: PhysicalSize<u32>,
 ) {
+    let app_for_load = app.clone();
     let window = match WebviewWindowBuilder::new(
         &app,
         REGION_WINDOW,
@@ -159,10 +248,9 @@ async fn create_region_window(
     .skip_taskbar(true)
     .focused(false)
     .visible(false)
-    .on_page_load(|window, payload| {
+    .on_page_load(move |window, payload| {
         if matches!(payload.event(), PageLoadEvent::Finished) {
-            let _ = window.show();
-            let _ = window.set_focus();
+            tauri::async_runtime::spawn(show_after_snapshot(app_for_load.clone(), id, window));
         }
     })
     .build()
@@ -253,6 +341,7 @@ fn end_region_session(app: &AppHandle, expected_id: Option<u32>) -> bool {
     let ended = session.session().end(app, REGION_WINDOW, expected_id);
     if ended {
         session.set_target_monitor(None);
+        session.snapshot().clear();
     }
     ended
 }
@@ -264,6 +353,7 @@ fn finish_region_session(app: &AppHandle, expected_id: Option<u32>) -> bool {
         .end_without_restore(app, REGION_WINDOW, expected_id);
     if ended {
         session.set_target_monitor(None);
+        session.snapshot().clear();
     }
     ended
 }

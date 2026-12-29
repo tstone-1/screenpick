@@ -24,6 +24,8 @@ mod cursor_windows;
 mod document_store;
 mod export_validation;
 mod image_decode;
+#[cfg_attr(all(test, target_os = "windows"), allow(dead_code))]
+mod loupe;
 mod monitor_pairing;
 mod path_utils;
 mod qr;
@@ -407,6 +409,7 @@ fn specta_builder() -> Builder<tauri::Wry> {
             region::start_region_selection,
             region::finish_region_selection,
             region::cancel_region_selection,
+            region::loupe_pixels,
             window_picker::start_window_selection,
             window_picker::finish_window_point_selection,
             window_picker::window_rect_at_point,

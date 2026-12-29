@@ -78,9 +78,6 @@ Remaining: pagination and search by filename for the Recent strip.
 ### 19. Color palette / swatches
 The color picker now keeps auto-recents in the `ToolProperties` panel. Remaining gap: a saved/pinned palette for colors users want to keep across sessions.
 
-### 20. Magnifier / loupe overlay during region selection
-Pixel-perfect region selection currently has no magnifier. Hover loupe showing the pixel under the cursor at, say, 8x makes precise selections possible.
-
 ### 21. Dark theme
 Single-theme apps feel dated. The first step is useful on its own: the UI
 has no colour variables, and 55 distinct colours are hard-coded across 9

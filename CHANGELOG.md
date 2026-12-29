@@ -32,6 +32,9 @@ and this project uses [CalVer](https://calver.org/) `YY.M.MICRO` versioning
 - **Captures from the tray icon**: its menu starts a region, window or screen
   capture, and a submenu lists the ten latest captures and opens one in the
   editor.
+- **A loupe for region selection**: the pixels around the pointer, eight times
+  enlarged, with the middle one marked and its coordinates below. It shows the
+  screen as it was when the selection opened and is never part of the capture.
 
 ### Fixed
 

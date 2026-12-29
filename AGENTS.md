@@ -210,6 +210,10 @@ ScreenPick is an open-source cross-platform screenshot, annotation, and screen u
 
 - *The mouse pointer is drawn into the finished image* - read before a picker opens, at the shot for an immediate capture, and never our own crosshair; the units and the size per platform.
 
+## Loupe of the region overlay
+
+- *The loupe reads a picture taken before the overlay is shown* - the overlay is a window over the live screen that a webview cannot read; the picture stays in memory, and the capture itself is still live.
+
 ## Tray menu
 
 - *A capture from the tray menu is a source of its own* - same dispatch table as buttons and shortcuts, but no active window to capture; it waits for the menu to fade; the page owns the Recent list.

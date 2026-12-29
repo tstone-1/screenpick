@@ -668,3 +668,31 @@ entries, ids and labels without a menu and is tested on every platform;
   gone says so in the status line.
 - **Labels are numbered** because titles repeat, and cleaned in Rust: a window
   title can hold line breaks, and an `&` would mark a letter.
+
+## The loupe reads a picture taken before the overlay is shown
+
+The region overlay is a transparent window over the live screen, and a webview
+cannot read what is behind it. So `begin_region_selection` takes one picture of the
+display, `loupe.rs` keeps it in memory for the session, and the page asks for a
+small square of pixels per pointer move (`loupe_pixels`).
+
+- **The overlay waits for that picture.** Taken later, it would show the overlay's
+  own tint and lines. When the main window was visible, it gets 180 ms to leave the
+  screen first. After 600 ms (`SNAPSHOT_LIMIT`) the overlay opens without a loupe,
+  and a picture that arrives then is dropped (`SnapshotSlot::stop_waiting`).
+- **The capture is still taken from the live screen** after the overlay is gone.
+  So the loupe cannot be in it, and something that moves can look different in the
+  loupe. The picture is never written to disk and goes with the session.
+- **The marked pixel** is the one that a selection starting there has in its first
+  corner. At the opposite corner it is the first one outside, because the end of a
+  selection is not included. At the right and bottom edge it is the last pixel.
+- **Units.** The page counts CSS pixels, a selection is rounded to desktop units
+  (physical pixels on Windows, points on macOS), and the picture has its own
+  pixels. `LoupeSnapshot::around` uses the rounding of `clipped_axis`; the numbers
+  under the loupe are pixels of the picture, from the display's top left corner.
+- **Eight screen pixels for each pixel** at every display scaling, so the squares
+  are sharp and equally large. The number of pixels shown grows with the scaling
+  and the loupe keeps its size. The box has a fixed caption height, so its place is
+  known before it is drawn.
+- **A QR scan has none**: a code is framed roughly, and its overlay opens without
+  the wait.

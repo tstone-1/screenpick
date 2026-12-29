@@ -2,14 +2,13 @@
   import { onMount } from "svelte";
 
   import { commands } from "#lib/bindings.ts";
-
-  type Point = {
-    x: number;
-    y: number;
-  };
+  import type { Point } from "#lib/loupe.ts";
+  import RegionLoupe from "../../lib/RegionLoupe.svelte";
 
   let start = $state<Point | null>(null);
   let current = $state<Point | null>(null);
+  // Also without a drag: the loupe helps to find the first corner.
+  let hover = $state.raw<Point | null>(null);
   let surface: HTMLElement;
   let activePointer: number | null = null;
   // Two flags, as in the other three overlays: a confirm in flight and a
@@ -38,6 +37,7 @@
   function beginSelection(event: PointerEvent) {
     if (locked || activePointer !== null || event.button !== 0) return;
     const point = pointFromEvent(event);
+    hover = point;
     start = point;
     current = point;
     activePointer = event.pointerId;
@@ -45,8 +45,14 @@
   }
 
   function updateSelection(event: PointerEvent) {
-    if (activePointer !== event.pointerId || locked) return;
-    current = pointFromEvent(event);
+    if (locked || (activePointer !== null && activePointer !== event.pointerId)) return;
+    hover = pointFromEvent(event);
+    if (activePointer !== null) current = hover;
+  }
+
+  // A drag keeps its pointer beyond the edge of the display.
+  function leaveOverlay() {
+    if (activePointer === null) hover = null;
   }
 
   // The browser took the gesture away (touch scroll, pen leaving range, focus
@@ -133,6 +139,7 @@
   onpointermove={updateSelection}
   onpointerup={endSelection}
   onpointercancel={abortSelection}
+  onpointerleave={leaveOverlay}
 >
   {#if selection && selection.width > 0 && selection.height > 0}
     <div
@@ -145,6 +152,9 @@
         )}
       </span>
     </div>
+  {/if}
+  {#if hover && !locked}
+    <RegionLoupe pointer={hover} />
   {/if}
 </main>
 

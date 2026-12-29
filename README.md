@@ -20,6 +20,8 @@ it. It contacts GitHub to check for updates and download an update you choose to
 
 - **Capture modes** — region select, window pick (click the window you want),
   full screen, pick-a-display, and a screen color picker.
+- **Loupe** - while you select a region, the pixels around the pointer are shown
+  eight times enlarged, with the coordinates of the one you point at.
 - **Delayed capture** - a countdown of 3, 5 or 10 seconds before the full-screen
   capture, to open a menu or a tooltip first. Click the countdown to cancel.
 - **Mouse pointer** - left out of captures unless you switch on "Show mouse

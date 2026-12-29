@@ -18,6 +18,8 @@ import { cleanup, render } from "@testing-library/svelte";
 const commandsMock = vi.hoisted(() => ({
   finishRegionSelection: vi.fn(),
   cancelRegionSelection: vi.fn(),
+  // The loupe has its own tests (regionLoupe.component.test.ts).
+  loupePixels: vi.fn().mockResolvedValue(null),
 }));
 
 // The generated bindings module is the seam (same one shutdown.test.ts and

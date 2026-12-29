@@ -40,6 +40,7 @@ export const commands = {
 	startRegionSelection: (id: number) => typedError<null, string>(__TAURI_INVOKE("start_region_selection", { id })),
 	finishRegionSelection: (selection: RegionSelection) => typedError<null, string>(__TAURI_INVOKE("finish_region_selection", { selection })),
 	cancelRegionSelection: () => typedError<null, string>(__TAURI_INVOKE("cancel_region_selection")),
+	loupePixels: (x: number | null, y: number | null, radius: number) => __TAURI_INVOKE<LoupePixels | null>("loupe_pixels", { x, y, radius }),
 	startWindowSelection: (id: number) => typedError<null, string>(__TAURI_INVOKE("start_window_selection", { id })),
 	finishWindowPointSelection: (x: number | null, y: number | null) => typedError<CaptureResult, string>(__TAURI_INVOKE("finish_window_point_selection", { x, y })),
 	windowRectAtPoint: (x: number | null, y: number | null) => typedError<WindowBounds | null, string>(__TAURI_INVOKE("window_rect_at_point", { x, y })),
@@ -159,6 +160,12 @@ export type DocumentRecord = {
 	basePath: string,
 	currentPath: string,
 	annotations: string,
+};
+
+export type LoupePixels = {
+	x: number,
+	y: number,
+	rgba: number[],
 };
 
 export type QrCode = {
