@@ -24,6 +24,7 @@ mod cursor_windows;
 // Pure, so tested on Windows too; the commands are in `document_files`.
 #[cfg_attr(all(test, target_os = "windows"), allow(dead_code))]
 mod document_format;
+mod document_launch;
 mod document_store;
 mod export_validation;
 mod image_decode;
@@ -129,8 +130,8 @@ mod window_picker;
 
 #[cfg(not(all(test, target_os = "windows")))]
 use events::{
-    AppExiting, CaptureCancelled, CaptureCompleted, CaptureShortcut, QrScanCompleted,
-    ShortcutRegistration, TrayCapture, TrayRecentOpened, UpdateCheckRequested,
+    AppExiting, CaptureCancelled, CaptureCompleted, CaptureShortcut, DocumentOpenRequested,
+    QrScanCompleted, ShortcutRegistration, TrayCapture, TrayRecentOpened, UpdateCheckRequested,
 };
 #[cfg(not(all(test, target_os = "windows")))]
 use region::RegionPickerSession;
@@ -345,11 +346,11 @@ pub(crate) fn request_capture(app: &tauri::AppHandle, request: RequestedCapture)
 
 /// A second launch hands its arguments to the process that is already running.
 /// `capture <mode>` starts that capture the way the mode's global shortcut
-/// does, without touching the window; any other launch shows the window, as
+/// does. A document launch also queues the file. Other launches show the window, as
 /// before. Commands that need no running app (`--output`, `displays`, `--help`)
 /// never get here: `run_without_app` ends their process first.
 #[cfg(not(all(test, target_os = "windows")))]
-fn handle_second_launch(app: &tauri::AppHandle, argv: Vec<String>) {
+fn handle_second_launch(app: &tauri::AppHandle, argv: Vec<String>, cwd: String) {
     match cli::parse(argv.into_iter().skip(1)) {
         cli::Invocation::Trigger(mode) => request_capture(
             app,
@@ -358,7 +359,21 @@ fn handle_second_launch(app: &tauri::AppHandle, argv: Vec<String>) {
                 from_tray: false,
             },
         ),
+        cli::Invocation::Open(path) => {
+            request_documents(app, [std::path::Path::new(&cwd).join(path)])
+        }
         _ => main_window::restore_main_window(app),
+    }
+}
+
+#[cfg(not(all(test, target_os = "windows")))]
+fn request_documents(app: &tauri::AppHandle, paths: impl IntoIterator<Item = std::path::PathBuf>) {
+    use tauri_specta::Event as _;
+    if app.state::<document_launch::PendingDocuments>().push(paths) {
+        main_window::restore_main_window(app);
+        if let Err(err) = DocumentOpenRequested.emit(app) {
+            log::warn!("could not notify the editor of a document: {err}");
+        }
     }
 }
 
@@ -367,7 +382,9 @@ fn handle_second_launch(app: &tauri::AppHandle, argv: Vec<String>) {
 #[cfg(not(all(test, target_os = "windows")))]
 fn run_without_app(invocation: &cli::Invocation) -> Option<i32> {
     let outcome = match invocation {
-        cli::Invocation::Launch | cli::Invocation::Trigger(_) => return None,
+        cli::Invocation::Launch | cli::Invocation::Open(_) | cli::Invocation::Trigger(_) => {
+            return None
+        }
         cli::Invocation::Help => Ok(cli::USAGE.trim_end().to_string()),
         cli::Invocation::Version => Ok(format!("screenpick {}", env!("CARGO_PKG_VERSION"))),
         cli::Invocation::Displays => cli_capture::list_displays().map_err(|err| (1, err)),
@@ -427,6 +444,7 @@ fn specta_builder() -> Builder<tauri::Wry> {
             documents::delete_document,
             document_files::save_document_file,
             document_files::open_document_file,
+            document_files::take_launch_document,
             settings::get_settings,
             settings::update_settings,
             settings::reset_shortcut_settings,
@@ -457,6 +475,7 @@ fn specta_builder() -> Builder<tauri::Wry> {
         .events(collect_events![
             CaptureShortcut,
             TrayCapture,
+            DocumentOpenRequested,
             TrayRecentOpened,
             ShortcutRegistration,
             CaptureCompleted,
@@ -608,7 +627,12 @@ pub fn run() {
     }
     // Only meaningful when this process becomes the app; a second launch
     // passes its arguments on and exits inside the single-instance plugin.
+    let documents = document_launch::PendingDocuments::default();
     let startup_capture = match invocation {
+        cli::Invocation::Open(path) => {
+            documents.push([path]);
+            None
+        }
         cli::Invocation::Trigger(mode) => Some(RequestedCapture {
             mode,
             from_tray: false,
@@ -624,8 +648,8 @@ pub fn run() {
         // process keeps running and the new one exits after handing us its argv;
         // we surface the already-running window instead of spawning a duplicate
         // (which would fight over the global shortcut and produce a second tray icon).
-        .plugin(tauri_plugin_single_instance::init(|app, argv, _cwd| {
-            handle_second_launch(app, argv);
+        .plugin(tauri_plugin_single_instance::init(|app, argv, cwd| {
+            handle_second_launch(app, argv, cwd);
         }))
         // File + stderr logging. In a packaged build stderr goes nowhere, so the
         // LogDir target is what makes "it didn't work" diagnosable; Stderr keeps
@@ -687,6 +711,7 @@ pub fn run() {
         .manage(StartupCapture(std::sync::Mutex::new(
             StartupCaptureState::parked(startup_capture),
         )))
+        .manage(documents)
         .manage(document_store::StartupDocuments::default())
         .manage(RegionPickerSession::default())
         .manage(ScreenPickerSession::default())
@@ -794,6 +819,11 @@ pub fn run() {
         .build(tauri::generate_context!())
         .expect("error while running tauri application")
         .run(|app, event| {
+            #[cfg(target_os = "macos")]
+            if let tauri::RunEvent::Opened { urls } = &event {
+                request_documents(app, urls.iter().filter_map(|url| url.to_file_path().ok()));
+            }
+
             // On macOS, clicking the dock icon while the window is hidden to the
             // tray emits Reopen with no window to activate — bring ours back.
             #[cfg(target_os = "macos")]

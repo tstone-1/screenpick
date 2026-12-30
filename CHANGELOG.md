@@ -8,6 +8,10 @@ and this project uses [CalVer](https://calver.org/) `YY.M.MICRO` versioning
 
 ## [26.12.9] - Unreleased
 
+### Added
+
+- Double-click a `.screenpick` file in Explorer or Finder to open an editable copy, even when ScreenPick is already running.
+
 ### Changed
 
 - Saved screenshots load in the background when ScreenPick starts. Before, the app could

@@ -9,7 +9,7 @@ import { tick } from "svelte";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 import Page from "../routes/+page.svelte";
-import { commands } from "./bindings";
+import { commands, events } from "./bindings";
 import { capture as orchestration } from "./captureOrchestration.svelte";
 import { editor, type RecentCapture } from "./editor.svelte";
 import { confirmDiscard } from "./editorCommands";
@@ -33,6 +33,8 @@ beforeAll(() => {
 
 beforeEach(async () => {
   mockConvertFileSrc("windows");
+  vi.spyOn(events.documentOpenRequested, "listen").mockResolvedValue(() => {});
+  vi.spyOn(commands, "takeLaunchDocument").mockResolvedValue(null);
   vi.spyOn(orchestration, "setup").mockReturnValue(() => {});
   vi.spyOn(editor, "loadPersistedDocuments").mockResolvedValue(undefined);
   vi.spyOn(update, "loadTransition").mockResolvedValue(undefined);

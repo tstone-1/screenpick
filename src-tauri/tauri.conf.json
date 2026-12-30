@@ -46,6 +46,20 @@
     "active": true,
     "targets": ["app", "dmg", "nsis"],
     "createUpdaterArtifacts": true,
+    "fileAssociations": [
+      {
+        "ext": ["screenpick"],
+        "name": "ScreenPick Document",
+        "description": "Editable ScreenPick document",
+        "role": "Editor",
+        "rank": "Owner",
+        "contentTypes": ["com.tstone1.screenpick.document"],
+        "exportedType": {
+          "identifier": "com.tstone1.screenpick.document",
+          "conformsTo": ["public.data"]
+        }
+      }
+    ],
     "macOS": {
       "signingIdentity": "-"
     },

@@ -859,9 +859,17 @@ only somebody who annotates a lot gets a long list. The tray menu takes the firs
 
 ## The `.screenpick` file
 
-One document, saved with Save editable copy and opened with the Open button or a drop.
-`document_format.rs` is the format, `document_files.rs` the two commands,
-`readDocumentLayer` the rules for the annotations.
+Save editable copy writes one document. Open, drop and double-click all import a
+copy. See `document_format.rs` for the format, `document_files.rs` for the commands
+and `readDocumentLayer` for the annotation rules.
+
+- **Finder can deliver `RunEvent::Opened` before setup.** Emitting a typed event
+  before the event registry is mounted crashed the packaged app on a cold open.
+  Keep paths in `document_launch.rs` and only signal after the first take. The
+  editor subscribes before that take and waits for session restore before import.
+  Resolve forwarded Windows arguments against the launching process's working
+  directory. Test the packaged app with a first file and then a second while
+  running. Check the imported annotations in both copies.
 
 - **A zip with three stored entries** (`document.json`, `annotations.json`,
   `image.png`), and not one JSON file: the image stays the PNG it is instead of

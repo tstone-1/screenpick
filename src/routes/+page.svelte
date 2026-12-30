@@ -592,7 +592,7 @@
     void textReader.checkAvailable();
     // Repopulate the Recent strip from persisted annotation documents (the editor
     // opens empty; clicking a tab loads that document with its saved annotations).
-    void editor.loadPersistedDocuments();
+    const teardownDocuments = imageImport.listenForDocuments(editor.loadPersistedDocuments());
     const teardownCapture = capture.setup();
     // Resolves the running version and whether this launch follows an update —
     // the latter changes what the Screen Recording notice tells the user to do.
@@ -612,6 +612,7 @@
       window.removeEventListener("contextmenu", suppressNativeContextMenu);
       window.removeEventListener("pointerdown", maybeUnlock);
       window.removeEventListener("keydown", maybeUnlock);
+      teardownDocuments();
       teardownImageDrop();
       editor.teardownResize();
       teardownCapture();

@@ -36,6 +36,7 @@ export const commands = {
 	deleteDocument: (id: string) => typedError<null, string>(__TAURI_INVOKE("delete_document", { id })),
 	saveDocumentFile: (destPath: string, sourcePath: string, title: string, annotations: string) => typedError<null, string>(__TAURI_INVOKE("save_document_file", { destPath, sourcePath, title, annotations })),
 	openDocumentFile: () => typedError<OpenedDocument, string>(__TAURI_INVOKE("open_document_file")),
+	takeLaunchDocument: () => __TAURI_INVOKE<LaunchDocument | null>("take_launch_document"),
 	getSettings: () => __TAURI_INVOKE<CaptureSettings_Serialize>("get_settings"),
 	updateSettings: (settings: CaptureSettings_Deserialize) => typedError<CaptureSettings_Serialize, string>(__TAURI_INVOKE("update_settings", { settings })),
 	resetShortcutSettings: () => typedError<CaptureSettings_Serialize, string>(__TAURI_INVOKE("reset_shortcut_settings")),
@@ -79,6 +80,7 @@ export const events = {
 	captureCancelled: makeEvent<CaptureCancelled, CaptureCancelled>("capture-cancelled"),
 	captureCompleted: makeEvent<CaptureCompleted, CaptureCompleted>("capture-completed"),
 	captureShortcut: makeEvent<CaptureShortcut, CaptureShortcut>("capture-shortcut"),
+	documentOpenRequested: makeEvent<DocumentOpenRequested, DocumentOpenRequested>("document-open-requested"),
 	qrScanCompleted: makeEvent<QrScanCompleted, QrScanCompleted>("qr-scan-completed"),
 	shortcutRegistration: makeEvent<ShortcutRegistration_Serialize, ShortcutRegistration_Deserialize>("shortcut-registration"),
 	trayCapture: makeEvent<TrayCapture, TrayCapture>("tray-capture"),
@@ -155,6 +157,8 @@ export type CaptureSettings_Serialize = {
 
 export type CaptureShortcut = string;
 
+export type DocumentOpenRequested = null;
+
 export type DocumentRecord = DocumentRecord_Serialize | DocumentRecord_Deserialize;
 
 export type DocumentRecord_Deserialize = {
@@ -186,6 +190,8 @@ export type DocumentRecord_Serialize = {
 	sourceName: string | null,
 	annotations: string,
 };
+
+export type LaunchDocument = ({ Opened: OpenedDocument }) & { Refused?: never } | ({ Refused: string }) & { Opened?: never };
 
 export type LoupePixels = {
 	x: number,

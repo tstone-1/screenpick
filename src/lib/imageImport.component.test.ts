@@ -10,7 +10,7 @@ import { tick } from "svelte";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
 import Page from "../routes/+page.svelte";
-import { commands, type CaptureResult } from "./bindings";
+import { commands, events, type CaptureResult } from "./bindings";
 import { capture } from "./captureOrchestration.svelte";
 import { CLEAN_DOCUMENT_RETENTION } from "./documentStore.svelte";
 import { editor } from "./editor.svelte";
@@ -67,7 +67,15 @@ function pressPaste(target: EventTarget = window, init: KeyboardEventInit = {}):
 // Recent has no reset, so earlier tests leave their captures at its end.
 const titles = () => editor.recentCaptures.map((entry) => entry.title);
 
+let wakeEditor: () => void;
+const takeLaunch = vi.spyOn(commands, "takeLaunchDocument");
+
 beforeEach(() => {
+  takeLaunch.mockReset().mockResolvedValue(null);
+  vi.spyOn(events.documentOpenRequested, "listen").mockImplementation(async (handler) => {
+    wakeEditor = () => handler({ event: "document-open-requested", id: 1, payload: null });
+    return () => {};
+  });
   vi.spyOn(capture, "setup").mockReturnValue(() => {});
   vi.spyOn(editor, "loadPersistedDocuments").mockResolvedValue(undefined);
   vi.spyOn(update, "loadTransition").mockResolvedValue(undefined);
@@ -87,6 +95,24 @@ beforeEach(() => {
 });
 
 afterEach(cleanup);
+
+it("registers editable documents with the installer and Finder", () => {
+  const conf: unknown = JSON.parse(
+    readFileSync(join(process.cwd(), "src-tauri", "tauri.conf.json"), "utf8"),
+  );
+  expect(conf).toMatchObject({
+    bundle: {
+      fileAssociations: [
+        {
+          ext: ["screenpick"],
+          role: "Editor",
+          contentTypes: ["com.tstone1.screenpick.document"],
+          exportedType: { identifier: "com.tstone1.screenpick.document" },
+        },
+      ],
+    },
+  });
+});
 
 it("leaves dropped files to the page, which the whole import depends on", () => {
   const conf = JSON.parse(
@@ -224,4 +250,48 @@ it("says when there is nothing to paste, and leaves text fields and held keys al
   pressPaste();
   await vi.waitFor(() => expect(statusLine.message).toBe("There is no image on the clipboard."));
   expect(editor.document).toBeNull();
+});
+
+it("collects a cold document, then opens another from the running app", async () => {
+  cleanup();
+  const blur = { kind: "blur", id: 1, rect: { x: 1, y: 1, width: 9, height: 9 }, radius: 8 };
+  takeLaunch.mockResolvedValueOnce({
+    Opened: { capture: savedImage("Startup"), annotations: JSON.stringify([blur]) },
+  });
+  render(Page);
+  await vi.waitFor(() => expect(editor.document?.capture.title).toBe("Startup"));
+  expect(editor.annotations).toEqual([blur]);
+  takeLaunch.mockResolvedValueOnce({
+    Opened: { capture: savedImage("Second"), annotations: "[]" },
+  });
+  wakeEditor();
+  await vi.waitFor(() => expect(editor.document?.capture.title).toBe("Second"));
+  expect(titles()).toContain("Startup");
+});
+
+it("checks a launched document's layer before replacing the open image", async () => {
+  await vi.waitFor(() => expect(takeLaunch).toHaveBeenCalled());
+  editor.ingestCompleted(savedImage("Keep me"));
+  takeLaunch.mockResolvedValueOnce({
+    Opened: { capture: savedImage("Broken"), annotations: "[{}]" },
+  });
+  wakeEditor();
+  await vi.waitFor(() => expect(statusLine.message).toContain("annotations are damaged"));
+  expect(editor.document?.capture.title).toBe("Keep me");
+  expect(titles()).not.toContain("Broken");
+});
+
+it("takes a launch that arrives while the empty queue reply is in flight", async () => {
+  await vi.waitFor(() => expect(takeLaunch).toHaveBeenCalled());
+  const empty = Promise.withResolvers<null>();
+  takeLaunch
+    .mockReturnValueOnce(empty.promise)
+    .mockResolvedValueOnce({ Refused: "Unreadable document" })
+    .mockResolvedValueOnce({ Opened: { capture: savedImage("Arrived"), annotations: "[]" } });
+  wakeEditor();
+  wakeEditor();
+  expect(takeLaunch).toHaveBeenCalledTimes(2);
+  empty.resolve(null);
+  await vi.waitFor(() => expect(editor.document?.capture.title).toBe("Arrived"));
+  expect(takeLaunch).toHaveBeenCalledTimes(5);
 });

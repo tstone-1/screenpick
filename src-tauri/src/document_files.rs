@@ -5,7 +5,7 @@ use std::path::Path;
 
 use serde::{Deserialize, Serialize};
 use specta::Type;
-use tauri::AppHandle;
+use tauri::{AppHandle, Manager};
 
 use crate::atomic_write::write_atomic;
 use crate::capture::{allowed_export_roots, save_imported_image, CaptureResult};
@@ -64,12 +64,52 @@ pub(crate) async fn open_document_file(
     app: AppHandle,
     bytes: ImageBytes,
 ) -> Result<OpenedDocument, String> {
-    run_capture_off_ui_thread(move || {
-        let document = unpack(bytes.as_ref())?;
-        Ok(OpenedDocument {
-            capture: save_imported_image(&app, &document.image, &document.title)?,
-            annotations: document.annotations,
-        })
+    run_capture_off_ui_thread(move || open_copy(&app, bytes.as_ref(), "")).await
+}
+
+fn open_copy(app: &AppHandle, bytes: &[u8], fallback: &str) -> Result<OpenedDocument, String> {
+    let document = unpack(bytes)?;
+    let title = if document.title.trim().is_empty() {
+        fallback
+    } else {
+        &document.title
+    };
+    Ok(OpenedDocument {
+        capture: save_imported_image(app, &document.image, title)?,
+        annotations: document.annotations,
     })
-    .await
+}
+
+// A refusal consumes one file. A failed IPC call consumes none and must not
+// cause the page to keep invoking a broken command.
+#[derive(Serialize, Type)]
+pub(crate) enum LaunchDocument {
+    Opened(OpenedDocument),
+    Refused(String),
+}
+
+// The editor can collect the next launch but cannot supply a path to read.
+#[tauri::command]
+#[specta::specta]
+pub(crate) async fn take_launch_document(
+    app: AppHandle,
+    window: tauri::WebviewWindow,
+) -> Option<LaunchDocument> {
+    if window.label() != "main" {
+        return None;
+    }
+    let path = app
+        .state::<crate::document_launch::PendingDocuments>()
+        .take()?;
+    let result = run_capture_off_ui_thread(move || {
+        let name = path.file_name().unwrap_or_default().to_string_lossy();
+        crate::document_launch::read_file(&path)
+            .and_then(|bytes| open_copy(&app, &bytes, &name))
+            .map_err(|why| format!("{name} was not opened: {why}."))
+    })
+    .await;
+    Some(match result {
+        Ok(document) => LaunchDocument::Opened(document),
+        Err(message) => LaunchDocument::Refused(message),
+    })
 }

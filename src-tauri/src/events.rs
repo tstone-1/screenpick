@@ -14,6 +14,10 @@ pub(crate) struct CaptureShortcut(pub String);
 #[derive(Serialize, Deserialize, Clone, Debug, Type, Event)]
 pub(crate) struct TrayCapture(pub String);
 
+// Only a wake-up. The paths stay in the native queue.
+#[derive(Serialize, Deserialize, Clone, Debug, Type, Event)]
+pub(crate) struct DocumentOpenRequested;
+
 // An entry of the tray's Recent submenu, by the key that `set_tray_recents` got.
 #[derive(Serialize, Deserialize, Clone, Debug, Type, Event)]
 pub(crate) struct TrayRecentOpened(pub String);

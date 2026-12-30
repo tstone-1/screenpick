@@ -15,6 +15,8 @@ ScreenPick command line
 Usage:
   screenpick
       Start ScreenPick, or show its window when it is already running.
+  screenpick <file.screenpick>
+      Open an editable copy of a ScreenPick document.
   screenpick capture <mode>
       Start a capture in ScreenPick, exactly as the mode's shortcut does.
       Modes: region, window, screen, screen-delay, screen-pick, qr.
@@ -38,6 +40,7 @@ Exit codes: 0 success, 1 the capture failed, 2 the command line is wrong.
 #[derive(Debug, PartialEq)]
 pub(crate) enum Invocation {
     Launch,
+    Open(PathBuf),
     // The mode id, already checked against `capture_modes`.
     Trigger(String),
     Headless(HeadlessCapture),
@@ -87,6 +90,12 @@ pub(crate) fn parse<I: IntoIterator<Item = String>>(args: I) -> Invocation {
         "help" | "--help" | "-h" => Invocation::Help,
         "--version" | "-V" => Invocation::Version,
         flag if flag.starts_with('-') => Invocation::Launch,
+        path if crate::export_validation::is_document_path(path) => {
+            if args.next().is_some() {
+                return usage_error("expected a single .screenpick file".into());
+            }
+            Invocation::Open(path.into())
+        }
         other => usage_error(format!("unknown command `{other}`")),
     }
 }
@@ -244,6 +253,15 @@ mod tests {
     #[test]
     fn an_unknown_word_is_an_error_instead_of_a_launch() {
         assert!(is_usage_error(&run(&["captur", "region"])));
+    }
+
+    #[test]
+    fn document_launch_keeps_the_path_and_rejects_extra_arguments() {
+        let path = "a folder/Größe #1.ScreenPick";
+        assert_eq!(run(&[path]), Invocation::Open(path.into()));
+        assert!(is_usage_error(&run(&[path, "other.screenpick"])));
+        assert!(is_usage_error(&run(&["photo.screenpick.png"])));
+        assert_eq!(run(&["--hidden"]), Invocation::Launch);
     }
 
     #[test]

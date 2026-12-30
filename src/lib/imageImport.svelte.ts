@@ -8,7 +8,7 @@
 // the page may load. The price is that this file has to cancel every drop: the
 // webview's own answer to a dropped file is to open it in place of the app.
 // Rust refuses that navigation as well (`may_navigate` in lib.rs).
-import { commands, type CaptureResult } from "./bindings";
+import { commands, events, type CaptureResult, type OpenedDocument } from "./bindings";
 import { logError } from "./diagnosticsLog";
 import { CLEAN_DOCUMENT_RETENTION } from "./documentStore.svelte";
 import { targetIsEditable } from "./domUtils";
@@ -37,6 +37,65 @@ class ImageImport {
   // A drop at this moment would open something; drives the hint in the window.
   dropActive = $state(false);
   #busy = false;
+
+  // The paths stay in Rust. Subscribe before collecting the cold start, and
+  // check again if a launch raced the last empty reply. An empty startup check
+  // must never disable the Open button or a drop.
+  listenForDocuments(ready: Promise<void>): () => void {
+    let stopped = false;
+    let collecting = false;
+    let pending = false;
+    let unlisten: (() => void) | undefined;
+
+    async function collect() {
+      if (collecting) {
+        pending = true;
+        return;
+      }
+      collecting = true;
+      try {
+        while (!stopped) {
+          pending = false;
+          const result = await commands.takeLaunchDocument();
+          if (!result) {
+            if (pending) continue;
+            break;
+          }
+          if (result.Refused !== undefined) {
+            statusLine.set(result.Refused);
+            continue;
+          }
+          const opened = checkedDocument(result.Opened, "ScreenPick document");
+          if (typeof opened === "string") {
+            statusLine.set(`${result.Opened.capture.title} was not opened: ${opened}.`);
+            continue;
+          }
+          editor.ingestDocument(opened.capture, opened.annotations, true);
+          statusLine.set(openedMessage([opened.capture], [], 0));
+        }
+      } catch (error) {
+        logError("Opening a launched document failed", error);
+        statusLine.set(errorText(error, "Could not open the document."));
+      } finally {
+        collecting = false;
+      }
+    }
+
+    void ready.then(async () => {
+      if (stopped) return;
+      try {
+        unlisten = await events.documentOpenRequested.listen(() => void collect());
+        if (stopped) unlisten();
+      } catch (error) {
+        logError("Could not listen for document launches", error);
+      }
+      await collect();
+    });
+    return () => {
+      stopped = true;
+      unlisten?.();
+    };
+  }
 
   // Returns the function that removes the listeners.
   listen(target: Window): () => void {
@@ -157,9 +216,13 @@ async function readFile(file: File): Promise<Opened | string> {
 async function readDocument(name: string, bytes: Uint8Array): Promise<Opened | string> {
   const result = await openDocumentFile(bytes);
   if (result.status === "error") return result.error;
-  const annotations = readDocumentLayer(result.data.annotations);
+  return checkedDocument(result.data, name);
+}
+
+function checkedDocument(document: OpenedDocument, name: string) {
+  const annotations = readDocumentLayer(document.annotations);
   if (!annotations) return "its annotations are damaged";
-  const { capture } = result.data;
+  const { capture } = document;
   return { capture: { ...capture, title: capture.title.trim() || name }, annotations };
 }
 

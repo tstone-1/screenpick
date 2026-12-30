@@ -40,9 +40,9 @@ it. It contacts GitHub to check for updates and download an update you choose to
   clipboard, or use the Open button above the Recent list. ScreenPick works on a
   copy; your file stays as it is.
 - **Editable copies** - save the open image with its annotations as one
-  `.screenpick` file, and open it again later or on another computer to go on
-  editing. **Such a file holds the original image, also what you blurred, pixelated
-  or erased, and anybody who has the file can see it.** Do not send it to somebody
+  `.screenpick` file. Double-click it in Explorer or Finder to keep editing a
+  copy. The saved file stays unchanged. **Anyone with the file can see the
+  original image, including what you blurred, pixelated or erased.** Do not send it to somebody
   who must not see that; use Export or Copy to share a picture.
 - **Annotation editor** — straight and bent arrows, shapes, freehand pen, text,
   numbered steps, highlighter, blur, pixelate, crop (free or at fixed proportions),
@@ -207,6 +207,7 @@ The installed program also takes commands, so a script, a launcher or a
 stream-deck button can drive it.
 
 ```sh
+screenpick "My shot.screenpick"  # open an editable copy
 screenpick capture region        # open the region selector
 screenpick capture window        # capture the active window
 screenpick capture screen        # capture the display under the cursor
@@ -215,8 +216,8 @@ screenpick capture screen-pick   # open the display picker
 screenpick capture qr            # scan a QR code in a selected region
 ```
 
-These do what the mode's global shortcut does, in the running ScreenPick. If it
-is not running, the command starts it in the tray first. `screen-delay` waits as
+The capture commands work like the corresponding global shortcuts. If ScreenPick
+is not running, they start it in the tray first. `screen-delay` waits as
 long as chosen in the capture list and has no shortcut until you give it one in
 Settings.
 
