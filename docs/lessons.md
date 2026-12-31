@@ -889,8 +889,15 @@ and `readDocumentLayer` for the annotation rules.
   Hidden startup showed a window only with a document. Register the copy under
   Applications. AppKit can name the same path under `/private/tmp` that Swift
   standardises to `/tmp`. Resolve both sides or the running process can be missed.
-  Windows Sandbox installed signed 26.12.8 but Application Control refused the
-  unsigned candidate. Repeat the upgrade with the signed installer.
+  Windows Sandbox refused the unsigned candidate. The signed x64 upgrade from
+  26.12.8 to 26.12.9 passed. The shell opened three documents in one process,
+  kept both earlier documents after a malformed file and preserved the pixels
+  and editable annotations at every step. Sandbox had a broken WebView2
+  registration. An app-specific BrowserExecutableFolder policy in the disposable
+  guest selected a signed Microsoft runtime. A release build intentionally
+  clears inherited WebView2 overrides. When Application Control blocks Pillow,
+  create the documents and compare the saved layers on the host. Run the
+  installer and shell opens inside the isolated guest.
   Also check a saved session, a minimised and a tray-hidden window, two quick
   opens in order, and a corrupt file and one over 256 MiB. Both errors must
   leave the current document intact. Start with `--hidden` and open a file
