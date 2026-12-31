@@ -28,32 +28,6 @@ Releases build, sign and publish for macOS (universal) and Windows (x64 and ARM6
 and run on Apple Silicon Macs and Windows x64 PCs. No release has yet been run on
 an Intel Mac or on a Windows ARM64 PC.
 
-### 24. Verify native document opening in packaged builds before 26.12.9
-
-Allow 1-2 hours for manual checks. The Finder cold-start crash is fixed
-([launch ordering](docs/lessons.md)). Test the installed application through
-Explorer and Finder. Confirm the file association after a fresh NSIS installation
-and after installing the Mac app. Use two distinct images with different annotations.
-Verify the editable copies, their annotations and a single running instance.
-
-| Test | Windows | macOS |
-| ---- | ------- | ----- |
-| Cold start with a saved session. Restore it and open A. | [ ] | [ ] |
-| Open B while A is open. Keep both. | [ ] | [ ] |
-| Open while minimised. Restore the window and show the document. | [ ] | [ ] |
-| Open while hidden in the tray or menu bar. Bring the editor forward. | [ ] | [ ] |
-| Open A and B in quick succession. Keep both in order. | [ ] | [ ] |
-| Reject corrupt and oversized files with an error. Preserve the existing editor state. | [ ] | [ ] |
-| Open a path containing spaces, umlauts and special characters. | [ ] | [ ] |
-| Upgrade from 26.12.8 and open a document through its file association. | [ ] | [ ] |
-
-Also try opening a document during hidden login startup, before the editor first
-drains the queue. Check that the window becomes visible. This is an unconfirmed risk.
-
-For a repeatable smoke test, open the documents through the OS (`Start-Process`
-on the file or `open`), then check both documents and their annotations and try a
-malformed file. A process count alone misses dropped requests.
-
 ### 9. Long / scroll capture
 Capturing a full webpage or chat history is the biggest feature gap between ScreenPick and CleanShot/Shottr. Hard to do well — stitching algorithms are subtle — so scope it down: capture a fixed region while the user scrolls, stitch by matching pixel rows between frames.
 

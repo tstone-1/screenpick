@@ -870,6 +870,23 @@ and `readDocumentLayer` for the annotation rules.
   Resolve forwarded Windows arguments against the launching process's working
   directory. Test the packaged app with a first file and then a second while
   running. Check the imported annotations in both copies.
+- **A document can arrive during hidden login startup.** On Windows and macOS
+  (2026-12-31) the copy and its annotations were saved but no window appeared.
+  The first nonempty startup take must restore the window, after releasing the
+  queue lock. An empty first take leaves it hidden. Later launches already
+  restore it before signalling the editor.
+- **Native launch check (2026-12-31).** Use an isolated test account. Build the
+  26.12.8 tag and the candidate with the same separate identifier, product name
+  and main binary name. Keep the real file association. Use a fresh installation
+  and an upgrade in place. Run `tools/document-launch-probe.py` as described in
+  its header. Launch Services needs an existing file to resolve the handler.
+  The probe compares the original pixels and editable annotations, since an
+  index entry alone can appear before the layer is saved.
+  Packaged debug builds passed on Windows x64 (NSIS) and macOS (Apple Silicon).
+  Also check a saved session, a minimised and a tray-hidden window, two quick
+  opens in order, and a corrupt file and one over 256 MiB. Both errors must
+  leave the current document intact. Start with `--hidden` and open a file
+  immediately, then repeat without a file. Only the former should show a window.
 
 - **A zip with three stored entries** (`document.json`, `annotations.json`,
   `image.png`), and not one JSON file: the image stays the PNG it is instead of

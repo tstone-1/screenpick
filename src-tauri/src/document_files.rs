@@ -100,7 +100,7 @@ pub(crate) async fn take_launch_document(
     }
     let path = app
         .state::<crate::document_launch::PendingDocuments>()
-        .take()?;
+        .take(|| crate::main_window::restore_main_window(&app))?;
     let result = run_capture_off_ui_thread(move || {
         let name = path.file_name().unwrap_or_default().to_string_lossy();
         crate::document_launch::read_file(&path)

@@ -31,10 +31,18 @@ impl PendingDocuments {
         pending.listening && pending.paths.len() != before
     }
 
-    pub(crate) fn take(&self) -> Option<PathBuf> {
+    pub(crate) fn take(&self, restore: impl FnOnce()) -> Option<PathBuf> {
         let mut pending = self.0.lock().unwrap_or_else(|e| e.into_inner());
+        let startup = !pending.listening;
         pending.listening = true;
-        pending.paths.pop_front()
+        let path = pending.paths.pop_front()?;
+        drop(pending);
+        // A request before the first take could not wake a hidden login launch.
+        // Later requests already restore the window in request_documents.
+        if startup {
+            restore();
+        }
+        Some(path)
     }
 }
 
@@ -66,18 +74,36 @@ pub(crate) fn read_file(path: &Path) -> Result<Vec<u8>, String> {
 mod tests {
     use super::*;
 
+    fn no_restore() {
+        panic!("unexpected restore");
+    }
+
     #[test]
     fn a_later_launch_cannot_overwrite_a_pending_document() {
         let queue = PendingDocuments::default();
         assert!(!queue.push(["wrong.png".into()]));
         assert!(!queue.push(["one.screenpick".into()]));
         assert!(!queue.push(["bad.screenpick.zip".into(), "two #2.SCREENPICK".into()]));
-        assert_eq!(queue.take(), Some("one.screenpick".into()));
-        assert_eq!(queue.take(), Some("two #2.SCREENPICK".into()));
-        assert_eq!(queue.take(), None);
+        let mut restored = false;
+        assert_eq!(
+            queue.take(|| restored = true),
+            Some("one.screenpick".into())
+        );
+        assert!(restored);
+        assert_eq!(queue.take(no_restore), Some("two #2.SCREENPICK".into()));
+        assert_eq!(queue.take(no_restore), None);
         assert!(!queue.push(["wrong.png".into()]));
         assert!(queue.push(["later.screenpick".into()]));
-        assert_eq!(queue.take(), Some("later.screenpick".into()));
+        assert_eq!(queue.take(no_restore), Some("later.screenpick".into()));
+    }
+
+    #[test]
+    fn login_without_a_document_stays_hidden_until_a_request_arrives() {
+        let queue = PendingDocuments::default();
+        assert!(!queue.push(["wrong.png".into()]));
+        assert_eq!(queue.take(no_restore), None);
+        assert!(queue.push(["later.screenpick".into()]));
+        assert_eq!(queue.take(no_restore), Some("later.screenpick".into()));
     }
 
     #[test]

@@ -18,6 +18,11 @@ and this project uses [CalVer](https://calver.org/) `YY.M.MICRO` versioning
 - Saved screenshots load in the background when ScreenPick starts. Before, the app could
   not react to shortcuts and clicks until all of them were read.
 
+### Fixed
+
+- Opening a `.screenpick` file while ScreenPick starts at login now brings the editor
+  forward. Previously the document could open while the window stayed hidden.
+
 ## [26.12.8] - 2026-12-29
 
 ### Added
