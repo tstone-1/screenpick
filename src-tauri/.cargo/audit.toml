@@ -8,13 +8,4 @@
 # before release, not silently absorbed by this file.
 
 [advisories]
-# zbus 5.19.0 (a D-Bus message with an unknown header field stops the
-# connection; denial of service by a local user). It comes through
-# tauri-plugin-notification, tauri-plugin-single-instance and xcap, for Linux
-# only: `cargo tree --target <t> -e all -i zbus@5.19.0` prints nothing for
-# aarch64-apple-darwin and both Windows targets, so no released binary contains
-# it. The fix is zbus >= 6.9.0 and the plugins require 5.x. The second copy,
-# through notify-rust, is on 6.9.0; this entry would hide a downgrade of it.
-# Triaged 2026-12-27. Remove when the plugins and xcap leave zbus 5
-# (tauri-apps/plugins-workspace#3716), and before any Linux build is released.
-ignore = ["RUSTSEC-2026-0724"]
+ignore = []

@@ -1,6 +1,6 @@
 {
   "name": "screenpick",
-  "version": "26.12.8",
+  "version": "26.12.9",
   "description": "Cross-platform screenshot and annotation tool for macOS and Windows.",
   "type": "module",
   "imports": {

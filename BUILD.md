@@ -833,8 +833,7 @@ copy on an ARM PC remain unverified.
       stack and none actionable). If `cargo audit` reports a
       new, non-allow-listed vulnerability, that is a real release blocker: do not add it to
       `.cargo/audit.toml` without recording, next to the entry, why it was reviewed and
-      accepted and under which condition it is revisited (one entry since 26.12.7:
-      `zbus` 5, which only a Linux build would contain). A
+      accepted and under which condition it is revisited. A
       release must not ship with an unreviewed red `cargo audit`. The release
       workflow's `audit` job runs `cargo audit` on every tag as well, and no
       installer is built unless it passes; keep this local step anyway, so a

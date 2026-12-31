@@ -52,8 +52,10 @@ def instances(app):
             text=True,
         ).split()
     script = """import AppKit
-let app = URL(fileURLWithPath: CommandLine.arguments.last!).standardizedFileURL
-for process in NSWorkspace.shared.runningApplications where process.bundleURL?.path == app.path {
+// AppKit can return /private/tmp for an app Swift standardizes to /tmp.
+let app = URL(fileURLWithPath: CommandLine.arguments.last!).resolvingSymlinksInPath()
+for process in NSWorkspace.shared.runningApplications
+    where process.bundleURL?.resolvingSymlinksInPath().path == app.path {
     print(process.processIdentifier)
 }
 """

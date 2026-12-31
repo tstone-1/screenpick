@@ -6,7 +6,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project uses [CalVer](https://calver.org/) `YY.M.MICRO` versioning
 (see [BUILD.md](BUILD.md#version-management)).
 
-## [26.12.9] - Unreleased
+## [26.12.9] - 2026-12-31
 
 ### Added
 
@@ -22,6 +22,11 @@ and this project uses [CalVer](https://calver.org/) `YY.M.MICRO` versioning
 
 - Opening a `.screenpick` file while ScreenPick starts at login now brings the editor
   forward. Previously the document could open while the window stayed hidden.
+
+### Security
+
+- Updated the Linux-only dependencies `zbus` to 5.19.2 and 6.10.0 and `zvariant` to 5.15.2.
+  The Windows and macOS installers do not include them.
 
 ## [26.12.8] - 2026-12-29
 

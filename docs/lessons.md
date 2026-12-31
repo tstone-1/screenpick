@@ -883,6 +883,14 @@ and `readDocumentLayer` for the annotation rules.
   The probe compares the original pixels and editable annotations, since an
   index entry alone can appear before the layer is saved.
   Packaged debug builds passed on Windows x64 (NSIS) and macOS (Apple Silicon).
+  On 2026-12-31 the ad-hoc signed Apple Silicon release build passed a fresh
+  installation and replacement of a 26.12.8 build under the same test identity.
+  The saved session survived two quick opens and malformed and oversized files.
+  Hidden startup showed a window only with a document. Register the copy under
+  Applications. AppKit can name the same path under `/private/tmp` that Swift
+  standardises to `/tmp`. Resolve both sides or the running process can be missed.
+  Windows Sandbox installed signed 26.12.8 but Application Control refused the
+  unsigned candidate. Repeat the upgrade with the signed installer.
   Also check a saved session, a minimised and a tray-hidden window, two quick
   opens in order, and a corrupt file and one over 256 MiB. Both errors must
   leave the current document intact. Start with `--hidden` and open a file
