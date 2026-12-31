@@ -266,7 +266,14 @@ desktop images outside the repository.
 A synthetic Chromium page scrolled through nine frames produced a 640 by 1440
 image matching all 921,600 pixels of the full-page reference. Repeat the last
 frame until the idle timeout when replaying frames. This exercises the
-stitcher separately from the native picker and monitor capture.
+stitcher separately from the native picker and monitor capture. The same
+pixel comparison passed with nine Windows WebView2 and nine macOS WKWebView
+snapshots, each set containing eight distinct frames and a final pause.
+
+Check repeated content against the length of the matched strip. Comparing the
+next possible overlap only to half the viewport accepts a blank strip exactly
+half a viewport tall, even if the two screens are unrelated. Reject an overlap
+whose shortest period fits at least twice in the strip.
 
 On Windows the PNG editor can be installed only as the WindowsApps execution
 alias. Checking only System32 misses Paint on such installations. Keep both

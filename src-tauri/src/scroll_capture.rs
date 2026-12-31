@@ -28,10 +28,10 @@ fn overlap(previous: &[u8], next: &[u8], stride: usize) -> Result<usize, String>
     for pixels in previous.chunks_exact(stride) {
         matched = extend(matched, pixels, &prefix);
     }
-    // Require one unambiguous alignment spanning at least half the viewport.
-    // The longest proper border is the next possible overlap.
-    let minimum = rows.div_ceil(2);
-    if matched < minimum || prefix[matched - 1] >= minimum {
+    // Require at least half the viewport. The longest proper border also
+    // gives the shortest period (matched - border). Two or more repeats
+    // cannot establish distance, even when only one fit clears the cutoff.
+    if matched < rows.div_ceil(2) || prefix[matched - 1] >= matched.div_ceil(2) {
         return Err(NO_MATCH.into());
     }
     Ok(matched)
@@ -160,6 +160,24 @@ mod tests {
         assert!(check_size(1024, 16384).is_ok());
         assert!(check_size(1025, 16384).is_err());
         assert!(check_size(10, 16385).is_err());
+    }
+
+    #[test]
+    fn a_blank_or_repeated_half_view_cannot_establish_the_scroll_distance() {
+        for period in [1, 2, 16] {
+            let mut first = view(0);
+            let mut next = view(128);
+            for row in 0..32 {
+                for x in 0..first.width() {
+                    let stripe = Rgba([(row % period) as u8, 0, 0, 255]);
+                    first.put_pixel(x, row + 32, stripe);
+                    next.put_pixel(x, row, stripe);
+                }
+            }
+            let mut strip = Strip::new(first).unwrap();
+            assert!(strip.append(&next).is_err(), "period {period}");
+            assert!(strip.finish().is_err());
+        }
     }
 
     #[test]
