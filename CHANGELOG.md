@@ -10,6 +10,7 @@ and this project uses [CalVer](https://calver.org/) `YY.M.MICRO` versioning
 
 ### Added
 
+- On Mac, ScreenPick explains how to allow screenshots before the first capture if permission is missing.
 - Double-click a `.screenpick` file in Explorer or Finder to open an editable copy, even when ScreenPick is already running.
 
 ### Changed

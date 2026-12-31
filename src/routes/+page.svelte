@@ -529,6 +529,7 @@
   // trigger a shortcut (Escape is the deliberate exception — it must cancel
   // while editing).
   function handleKeydown(event: KeyboardEvent) {
+    if (capture.showRecordingIntro) return;
     if (event.key === "Escape" && recentMenu) {
       closeRecentMenu();
       event.preventDefault();
@@ -571,6 +572,10 @@
 
   $effect(() => update.scheduleStartupCheck(settingsStore));
   $effect(() => void trayRecents.show(trayRecentEntries(editor.recentCaptures)));
+
+  function showRecordingIntro(dialog: HTMLDialogElement) {
+    dialog.showModal();
+  }
 
   onMount(() => {
     window.addEventListener("keydown", handleKeydown);
@@ -645,7 +650,35 @@
       </div>
     </div>
 
-    {#if capture.showScreenRecordingNotice}
+    {#if capture.showRecordingIntro}
+      <dialog
+        class="recording-intro"
+        aria-labelledby="recording-title"
+        {@attach showRecordingIntro}
+        oncancel={() => capture.finishRecordingIntro()}
+      >
+        <h2 id="recording-title">Before your first screenshot</h2>
+        <p>
+          macOS calls the permission to take screenshots Screen Recording. ScreenPick needs it to
+          capture your screen or a window. You can open and edit pictures without it.
+        </p>
+        <p>
+          Enable ScreenPick in Privacy &amp; Security &gt; Screen &amp; System Audio Recording. If
+          ScreenPick is missing, use the + button to add it.
+        </p>
+        <button
+          type="button"
+          class="notice-action"
+          onclick={() => {
+            capture.finishRecordingIntro();
+            void capture.openScreenRecordingSettings();
+          }}
+        >
+          Open Screen Recording settings
+        </button>
+        <button type="button" onclick={() => capture.finishRecordingIntro()}>Later</button>
+      </dialog>
+    {:else if capture.showScreenRecordingNotice}
       <div class="permission-notice" role="alert">
         <div class="notice-header">
           <TriangleAlert size={16} />
@@ -1437,6 +1470,25 @@
     background: var(--danger-tint);
     border: 1px solid var(--danger-edge);
     border-radius: 8px;
+  }
+
+  .recording-intro {
+    max-width: min(26rem, 85vw);
+    padding: 1.5rem;
+    background: var(--panel);
+    color: var(--text);
+    border: 0;
+    border-radius: 0.75rem;
+    line-height: 1.5;
+  }
+
+  .recording-intro::backdrop {
+    background: var(--shadow);
+  }
+
+  .recording-intro h2 {
+    margin: 0;
+    font-size: 1.2rem;
   }
 
   .permission-notice {

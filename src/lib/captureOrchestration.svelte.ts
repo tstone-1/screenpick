@@ -162,6 +162,30 @@ export class CaptureOrchestration {
   // lets the user hide the banner for now; a subsequent capture that still fails
   // on permission re-surfaces it (see #reassertScreenRecordingAfterFailure).
   screenRecordingGranted = $state(true);
+  showRecordingIntro = $state(false);
+  #recordingIntroSeen = false;
+  #initialAccess: Promise<boolean> | undefined;
+
+  finishRecordingIntro() {
+    this.showRecordingIntro = false;
+    this.#recordingIntroSeen = true;
+    try {
+      localStorage.setItem("screenpick.recordingIntroSeen", "1");
+    } catch {
+      // The session flag still works when storage is disabled.
+    }
+  }
+
+  async #checkFirstRun() {
+    try {
+      this.#recordingIntroSeen ||= localStorage.getItem("screenpick.recordingIntroSeen") === "1";
+    } catch {
+      // Use the session flag alone.
+    }
+    const granted = await this.refreshScreenRecordingAccess();
+    this.showRecordingIntro = !granted && !this.#recordingIntroSeen;
+    return granted;
+  }
   screenRecordingNoticeDismissed = $state(false);
   showScreenRecordingNotice = $derived(
     this.isMac && !this.screenRecordingGranted && !this.screenRecordingNoticeDismissed,
@@ -212,7 +236,10 @@ export class CaptureOrchestration {
     try {
       const granted = await commands.screenRecordingAccess();
       this.screenRecordingGranted = granted;
-      if (granted) this.screenRecordingNoticeDismissed = false;
+      if (granted) {
+        this.screenRecordingNoticeDismissed = false;
+        if (!this.#recordingIntroSeen) this.finishRecordingIntro();
+      }
       return granted;
     } catch {
       return this.screenRecordingGranted;
@@ -287,6 +314,12 @@ export class CaptureOrchestration {
   }
 
   async requestCapture(modeId: string, source: CaptureSource) {
+    // Tray and startup requests can beat the first permission poll.
+    if (this.#initialAccess) {
+      const initial = this.#initialAccess;
+      await initial;
+      if (initial !== this.#initialAccess || this.showRecordingIntro) return;
+    }
     if (this.capturePending) {
       if (this.countdownRunning && modeId === "screen-delay") await this.#stopCountdown();
       return;
@@ -407,8 +440,8 @@ export class CaptureOrchestration {
   setup(): () => void {
     const lifetime = new AbortController();
     this.captureModes = [];
+    if (this.isMac) this.#initialAccess = this.#checkFirstRun();
     void this.#start(lifetime.signal);
-    void this.refreshScreenRecordingAccess();
 
     // Re-check permission whenever the window regains focus — the user typically
     // leaves to toggle the setting in System Settings and returns, and we want
@@ -421,6 +454,7 @@ export class CaptureOrchestration {
 
     return () => {
       lifetime.abort();
+      this.#initialAccess = undefined;
       this.captureModes = [];
       this.#setCapturePending(false);
       if (typeof window !== "undefined") {

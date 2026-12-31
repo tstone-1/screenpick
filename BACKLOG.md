@@ -28,11 +28,6 @@ Releases build, sign and publish for macOS (universal) and Windows (x64 and ARM6
 and run on Apple Silicon Macs and Windows x64 PCs. No release has yet been run on
 an Intel Mac or on a Windows ARM64 PC.
 
-### 2. macOS screen-recording permission onboarding
-On macOS, capture silently produces a black/empty image until the user grants Screen Recording permission. First-time users would otherwise see "ScreenPick is broken" and uninstall.
-
-Remaining: proactive first-run onboarding *before* the first capture attempt (today the banner appears after the first denied capture / on the startup poll).
-
 ### 9. Long / scroll capture
 Capturing a full webpage or chat history is the biggest feature gap between ScreenPick and CleanShot/Shottr. Hard to do well — stitching algorithms are subtle — so scope it down: capture a fixed region while the user scrolls, stitch by matching pixel rows between frames.
 

@@ -19,6 +19,7 @@ const settingsHolder = {
 
 const commandsMock = vi.hoisted(() => ({
   appStatus: vi.fn(),
+  screenRecordingAccess: vi.fn(),
   listCaptureModes: vi.fn(),
   shortcutStatus: vi.fn(),
   effectiveShortcutAccelerators: vi.fn(),
@@ -181,6 +182,48 @@ beforeEach(() => {
 });
 
 describe("startup", () => {
+  it("checks access before a Mac shortcut and remembers Later across launches", async () => {
+    const store = new Map<string, string>();
+    vi.stubGlobal("localStorage", {
+      getItem: (key: string) => store.get(key),
+      setItem: (key: string, value: string) => store.set(key, value),
+    });
+    let resolve!: (granted: boolean) => void;
+    commandsMock.screenRecordingAccess.mockResolvedValue(false).mockReturnValueOnce(
+      new Promise<boolean>((done) => {
+        resolve = done;
+      }),
+    );
+    const first = new CaptureOrchestration();
+    vi.spyOn(first, "isMac", "get").mockReturnValue(true);
+    const stop = first.setup();
+    try {
+      const shortcut = first.requestCapture("window", "shortcut");
+      expect(commandsMock.captureActiveWindow).not.toHaveBeenCalled();
+      resolve(false);
+      await shortcut;
+      expect(first.showRecordingIntro).toBe(true);
+      expect(commandsMock.captureActiveWindow).not.toHaveBeenCalled();
+      first.finishRecordingIntro();
+      expect(first.showRecordingIntro).toBe(false);
+      const next = new CaptureOrchestration();
+      vi.spyOn(next, "isMac", "get").mockReturnValue(true);
+      const close = next.setup();
+      try {
+        await vi.waitFor(() => expect(next.showScreenRecordingNotice).toBe(true));
+        expect(next.showRecordingIntro).toBe(false);
+        commandsMock.screenRecordingAccess.mockResolvedValue(true);
+        await next.refreshScreenRecordingAccess();
+        expect(next.showScreenRecordingNotice).toBe(false);
+      } finally {
+        close();
+      }
+    } finally {
+      stop();
+      vi.unstubAllGlobals();
+    }
+  });
+
   it("exposes capture modes and fallback hotkeys only after the terminal listeners attach", async () => {
     let finishAttach!: (stop: () => void) => void;
     eventsMock.captureCancelled.listen.mockReturnValueOnce(
