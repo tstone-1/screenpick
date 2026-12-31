@@ -101,13 +101,14 @@ function suggestedPngName(capture: RecentCapture): string {
 export async function saveFlattenedPng(
   capture: RecentCapture,
   annotations: Annotation[],
+  openInEditor = false,
 ): Promise<string | null> {
   const suggested = suggestedPngName(capture);
   try {
     const dest = await pickPngSavePath(suggested);
     if (!dest) return null;
     const bytes = await renderFlattenedPng(capture, annotations);
-    const result = await savePngBytesIpc(dest, bytes);
+    const result = await savePngBytesIpc(dest, bytes, openInEditor);
     if (result.status === "error") return result.error || "Export failed.";
     return null;
   } catch (error) {

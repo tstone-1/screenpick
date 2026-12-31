@@ -233,10 +233,10 @@ impl SettingsState {
 }
 
 /// A startup recovery: the saved settings file couldn't be used and was reset
-/// to defaults. Surfaced to the user (a system notification) so a silent reset
+/// to defaults. Shown in the editor and a system notification so a reset
 /// doesn't read as "the app forgot my settings for no reason". `reason` is a
 /// short human phrase; `backup_path` is where the bad file was preserved, if we
-/// managed to move it aside. Internal-only — never crosses the IPC boundary.
+/// managed to move it aside. Only the formatted notice crosses the IPC boundary.
 #[derive(Clone, Debug)]
 pub(crate) struct SettingsRecovery {
     pub(crate) reason: String,
@@ -489,6 +489,15 @@ fn sanitize_settings(mut settings: CaptureSettings) -> CaptureSettings {
         .save_directory
         .map(|dir| strip_verbatim_prefix(&dir));
     settings
+}
+
+// Managed separately so saving preferences never persists a startup warning.
+pub(crate) struct ResetNotice(pub(crate) Option<String>);
+
+#[tauri::command]
+#[specta::specta]
+pub(crate) fn settings_reset_notice(state: tauri::State<'_, ResetNotice>) -> Option<String> {
+    state.0.clone()
 }
 
 #[tauri::command]

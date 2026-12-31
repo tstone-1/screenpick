@@ -23,6 +23,23 @@ ScreenPick is a Tauri 2 (Rust) + Svelte 5 / SvelteKit 3 (TypeScript) desktop app
 > cryptographic control on the update path, which makes the private key the
 > most safety-critical secret in this project.
 
+## Experimental scrolling capture
+
+Set `VITE_SCROLL_CAPTURE=1` in the build environment for both Vite and Cargo
+before running `npm run tauri build`. Leave it unset for normal builds. The
+button and native start command both check this flag at build time.
+
+Choose **Scrolling region (beta)** and select only the moving content. Exclude
+fixed headers, sticky controls, blinking cursors and scrollbars. Start scrolling
+down within five seconds. Pause for two seconds to finish, or trigger Region
+again with its shortcut. Stop within 30 seconds. The output is limited to
+16,384 pixels per side and 16,777,216 pixels overall.
+
+The stitcher requires a unique exact overlap of at least half the viewport.
+A jump, animation or ambiguous match can end the capture with an error. Verify
+the output against a full-page reference with distinct rows. Identical frames
+are treated as pauses, so a repeating pattern can hide movement.
+
 ## Prerequisites
 
 - **Node.js** 26+ (Active LTS; matches CI, `.nvmrc`, and Vite's supported runtime).

@@ -62,16 +62,18 @@ type CaptureModeDispatch = {
   // Set before the command is awaited, so the status line describes the
   // interaction that is on screen rather than the request that started it.
   activity: (source: CaptureSource) => string;
-  start: (source: CaptureSource, id: number) => Promise<CaptureStart>;
+  start: (source: CaptureSource, id: number, scrolling: boolean) => Promise<CaptureStart>;
   cancel: () => Promise<Result<null, string>>;
 };
 
 const captureDispatch: Record<KnownCaptureModeId, CaptureModeDispatch> = {
   region: {
     activity: () => "Region selection active.",
-    start: async (_source, id) => ({
+    start: async (_source, id, scrolling) => ({
       kind: "pending",
-      result: await commands.startRegionSelection(id),
+      result: scrolling
+        ? await commands.startScrollingRegion(id)
+        : await commands.startRegionSelection(id),
     }),
     cancel: () => commands.cancelRegionSelection(),
   },
@@ -151,6 +153,7 @@ export class CaptureOrchestration {
   }
 
   capturePending = $state(false);
+  scrolling = $state(false);
   #pendingMode = $state<string | null>(null);
   // While this holds, requesting the delayed mode again cancels it.
   countdownRunning = $derived(this.capturePending && this.#pendingMode === "screen-delay");
@@ -300,20 +303,26 @@ export class CaptureOrchestration {
     // Clearing on every "not pending" transition covers all capture endings —
     // completion, cancel, error, and the catch path — in one place.
     if (!pending) this.#pendingSource = null;
-    if (!pending) this.#pendingMode = null;
+    if (!pending) {
+      this.#pendingMode = null;
+      this.scrolling = false;
+    }
     if (this.#captureWatchdog !== null) {
       clearTimeout(this.#captureWatchdog);
       this.#captureWatchdog = null;
     }
     if (pending && typeof setTimeout !== "undefined") {
-      this.#captureWatchdog = setTimeout(() => {
-        this.#captureWatchdog = null;
-        void this.#cancelPendingCapture();
-      }, CAPTURE_WATCHDOG_MS);
+      this.#captureWatchdog = setTimeout(
+        () => {
+          this.#captureWatchdog = null;
+          void this.#cancelPendingCapture();
+        },
+        CAPTURE_WATCHDOG_MS + (this.scrolling ? 30_000 : 0),
+      );
     }
   }
 
-  async requestCapture(modeId: string, source: CaptureSource) {
+  async requestCapture(modeId: string, source: CaptureSource, scrolling = false) {
     // Tray and startup requests can beat the first permission poll.
     if (this.#initialAccess) {
       const initial = this.#initialAccess;
@@ -322,6 +331,15 @@ export class CaptureOrchestration {
     }
     if (this.capturePending) {
       if (this.countdownRunning && modeId === "screen-delay") await this.#stopCountdown();
+      // The window hides during capture. Region from the tray or its existing
+      // global shortcut finishes a scroll without registering another hotkey.
+      if (this.scrolling && modeId === "region") {
+        try {
+          await commands.stopScrollingRegion(this.#requestId);
+        } catch (error) {
+          logError("Could not stop scrolling capture", error);
+        }
+      }
       return;
     }
     const mode = this.captureModes.find((entry) => entry.id === modeId);
@@ -330,6 +348,7 @@ export class CaptureOrchestration {
     const id = (this.#requestId = (this.#requestId + 1) >>> 0);
     this.#pendingSource = source;
     this.#pendingMode = modeId;
+    this.scrolling = scrolling && modeId === "region";
     this.activeCapture = modeId;
     this.#setCapturePending(true);
     statusLine.set(`${mode?.label ?? "Capture"} capture requested from ${source}.`);
@@ -348,7 +367,7 @@ export class CaptureOrchestration {
 
     try {
       statusLine.set(dispatch.activity(source));
-      const started = await dispatch.start(source, id);
+      const started = await dispatch.start(source, id, this.scrolling);
       if (!this.#owns(id)) return;
       if (started.kind === "completed") {
         if (started.result.status === "error") {
@@ -605,6 +624,7 @@ export class CaptureOrchestration {
       // startable and uncancellable — the failure a hand-maintained second
       // copy of the mapping would produce, silently, on the next mode added.
       if (mode !== null && isKnownCaptureModeId(mode)) {
+        if (this.scrolling) await commands.stopScrollingRegion(id);
         await captureDispatch[mode].cancel();
       }
     } catch {

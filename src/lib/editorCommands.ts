@@ -22,11 +22,16 @@ type CommandResult<T> = Promise<Result<T, string>>;
 // type, so every PNG-bytes command needs the same `as unknown as number[]`
 // cast — duplicating that at every call site would be the real smell).
 
-export function savePngBytes(destPath: string, bytes: Uint8Array): CommandResult<null> {
+export function savePngBytes(
+  destPath: string,
+  bytes: Uint8Array,
+  openInEditor = false,
+): CommandResult<null> {
   // Tauri 2 ferries typed arrays as binary IPC; the bindings declare
   // `number[]` because tauri-specta lacks a Uint8Array type, but the runtime
   // accepts the buffer as-is and avoids the N-element JSON inflation.
-  return commands.savePngBytes(destPath, bytes as unknown as number[]);
+  const write = openInEditor ? commands.savePngForEditor : commands.savePngBytes;
+  return write(destPath, bytes as unknown as number[]);
 }
 
 // Non-clobbering write for the dialog-less batch export: resolves `true` when a

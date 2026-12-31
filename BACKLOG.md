@@ -28,12 +28,14 @@ Releases build, sign and publish for macOS (universal) and Windows (x64 and ARM6
 and run on Apple Silicon Macs and Windows x64 PCs. No release has yet been run on
 an Intel Mac or on a Windows ARM64 PC.
 
-### 9. Long / scroll capture
-Capturing a full webpage or chat history is the biggest feature gap between ScreenPick and CleanShot/Shottr. Hard to do well — stitching algorithms are subtle — so scope it down: capture a fixed region while the user scrolls, stitch by matching pixel rows between frames.
+### 9. Verify scrolling capture on Windows and macOS
 
-- New capture mode "Scrolling region": user picks a region, then scrolls; capture runs at e.g. 10 fps until they hit Stop.
-- Stitching pipeline: sliding-window pixel-row match between consecutive frames; reject low-confidence matches.
-- This is multi-week work. Build behind a feature flag and ship to opt-in users first.
+The opt-in build has the first downward scrolling mode. Before enabling it by
+default, test the native region picker, slow scrolling, stopping via the Region
+shortcut and the idle timeout on both platforms. Check a static page against
+its full-height reference. Try fixed headers, repeated rows, rapid jumps and
+a change of scale. Keep the feature opt-in while those checks are open.
+See the scrolling capture notes in BUILD.md.
 
 ---
 
@@ -59,8 +61,6 @@ Component tests cover the Ctrl+wheel path (anchor, small deltas, limits, recente
 - **Speech-bubble / callout shapes.** Common in marketing screenshots; low priority for a developer-tool audience.
 - **Custom shapes library.** Same caveat.
 - **Internationalisation.** Wait for actual non-English-speaking user demand; the UI surface is small enough to translate quickly when the time comes.
-- **Open-with external app.** "Edit in Photoshop / Preview / Paint" handoff. Niche; the built-in rotate, flip and resize cover the common case.
-- **A notice in the app after a settings reset.** Today a system notification and the log say that the settings file could not be read, and where the old file is kept. A banner needs a new IPC command. Worth it if someone misses the notification.
 - **Video capture.** A different product. Resist.
 - **Browser-tab / window-content capture (DOM-aware).** A different product. Resist.
 

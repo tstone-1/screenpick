@@ -263,6 +263,16 @@ desktop images outside the repository.
 
 ## Verifying capture-backend changes
 
+A synthetic Chromium page scrolled through nine frames produced a 640 by 1440
+image matching all 921,600 pixels of the full-page reference. Repeat the last
+frame until the idle timeout when replaying frames. This exercises the
+stitcher separately from the native picker and monitor capture.
+
+On Windows the PNG editor can be installed only as the WindowsApps execution
+alias. Checking only System32 misses Paint on such installations. Keep both
+locations explicit and pass the saved PNG as one argument.
+
+
 **Verifying capture-backend changes:** don't hand-drive the picker overlay
 (clicking a target window in it isn't scriptable). Use the color probe above:
 it calls `capture_backend`, the same boundary as `write_window_capture`, and

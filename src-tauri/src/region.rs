@@ -42,6 +42,7 @@ pub(crate) enum RegionPurpose {
     /// Save the region as a capture and emit `CaptureCompleted`.
     #[default]
     Capture,
+    Scrolling,
     /// Decode QR codes in the region, write no file, emit `QrScanCompleted`.
     QrScan,
 }
@@ -55,6 +56,7 @@ pub(crate) struct RegionPickerSession {
     /// in between (e.g. a hot-plug changed the "primary" monitor).
     target_monitor_id: Mutex<Option<u32>>,
     purpose: Mutex<RegionPurpose>,
+    scrolling: Mutex<Option<u32>>,
     /// The picture the loupe reads. In memory only, and gone with the session.
     snapshot: Mutex<SnapshotSlot<LoupeSnapshot>>,
 }
@@ -118,6 +120,25 @@ pub(crate) fn start_region_selection(app: AppHandle, id: u32) -> Result<(), Stri
     begin_region_selection(app, id, RegionPurpose::Capture)
 }
 
+#[tauri::command]
+#[specta::specta]
+pub(crate) fn start_scrolling_region(app: AppHandle, id: u32) -> Result<(), String> {
+    if option_env!("VITE_SCROLL_CAPTURE") != Some("1") {
+        return Err("Scrolling capture is disabled in this build.".into());
+    }
+    begin_region_selection(app, id, RegionPurpose::Scrolling)
+}
+
+#[tauri::command]
+#[specta::specta]
+pub(crate) fn stop_scrolling_region(app: AppHandle, id: u32) {
+    let state = app.state::<RegionPickerSession>();
+    let mut running = state.scrolling.lock().unwrap_or_else(|e| e.into_inner());
+    if *running == Some(id) {
+        *running = None;
+    }
+}
+
 /// Open the region overlay for `purpose`. Shared by `start_region_selection`
 /// and `start_qr_scan`, so the two cannot differ in how the overlay is placed.
 pub(crate) fn begin_region_selection(
@@ -130,7 +151,7 @@ pub(crate) fn begin_region_selection(
     // A scan reads the pixels only; a pointer over the code would be in the way.
     let pointer = match purpose {
         RegionPurpose::Capture => pointer_for_capture(&app),
-        RegionPurpose::QrScan => None,
+        RegionPurpose::QrScan | RegionPurpose::Scrolling => None,
     };
     app.state::<RegionPickerSession>()
         .session()
@@ -160,7 +181,7 @@ pub(crate) fn begin_region_selection(
     session_state.session().set_pointer(pointer);
     session_state.session().record(id);
     match purpose {
-        RegionPurpose::Capture => {
+        RegionPurpose::Capture | RegionPurpose::Scrolling => {
             session_state.snapshot().expect(id);
             let app = app.clone();
             let reported_scale = tauri_primary.scale_factor();
@@ -308,6 +329,27 @@ pub(crate) async fn finish_region_selection(
             hide,
             finish_region_session,
             |app| capture_region_selection(app, &selection, target_monitor, pointer.as_ref()),
+        )
+        .map(|_| ()),
+        RegionPurpose::Scrolling => finish_capture(
+            &app,
+            session_id,
+            "Scrolling capture was already cancelled.",
+            hide,
+            finish_region_session,
+            |app| {
+                let id = session_id.ok_or("Missing scrolling session.")?;
+                let state = app.state::<RegionPickerSession>();
+                let (monitor, x, y, width, height) = region_pixels(&selection, target_monitor)?;
+                ensure_screen_capture_access()?;
+                *state.scrolling.lock().unwrap_or_else(|e| e.into_inner()) = Some(id);
+                let image = crate::scroll_capture::record(
+                    || crate::capture_backend::region_image(&monitor, x, y, width, height),
+                    || *state.scrolling.lock().unwrap_or_else(|e| e.into_inner()) != Some(id),
+                );
+                stop_scrolling_region(app.clone(), id);
+                crate::capture::save_region(app, image?, "Scrolling region".into())
+            },
         )
         .map(|_| ()),
         RegionPurpose::QrScan => finish_picker(

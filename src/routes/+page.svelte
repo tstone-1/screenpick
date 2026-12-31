@@ -1,4 +1,5 @@
 <script lang="ts">
+  import SettingsResetNotice from "../lib/SettingsResetNotice.svelte";
   import { onMount, tick } from "svelte";
   import {
     ArrowUpRight,
@@ -871,6 +872,22 @@
       {/each}
     </div>
 
+    {#if import.meta.env.VITE_SCROLL_CAPTURE === "1"}
+      <div class="capture-list">
+        <button
+          type="button"
+          disabled={capture.capturePending && !capture.scrolling}
+          onclick={() => void capture.requestCapture("region", "button", true)}
+        >
+          {capture.scrolling ? "Stop scrolling capture" : "Scrolling region (beta)"}
+        </button>
+        <small>
+          Exclude fixed headers and scrollbars. Scroll down slowly within 5 seconds. Pause for 2
+          seconds or use the Region shortcut to finish.
+        </small>
+      </div>
+    {/if}
+
     {#if capture.failedShortcuts.length > 0}
       <div class="shortcut-conflicts" aria-label="Shortcut registration failures">
         <div class="conflicts-header">
@@ -1140,6 +1157,7 @@
   </section>
 
   <aside class="properties" aria-label="Tool properties">
+    <SettingsResetNotice />
     <ToolProperties />
     {#if editor.document}
       <EditableCopyPanel />

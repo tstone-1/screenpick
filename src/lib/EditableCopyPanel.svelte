@@ -1,16 +1,17 @@
 <script lang="ts">
-  import { FilePenLine } from "@lucide/svelte";
+  import { isMacPlatform } from "#lib/settingsState.svelte.ts";
+  import { FilePenLine, ExternalLink } from "@lucide/svelte";
 
   import { editor } from "#lib/editor.svelte.ts";
   import { statusLine } from "#lib/statusLine.svelte.ts";
 
   let pending = $state(false);
 
-  async function save() {
+  async function save(external = false) {
     if (pending) return;
     pending = true;
     try {
-      const message = await editor.saveEditableCopy();
+      const message = external ? await editor.exportCapture(true) : await editor.saveEditableCopy();
       if (message) statusLine.set(message);
     } finally {
       pending = false;
@@ -33,6 +34,10 @@
     Holds the original image, also what you blurred, pixelated or erased. To share a picture, use
     Export.
   </p>
+  <button type="button" disabled={pending || editor.exportPending} onclick={() => void save(true)}>
+    <ExternalLink size={16} /> Save PNG and open in {isMacPlatform ? "Preview" : "Paint"}
+  </button>
+  <p>Opens a flattened copy. Changes there stay in the PNG.</p>
 </div>
 
 <style>

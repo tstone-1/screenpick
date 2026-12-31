@@ -7,6 +7,7 @@ mod capture_delay;
 mod capture_modes;
 mod capture_trust;
 mod cli;
+mod scroll_capture;
 // Pure or plain Win32, so tested on Windows too; what calls it is not. On Linux
 // no pointer can be read, so none is ever drawn.
 #[cfg_attr(
@@ -424,6 +425,7 @@ fn specta_builder() -> Builder<tauri::Wry> {
             capture::crop_capture,
             capture::cutout_capture,
             capture::save_png_bytes,
+            capture::save_png_for_editor,
             capture::save_png_bytes_new,
             capture::copy_image_to_clipboard,
             capture::copy_png_bytes_to_clipboard,
@@ -446,12 +448,15 @@ fn specta_builder() -> Builder<tauri::Wry> {
             document_files::open_document_file,
             document_files::take_launch_document,
             settings::get_settings,
+            settings::settings_reset_notice,
             settings::update_settings,
             settings::reset_shortcut_settings,
             settings::update_transition,
             autostart::autostart_enabled,
             autostart::set_autostart,
             region::start_region_selection,
+            region::start_scrolling_region,
+            region::stop_scrolling_region,
             region::finish_region_selection,
             region::cancel_region_selection,
             region::loupe_pixels,
@@ -600,11 +605,11 @@ fn notify_first_hide(app: &tauri::AppHandle) {
 /// the app "forgetting" preferences; surfacing the cause — and where the bad
 /// file was preserved — makes it explicable. Best-effort.
 #[cfg(not(all(test, target_os = "windows")))]
-fn notify_settings_reset(app: &tauri::AppHandle, recovery: &settings::SettingsRecovery) {
+fn notify_settings_reset(app: &tauri::AppHandle, recovery: &settings::SettingsRecovery) -> String {
     use tauri_plugin_notification::NotificationExt;
 
     let mut body = format!(
-        "Your saved settings {} and were reset to defaults.",
+        "Your settings file {}. ScreenPick restored the default settings.",
         recovery.reason
     );
     if let Some(path) = &recovery.backup_path {
@@ -614,8 +619,9 @@ fn notify_settings_reset(app: &tauri::AppHandle, recovery: &settings::SettingsRe
         .notification()
         .builder()
         .title("ScreenPick")
-        .body(body)
+        .body(body.clone())
         .show();
+    body
 }
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
@@ -727,9 +733,10 @@ pub fn run() {
                 SettingsState::load(app.handle()).map_err(|err| {
                     std::io::Error::other(format!("failed to load capture settings: {err}"))
                 })?;
-            if let Some(recovery) = settings_recovery {
-                notify_settings_reset(app.handle(), &recovery);
-            }
+            let notice = settings_recovery
+                .as_ref()
+                .map(|r| notify_settings_reset(app.handle(), r));
+            app.manage(settings::ResetNotice(notice));
             let initial_save_directory = settings_state
                 .get()
                 .save_directory

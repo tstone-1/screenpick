@@ -28,6 +28,8 @@ const commandsMock = vi.hoisted(() => ({
   autostartEnabled: vi.fn(),
   takeStartupCapture: vi.fn(),
   startRegionSelection: vi.fn(),
+  startScrollingRegion: vi.fn(),
+  stopScrollingRegion: vi.fn(),
   startWindowSelection: vi.fn(),
   startScreenSelection: vi.fn(),
   startQrScan: vi.fn(),
@@ -498,6 +500,21 @@ describe("tray capture", () => {
 });
 
 describe("requestCapture", () => {
+  it("stops a scrolling region by its own id on a second region shortcut", async () => {
+    const o = new CaptureOrchestration();
+    commandsMock.startScrollingRegion.mockResolvedValue({ status: "ok", data: null });
+    await o.requestCapture("region", "button", true);
+    expect(o.scrolling).toBe(true);
+    expect(commandsMock.startScrollingRegion).toHaveBeenCalledOnce();
+    await o.requestCapture("window", "shortcut");
+    expect(commandsMock.stopScrollingRegion).not.toHaveBeenCalled();
+    await o.requestCapture("region", "shortcut");
+    expect(commandsMock.stopScrollingRegion).toHaveBeenCalledWith(
+      commandsMock.startScrollingRegion.mock.calls[0][0],
+    );
+    expect(commandsMock.startRegionSelection).not.toHaveBeenCalled();
+    expect(o.capturePending).toBe(true);
+  });
   it("dispatches to the right Tauri command per mode", async () => {
     const o = new CaptureOrchestration();
     o.captureModes = modes;

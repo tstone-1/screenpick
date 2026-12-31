@@ -6,6 +6,17 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project uses [CalVer](https://calver.org/) `YY.M.MICRO` versioning
 (see [BUILD.md](BUILD.md#version-management)).
 
+## [26.12.10] - Unreleased
+
+### Added
+
+- Save a flattened PNG and open it in Paint on Windows or Preview on macOS.
+  Edits in the other app stay in the PNG.
+- If ScreenPick restores default settings at startup, the editor shows the
+  reason and the backup location when available. Dismiss the notice when done.
+- Experimental builds can capture a scrolling region. Select the moving
+  content, scroll down slowly and pause for two seconds to finish.
+
 ## [26.12.9] - 2026-12-31
 
 ### Added

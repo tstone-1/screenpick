@@ -144,8 +144,21 @@ describe("no exported image contains a pixel from under a pixelate", () => {
     });
   });
 
+  it("sends the same redacted pixels to the external editor", async () => {
+    expect(await open().exportCapture(true)).toBeNull();
+    expect(io.savePngBytes).toHaveBeenCalledWith("/out/shot.png", expect.any(Uint8Array), true);
+    expect(survey(io.savePngBytes.mock.calls[0][1])).toEqual(REDACTED);
+  });
+
+  it("does not launch the editor when the save dialog is cancelled", async () => {
+    io.pickPngSavePath.mockResolvedValueOnce(null);
+    expect(await open().exportCapture(true)).toBeNull();
+    expect(io.savePngBytes).not.toHaveBeenCalled();
+  });
+
   it("export to a file", async () => {
     expect(await open().exportCapture()).toBeNull();
+    expect(io.savePngBytes).toHaveBeenCalledWith("/out/shot.png", expect.any(Uint8Array), false);
     expect(survey(io.savePngBytes.mock.calls[0][1])).toEqual(REDACTED);
   });
 

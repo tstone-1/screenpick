@@ -1016,12 +1016,12 @@ export class EditorState {
     };
   }
 
-  async exportCapture(): Promise<string | null> {
+  async exportCapture(openInEditor = false): Promise<string | null> {
     if (!this.document || this.exportPending) return null;
     const capture = this.document.capture;
     this.exportPending = true;
     try {
-      return await this.exportRecentCapture(capture);
+      return await this.exportRecentCapture(capture, openInEditor);
     } finally {
       this.exportPending = false;
     }
@@ -1041,11 +1041,11 @@ export class EditorState {
   // the base so "Save image as..." matches what the user sees (consistent with
   // copy-path). Annotations come from the live layer if it's the open document,
   // else its session workspace or restored layer. Returns an error, or null.
-  async exportRecentCapture(capture: RecentCapture): Promise<string | null> {
+  async exportRecentCapture(capture: RecentCapture, openInEditor = false): Promise<string | null> {
     const source = this.#exportSourceFor(capture);
     const error = this.#handoffError(source);
     if (error) return error;
-    return saveFlattenedPng(source, this.#annotationsForCapture(source));
+    return saveFlattenedPng(source, this.#annotationsForCapture(source), openInEditor);
   }
 
   // Batch "Save images as...": save several recent captures into a single

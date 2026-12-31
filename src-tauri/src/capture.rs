@@ -103,6 +103,66 @@ pub(crate) fn save_png_bytes(
     })
 }
 
+// Never ask the shell to interpret a webview path or resolve its file association.
+// Open only the flattened PNG we just wrote through the normal export checks.
+#[tauri::command]
+#[specta::specta]
+pub(crate) fn save_png_for_editor(
+    app: AppHandle,
+    dest_path: String,
+    bytes: Vec<u8>,
+) -> Result<(), String> {
+    #[cfg(not(any(target_os = "windows", target_os = "macos")))]
+    {
+        let _ = (app, dest_path, bytes);
+        Err("External editing requires Windows or macOS.".into())
+    }
+    #[cfg(any(target_os = "windows", target_os = "macos"))]
+    {
+        let path = PathBuf::from(&dest_path);
+        if !path.is_absolute() {
+            return Err("Choose an absolute PNG destination.".into());
+        }
+        #[cfg(target_os = "windows")]
+        let mut editor = {
+            let root = std::env::var_os("SystemRoot")
+                .map(PathBuf::from)
+                .filter(|p| p.is_absolute())
+                .ok_or("Could not locate Paint.")?;
+            // Windows 11 can provide Paint only as an app execution alias.
+            // Never search PATH or the working directory for an executable.
+            let classic = root.join("System32").join("mspaint.exe");
+            let paint = if classic.is_file() {
+                classic
+            } else {
+                app.path()
+                    .local_data_dir()
+                    .map_err(|_| "Could not locate Paint.")?
+                    .join("Microsoft")
+                    .join("WindowsApps")
+                    .join("mspaint.exe")
+            };
+            std::process::Command::new(paint)
+        };
+        #[cfg(target_os = "macos")]
+        let mut editor = {
+            let mut command = std::process::Command::new("/usr/bin/open");
+            command.args(["-b", "com.apple.Preview"]);
+            command
+        };
+        save_png_bytes(app, dest_path, bytes)?;
+        let failed = "PNG saved, but the external editor could not open it.";
+        editor.arg(path);
+        #[cfg(target_os = "windows")]
+        editor.spawn().map_err(|_| failed)?;
+        #[cfg(target_os = "macos")]
+        if !editor.status().map_err(|_| failed)?.success() {
+            return Err(failed.into());
+        }
+        Ok(())
+    }
+}
+
 #[tauri::command]
 #[specta::specta]
 pub(crate) fn save_png_bytes_new(
@@ -481,13 +541,21 @@ pub(crate) fn capture_region_image(
         );
         draw_cursor(&mut image, area, pointer);
     }
+    save_region(app, image, format!("Region - {monitor_name}"))
+}
+
+pub(crate) fn save_region(
+    app: &AppHandle,
+    image: xcap::image::RgbaImage,
+    title: String,
+) -> Result<CaptureResult, String> {
     let path = capture_path(app, "region")?;
     image.save(&path).map_err(error_message)?;
     remember_capture_file(app, &path);
 
     Ok(CaptureResult {
         mode: "region".to_string(),
-        title: format!("Region - {}", monitor_name),
+        title,
         path: path.to_string_lossy().into_owned(),
         width: image.width(),
         height: image.height(),
