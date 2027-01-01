@@ -157,19 +157,28 @@ class MacProbe(base.Probe):
         )
 
     def check_uncovered(self, left, top, width, height):
-        """macOS puts permission questions above every window."""
+        """Refuse when a permission question or another program is in front."""
+        # Front to back, so the first ordinary window here has to be the source.
         for w in Quartz.CGWindowListCopyWindowInfo(
             Quartz.kCGWindowListOptionOnScreenOnly, Quartz.kCGNullWindowID
         ):
             b = w["kCGWindowBounds"]
             if (
-                0 < w["kCGWindowLayer"] < 20  # below the Dock's transparent layer
+                0 <= w["kCGWindowLayer"] < 20  # below the Dock's transparent layer
                 and w["kCGWindowOwnerPID"] != self.pid()
                 and b["X"] < left + width
                 and b["X"] + b["Width"] > left
                 and b["Y"] < top + height
                 and b["Y"] + b["Height"] > top
             ):
+                if (
+                    w["kCGWindowLayer"] == 0
+                    and b["X"] <= left
+                    and b["X"] + b["Width"] >= left + width
+                    and b["Y"] <= top
+                    and b["Y"] + b["Height"] >= top + height
+                ):
+                    return
                 raise RuntimeError(f"{w['kCGWindowOwnerName']} covers the region")
 
     def capture(self, action):

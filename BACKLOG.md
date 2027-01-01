@@ -37,8 +37,10 @@ while these checks are open:
 - The Region shortcut as the end of a capture on a Retina display; it passed at 1x.
 - Two Windows displays with different scaling, and an HDR display, whose frames
   come from another capture path.
-- A touchpad, and Excel; only LibreOffice Calc was scrolled, on Windows.
-- A PDF viewer on macOS; the viewers of Edge and Chromium passed on Windows.
+- A touchpad, and Excel on Windows; it passed on macOS, LibreOffice Calc on Windows.
+- Preview at 1x; it passed on a Retina display.
+- tpdf on Windows after a step that is not a whole pixel: it then draws its text between
+  two pixel rows, and the capture is refused. The cause is in tpdf.
 - Windows ARM64 and a Mac with an external display (second priority).
 
 ---

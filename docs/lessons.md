@@ -340,6 +340,17 @@ a page break too, with the pointer inside and beside the region.
 - ScreenPick's window returns to the front after a capture and can cover the source. Bring
   the source window forward before each one.
 
+**On macOS, with the same kind of files**: Excel 16.118 and Preview on a Retina display,
+and tpdf 26.12.8 there and at 1x, passed 3 of 3 captures each.
+
+- tpdf on Windows passed with steps of 100 pixels and was refused after one of 33.33: it
+  then showed text blurred vertically, as drawn between two pixel rows. The viewers of Edge
+  and Chromium stay on whole pixels with the same steps.
+- Two refusals came from the test itself. A region on Preview's thumbnails holds a moving
+  scroll bar, and a crash report window of another program covered tpdf. The macOS probe
+  now refuses to start when any other window lies over the region. Look at the recorded
+  frames before blaming the source or the stitcher.
+
 ## Verifying capture-backend changes
 
 A synthetic Chromium page scrolled through nine frames produced a 640 by 1440
