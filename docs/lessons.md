@@ -345,7 +345,9 @@ and tpdf 26.12.8 there and at 1x, passed 3 of 3 captures each.
 
 - tpdf on Windows passed with steps of 100 pixels and was refused after one of 33.33: it
   then showed text blurred vertically, as drawn between two pixel rows. The viewers of Edge
-  and Chromium stay on whole pixels with the same steps.
+  and Chromium stay on whole pixels with the same steps. tpdf drew its page tiles at
+  fractions of a pixel; with that rounded (after 26.12.8) 8 of 8 captures passed at 100%
+  and 150%. Any program that scrolls by fractions of a pixel is refused like this.
 - Two refusals came from the test itself. A region on Preview's thumbnails holds a moving
   scroll bar, and a crash report window of another program covered tpdf. The macOS probe
   now refuses to start when any other window lies over the region. Look at the recorded

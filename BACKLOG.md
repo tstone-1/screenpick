@@ -39,8 +39,6 @@ while these checks are open:
   come from another capture path.
 - A touchpad, and Excel on Windows; it passed on macOS, LibreOffice Calc on Windows.
 - Preview at 1x; it passed on a Retina display.
-- tpdf on Windows after a step that is not a whole pixel: it then draws its text between
-  two pixel rows, and the capture is refused. The cause is in tpdf.
 - Windows ARM64 and a Mac with an external display (second priority).
 
 ---
