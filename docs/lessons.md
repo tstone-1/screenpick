@@ -329,6 +329,17 @@ the first scroll step, while the same cases passed on the 1x display.
 - Once, in the first run after the permission was given, the overlay did not take the
   selection. Five tries with the same steps and all later runs worked; cause unknown.
 
+**Spreadsheet and PDF viewers on Windows** (LibreOffice Calc 26.8, the PDF viewers of Edge
+and Chromium, 100% and 150%): 24 of 24 captures held every row once and in order, across
+a page break too, with the pointer inside and beside the region.
+
+- The test files carried each row number as colored blocks, one marker and ten bits. The
+  picture is then read back without a reference from the program that was scrolled.
+- Calc paints some row borders one pixel lower after scrolling. The first 500 rows equal
+  the screen before the capture, so this is Calc's drawing and not the stitching.
+- ScreenPick's window returns to the front after a capture and can cover the source. Bring
+  the source window forward before each one.
+
 ## Verifying capture-backend changes
 
 A synthetic Chromium page scrolled through nine frames produced a 640 by 1440

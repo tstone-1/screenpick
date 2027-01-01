@@ -37,7 +37,8 @@ while these checks are open:
 - The Region shortcut as the end of a capture on a Retina display; it passed at 1x.
 - Two Windows displays with different scaling, and an HDR display, whose frames
   come from another capture path.
-- A touchpad, Excel, and a PDF viewer with continuous pages.
+- A touchpad, and Excel; only LibreOffice Calc was scrolled, on Windows.
+- A PDF viewer on macOS; the viewers of Edge and Chromium passed on Windows.
 - Windows ARM64 and a Mac with an external display (second priority).
 
 ---
