@@ -347,7 +347,13 @@ and tpdf 26.12.8 there and at 1x, passed 3 of 3 captures each.
   then showed text blurred vertically, as drawn between two pixel rows. The viewers of Edge
   and Chromium stay on whole pixels with the same steps. tpdf drew its page tiles at
   fractions of a pixel; with that rounded (after 26.12.8) 8 of 8 captures passed at 100%
-  and 150%. Any program that scrolls by fractions of a pixel is refused like this.
+  and 150%, and 3 of 3 on macOS at 1x. Any program that scrolls by fractions of a pixel
+  is refused like this.
+- Preview at 1x was refused 3 of 3 times when the gap between two pages scrolled through
+  the region. The text and the colored blocks stayed identical, but Preview redraws the
+  shadow in the gap with other noise after a scroll, up to 8 steps against the
+  `COLOR_STEPS` of 4. With one long page, so no gap, 3 of 3 passed. Raising the limit to 8
+  also raises the uniqueness check to 16, which refuses more faint patterns elsewhere.
 - Two refusals came from the test itself. A region on Preview's thumbnails holds a moving
   scroll bar, and a crash report window of another program covered tpdf. The macOS probe
   now refuses to start when any other window lies over the region. Look at the recorded

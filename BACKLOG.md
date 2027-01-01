@@ -38,7 +38,8 @@ while these checks are open:
 - Two Windows displays with different scaling, and an HDR display, whose frames
   come from another capture path.
 - A touchpad, and Excel on Windows; it passed on macOS, LibreOffice Calc on Windows.
-- Preview at 1x; it passed on a Retina display.
+- Preview at 1x across the gap between two pages, which is refused; within one page it
+  passed. Decide whether to accept this redraw (see docs/lessons.md) or document it.
 - Windows ARM64 and a Mac with an external display (second priority).
 
 ---
