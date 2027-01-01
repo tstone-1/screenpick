@@ -261,6 +261,33 @@ on SDR export; this is not a perceptual tone mapper for HDR video.
 and generates a known-color chart; its header has the commands. Keep captured
 desktop images outside the repository.
 
+## Scrolling capture on a real Windows screen
+
+Measured 2027-01-01 on Windows 11 x64, one 1920 x 1080 SDR display, with
+`tools/scroll-capture-probe.py`: real mouse drag in the region overlay, real wheel
+events, the global Region shortcut, and the browser's own full-page picture as the
+reference.
+
+- **Exact at 100% and 150%**: slow scrolling, mixed wheel steps with fractional
+  scroll positions, and the end by the Region shortcut. At 100% also pauses of more
+  than a second. Copy from the editor gave the same pixels (up to 1350 x 2250).
+- **Refused, no file written**: no scrolling, a jump, reverse movement, a fixed
+  header, a zoom change, a blank stretch taller than the region, 30 seconds. The
+  next capture after a refusal worked.
+- **Identical cards lost rows without an error until this check.** An unchanged frame
+  counted as a pause. Inside cards 220 px high in a 500 px region, a scroll by one
+  card gives the same frame: 3 cards were missing (3300 px saved, 3960 scrolled).
+  Only content repeating at about 25 to 50% of the region height got through; the
+  overlap check had already refused shorter periods. Now nothing is joined after an
+  unchanged frame that repeats within half its height, pauses included.
+- **Explorer refuses with the pointer in the list**, because the highlighted row
+  stays under the pointer while the rows move. With the pointer beside the region 36
+  rows came out complete. Notepad worked both ways.
+- Traps of the probe: any error message looked like a refusal until the expected text
+  was required (a wrong save folder passed); `scrollY` read before the browser's
+  easing ended was 11 px short; a pause of two seconds ends the capture, so a test
+  that waits longer measures the idle end and nothing else.
+
 ## Verifying capture-backend changes
 
 A synthetic Chromium page scrolled through nine frames produced a 640 by 1440

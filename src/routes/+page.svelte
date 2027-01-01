@@ -882,8 +882,9 @@
           {capture.scrolling ? "Stop scrolling capture" : "Scrolling region (beta)"}
         </button>
         <small>
-          Exclude fixed headers and scrollbars. Scroll down slowly within 5 seconds. Pause for 2
-          seconds or use the Region shortcut to finish.
+          Exclude fixed headers and scrollbars. Scroll down slowly within 5 seconds. If rows light
+          up under the pointer, keep it beside the region. Pause for 2 seconds or use the Region
+          shortcut to finish.
         </small>
       </div>
     {/if}

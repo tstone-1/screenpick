@@ -229,6 +229,10 @@ ScreenPick is an open-source cross-platform screenshot, annotation, and screen u
 
 - *A placed text is edited as a draft with the id of the text* - the layer keeps the old text until the commit, so every way out of the editor commits first; plus the field, scroll and baseline traps no jsdom test sees.
 
+## Scrolling capture
+
+- *Scrolling capture on a real Windows screen* - what passed and what is refused, why an unchanged frame is not always a pause, and the pointer in lists; rerun `tools/scroll-capture-probe.py` on an unused machine after a change.
+
 ## Tray menu
 
 - *A capture from the tray menu is a source of its own* - same dispatch table as buttons and shortcuts, but no active window to capture; it waits for the menu to fade; the page owns the Recent list.

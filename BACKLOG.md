@@ -30,12 +30,16 @@ an Intel Mac or on a Windows ARM64 PC.
 
 ### 9. Verify scrolling capture on Windows and macOS
 
-The opt-in build has the first downward scrolling mode. Before enabling it by
-default, test the native region picker, slow scrolling, stopping via the Region
-shortcut and the idle timeout on both platforms. Check a static page against
-its full-height reference. Try fixed headers, repeated rows, rapid jumps and
-a change of scale. Keep the feature opt-in while those checks are open.
-See the scrolling capture notes in BUILD.md.
+Windows x64 passed on one SDR display at 100% and 150% (2027-01-01, see
+docs/lessons.md, "Scrolling capture on a real Windows screen"). Keep the feature
+opt-in while these checks are open:
+
+- macOS, all cases. `tools/scroll-capture-probe.py` drives Windows only, and a
+  demo build needs the Screen Recording permission from a person first.
+- Two Windows displays with different scaling, and an HDR display, whose frames
+  come from another capture path.
+- A touchpad, Excel, and a PDF viewer with continuous pages.
+- Windows ARM64 and a Mac with an external display (second priority).
 
 ---
 

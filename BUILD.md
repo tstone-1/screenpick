@@ -38,7 +38,16 @@ again with its shortcut. Stop within 30 seconds. The output is limited to
 The stitcher requires a unique exact overlap of at least half the viewport.
 A jump, animation or ambiguous match can end the capture with an error. Verify
 the output against a full-page reference with distinct rows. Identical frames
-are treated as pauses, so a repeating pattern can hide movement.
+are treated as pauses. Where the region shows repeating content, such as
+identical cards, they could also be movement, so the capture ends with an error
+as soon as the picture changes again.
+
+Keep the pointer beside the region when the rows under it change color: in the
+Windows Explorer list every capture with the pointer inside is refused.
+
+`tools/scroll-capture-probe.py` checks all this on Windows with the real picker,
+wheel and shortcut, pixel for pixel. Its header has the commands; the results
+are in docs/lessons.md, "Scrolling capture on a real Windows screen".
 
 ## Prerequisites
 

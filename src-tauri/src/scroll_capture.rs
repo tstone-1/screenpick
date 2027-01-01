@@ -8,11 +8,10 @@ const LIMIT: &str = "Scrolling capture too large. Select a smaller area or stop 
 const NO_MATCH: &str =
     "Could not match the scroll. Scroll down slowly and exclude fixed or moving content.";
 
-fn overlap(previous: &[u8], next: &[u8], stride: usize) -> Result<usize, String> {
+// Rows of `next` that `previous` ends with, and how many of those rows would
+// still match if the view had moved further (0: no second fit).
+fn longest_match(previous: &[u8], next: &[u8], stride: usize) -> (usize, usize) {
     let rows = next.len() / stride;
-    if previous == next {
-        return Ok(rows);
-    }
     let row = |i: usize| &next[i * stride..(i + 1) * stride];
     let mut prefix = vec![0; rows];
     let extend = |mut matched: usize, pixels: &[u8], table: &[usize]| {
@@ -28,10 +27,19 @@ fn overlap(previous: &[u8], next: &[u8], stride: usize) -> Result<usize, String>
     for pixels in previous.chunks_exact(stride) {
         matched = extend(matched, pixels, &prefix);
     }
+    (matched, matched.checked_sub(1).map_or(0, |i| prefix[i]))
+}
+
+fn overlap(previous: &[u8], next: &[u8], stride: usize) -> Result<usize, String> {
+    let rows = next.len() / stride;
+    if previous == next {
+        return Ok(rows);
+    }
+    let (matched, second) = longest_match(previous, next, stride);
     // Require at least half the viewport. The longest proper border also
     // gives the shortest period (matched - border). Two or more repeats
     // cannot establish distance, even when only one fit clears the cutoff.
-    if matched < rows.div_ceil(2) || prefix[matched - 1] >= matched.div_ceil(2) {
+    if matched < rows.div_ceil(2) || second >= matched.div_ceil(2) {
         return Err(NO_MATCH.into());
     }
     Ok(matched)
@@ -52,6 +60,10 @@ struct Strip {
     viewport: u32,
     height: u32,
     pixels: Vec<u8>,
+    // An unchanged frame came from content that repeats, such as identical
+    // cards. It was a pause or a scroll by whole repeats, and the pixels
+    // cannot say which, so nothing may be joined after it.
+    unsure: bool,
 }
 
 impl Strip {
@@ -63,6 +75,7 @@ impl Strip {
             viewport: height,
             height,
             pixels: frame.into_raw(),
+            unsure: false,
         })
     }
 
@@ -74,7 +87,14 @@ impl Strip {
         let previous = &self.pixels[self.pixels.len() - frame.len()..];
         let shared = overlap(previous, frame.as_raw(), stride)?;
         if shared == self.viewport as usize {
+            if !self.unsure {
+                let (_, second) = longest_match(previous, previous, stride);
+                self.unsure = second >= shared.div_ceil(2);
+            }
             return Ok(false);
+        }
+        if self.unsure {
+            return Err(NO_MATCH.into());
         }
         let height = self.height + self.viewport - shared as u32;
         check_size(self.width, height)?;
@@ -178,6 +198,41 @@ mod tests {
             assert!(strip.append(&next).is_err(), "period {period}");
             assert!(strip.finish().is_err());
         }
+    }
+
+    // Rows 64..264 repeat every 30 rows, like identical cards. A 64-row view
+    // inside them looks the same again 30 rows further down.
+    fn cards(y: u32) -> RgbaImage {
+        RgbaImage::from_fn(11, 64, |x, row| {
+            let row = y + row;
+            if (64..264).contains(&row) {
+                Rgba([x as u8, (row % 30) as u8, 255, 255])
+            } else {
+                Rgba([x as u8, (row % 256) as u8, (row / 256) as u8, 255])
+            }
+        })
+    }
+
+    #[test]
+    fn identical_cards_stitch_while_each_frame_differs() {
+        let mut strip = Strip::new(cards(0)).unwrap();
+        for y in (10..=300).step_by(10) {
+            assert!(strip.append(&cards(y)).unwrap(), "{y}");
+        }
+        assert_eq!(strip.finish().unwrap().height(), 364);
+    }
+
+    #[test]
+    fn movement_hidden_by_identical_cards_is_refused() {
+        let mut strip = Strip::new(cards(0)).unwrap();
+        for y in (10..=70).step_by(10) {
+            strip.append(&cards(y)).unwrap();
+        }
+        // Moved one card down, same pixels: a pause or 30 lost rows.
+        assert!(!strip.append(&cards(100)).unwrap());
+        assert!(strip.append(&cards(110)).is_err());
+        // Stopping there is fine: every row in the image is in its place.
+        assert_eq!(strip.finish().unwrap().height(), 134);
     }
 
     #[test]
