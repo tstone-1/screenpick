@@ -17,6 +17,11 @@ and this project uses [CalVer](https://calver.org/) `YY.M.MICRO` versioning
 - Experimental builds can capture a scrolling region. Select the moving
   content, scroll down slowly and pause for two seconds to finish.
 
+### Security
+
+- Updated the Linux-only dependency `zbus` to 5.19.3 and 6.12.0 for RUSTSEC-2026-0752.
+  The macOS and Windows apps do not contain it.
+
 ## [26.12.9] - 2026-12-31
 
 ### Added
