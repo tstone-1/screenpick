@@ -31,10 +31,10 @@ an Intel Mac or on a Windows ARM64 PC.
 ### 9. Verify scrolling capture on Windows and macOS
 
 Windows x64 passed on one SDR display at 100% and 150%, and macOS on Apple
-Silicon at 1x (2027-01-01, see docs/lessons.md, "Scrolling capture on a real screen"). Keep the feature opt-in
+Silicon at 1x and on a Retina display (2027-01-01, see docs/lessons.md, "Scrolling capture on a real screen"). Keep the feature opt-in
 while these checks are open:
 
-- macOS on a Retina display (2x). The Mac mini's display has no 2x mode.
+- The Region shortcut as the end of a capture on a Retina display; it passed at 1x.
 - Safari and Finder as the source; on macOS only Chromium was scrolled.
 - Two Windows displays with different scaling, and an HDR display, whose frames
   come from another capture path.

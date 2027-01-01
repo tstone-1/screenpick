@@ -275,6 +275,11 @@ CASES = {
 }
 
 
+def worst(a, b):
+    """The largest difference of one color value between two pictures."""
+    return max(high for _low, high in ImageChops.difference(a, b).getextrema())
+
+
 class Probe:
     def __init__(self, args, playwright):
         self.write_fixture(args, Path(os.environ["APPDATA"]) / args.identifier)
@@ -299,6 +304,7 @@ class Probe:
         self.main = self.connect(playwright)
 
     def write_fixture(self, args, config):
+        self.tolerance = args.color_tolerance
         self.out = Path(args.out).resolve()
         self.saves = self.out / "saved"
         self.saves.mkdir(parents=True, exist_ok=True)
@@ -365,6 +371,8 @@ class Probe:
         user32.SetCursorPos(x + width // 2, y + height // 2)
         time.sleep(0.6)
         under = window_under_pointer()
+        if under != "Chrome_RenderWidgetHostHWND":
+            raise RuntimeError(f"{under} covers the page")
         started = time.monotonic()
         action(self.page)
         # The button's label returns once the capture is no longer pending.
@@ -423,10 +431,13 @@ class Probe:
         want = reference.crop((x, y, x + width, y + height + scrolled))
         want.save(self.out / f"{name}-expected.png")
         result.update(actual=actual.size, want=want.size)
-        same = (
-            actual.size == want.size
-            and not ImageChops.difference(actual, want).getbbox()
-        )
+        same = actual.size == want.size and worst(actual, want) <= self.tolerance
+        if same and self.tolerance:
+            # Control: one row off must not pass as a color difference.
+            box = (0, 1, *want.size)
+            off = worst(actual.crop(box), want.crop((0, 0, width, want.height - 1)))
+            result["worst"], result["one_row_off"] = worst(actual, want), off
+            same = off > 4 * self.tolerance
         if not same:
             size = tuple(map(min, actual.size, want.size))
             box = (0, 0, *size)
@@ -455,6 +466,12 @@ def main():
     parser.add_argument("out")
     parser.add_argument("--scale", type=int, choices=[100, 125, 150, 200])
     parser.add_argument("--only", nargs="+", choices=CASES)
+    parser.add_argument(
+        "--color-tolerance",
+        type=int,
+        default=0,
+        help="steps of 255; a display with its own color profile needs about 8",
+    )
     parser.add_argument(
         "--flag-off", action="store_true", help="APP was built without the flag"
     )

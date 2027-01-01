@@ -35,7 +35,8 @@ down within five seconds. Pause for two seconds to finish, or trigger Region
 again with its shortcut. Stop within 30 seconds. The output is limited to
 16,384 pixels per side and 16,777,216 pixels overall.
 
-The stitcher requires a unique exact overlap of at least half the viewport.
+The stitcher requires a unique overlap of at least half the viewport. It looks
+for an exact one first, then for one in which colors differ by one step of 255.
 A jump, animation or ambiguous match can end the capture with an error. Verify
 the output against a full-page reference with distinct rows. Identical frames
 are treated as pauses. Where the region shows repeating content, such as

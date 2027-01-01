@@ -30,19 +30,54 @@ fn longest_match(previous: &[u8], next: &[u8], stride: usize) -> (usize, usize) 
     (matched, matched.checked_sub(1).map_or(0, |i| prefix[i]))
 }
 
-fn overlap(previous: &[u8], next: &[u8], stride: usize) -> Result<usize, String> {
+// The same fit when a color may be off by one step: on a wide-gamut Mac display
+// the whole window changes by that much when scrolling starts and again after it
+// ends. Returns the rows and whether they also fit onto themselves.
+fn near_match(previous: &[u8], next: &[u8], stride: usize) -> Option<(usize, bool)> {
     let rows = next.len() / stride;
-    if previous == next {
-        return Ok(rows);
+    let sums = |pixels: &[u8]| -> Vec<usize> {
+        let sum = |row: &[u8]| row.iter().map(|&v| usize::from(v)).sum();
+        pixels.chunks_exact(stride).map(sum).collect()
+    };
+    let (before, after) = (sums(previous), sums(next));
+    // The row sums rule out nearly every shift without reading the pixels.
+    let near = |a: &[u8], a_sums: &[usize], b: &[u8], b_sums: &[usize]| {
+        a_sums
+            .iter()
+            .zip(b_sums)
+            .all(|(x, y)| x.abs_diff(*y) <= stride)
+            && a.iter().zip(b).all(|(x, y)| x.abs_diff(*y) <= 1)
+    };
+    let shift = (0..=rows / 2).find(|&shift| {
+        let from = shift * stride;
+        near(&previous[from..], &before[shift..], next, &after)
+    })?;
+    let matched = rows - shift;
+    let strip = &next[..matched * stride];
+    let repeats = (1..=matched / 2).any(|period| {
+        let from = period * stride;
+        near(&strip[from..], &after[period..matched], strip, &after)
+    });
+    Some((matched, repeats))
+}
+
+// Rows the two frames share, and whether that content repeats. Repeating content
+// only comes back for an unchanged frame; otherwise it cannot give the distance.
+fn overlap(previous: &[u8], next: &[u8], stride: usize) -> Result<(usize, bool), String> {
+    let rows = next.len() / stride;
+    let (mut matched, second) = longest_match(previous, next, stride);
+    // The longest proper border gives the shortest period (matched - border).
+    // Two or more repeats cannot establish distance, even when only one fit
+    // clears the cutoff.
+    let mut repeats = second >= matched.div_ceil(2);
+    // Require at least half the viewport.
+    if matched < rows.div_ceil(2) {
+        (matched, repeats) = near_match(previous, next, stride).ok_or(NO_MATCH)?;
     }
-    let (matched, second) = longest_match(previous, next, stride);
-    // Require at least half the viewport. The longest proper border also
-    // gives the shortest period (matched - border). Two or more repeats
-    // cannot establish distance, even when only one fit clears the cutoff.
-    if matched < rows.div_ceil(2) || second >= matched.div_ceil(2) {
+    if repeats && matched < rows {
         return Err(NO_MATCH.into());
     }
-    Ok(matched)
+    Ok((matched, repeats))
 }
 
 fn check_size(width: u32, height: u32) -> Result<(), String> {
@@ -85,12 +120,9 @@ impl Strip {
         }
         let stride = self.width as usize * 4;
         let previous = &self.pixels[self.pixels.len() - frame.len()..];
-        let shared = overlap(previous, frame.as_raw(), stride)?;
+        let (shared, repeats) = overlap(previous, frame.as_raw(), stride)?;
         if shared == self.viewport as usize {
-            if !self.unsure {
-                let (_, second) = longest_match(previous, previous, stride);
-                self.unsure = second >= shared.div_ceil(2);
-            }
+            self.unsure |= repeats;
             return Ok(false);
         }
         if self.unsure {
@@ -164,9 +196,13 @@ mod tests {
         let mut strip = Strip::new(view(10)).unwrap();
         let mut changed = view(12);
         changed.put_pixel(9, 23, Rgba([88; 4]));
-        for frame in [view(43), view(9), RgbaImage::new(12, 64), changed] {
+        for frame in [view(43), view(8), RgbaImage::new(12, 64), changed] {
             assert!(strip.append(&frame).is_err());
         }
+        // One row back in this gradient is one color step: not joined, and
+        // nothing is joined after it.
+        assert!(!strip.append(&view(9)).unwrap());
+        assert!(strip.append(&view(12)).is_err());
         assert!(strip.finish().is_err());
     }
 
@@ -233,6 +269,58 @@ mod tests {
         assert!(strip.append(&cards(110)).is_err());
         // Stopping there is fine: every row in the image is in its place.
         assert_eq!(strip.finish().unwrap().height(), 134);
+    }
+
+    // Rows that differ clearly, as text does. `shade` is the color step a wide
+    // gamut Mac display adds to the whole window while it scrolls.
+    fn lines(y: u32, shade: u8) -> RgbaImage {
+        RgbaImage::from_fn(11, 64, |x, row| {
+            let row = y + row;
+            let ink = (row * 37 % 101) as u8 * 2;
+            Rgba([x as u8 + shade, ink + shade, (row % 7) as u8 * 20, 255])
+        })
+    }
+
+    #[test]
+    fn one_color_step_is_the_same_content() {
+        let mut strip = Strip::new(lines(0, 0)).unwrap();
+        for (y, shade, moved) in [(9, 1, true), (30, 1, true), (30, 0, false), (45, 0, true)] {
+            assert_eq!(strip.append(&lines(y, shade)).unwrap(), moved, "{y}");
+        }
+        let result = strip.finish().unwrap();
+        assert_eq!(result.height(), 109);
+        for y in 0..=45 {
+            let part = xcap::image::imageops::crop_imm(&result, 0, y, 11, 64).to_image();
+            let want = lines(y, 0);
+            let worst = part
+                .iter()
+                .zip(want.iter())
+                .map(|(a, b)| a.abs_diff(*b))
+                .max();
+            assert!(worst <= Some(1), "{y}");
+        }
+    }
+
+    #[test]
+    fn two_color_steps_are_not_the_same_content() {
+        let mut strip = Strip::new(lines(0, 0)).unwrap();
+        assert!(strip.append(&lines(9, 2)).is_err());
+        assert!(strip.append(&lines(0, 2)).is_err());
+    }
+
+    #[test]
+    fn a_fine_gradient_with_a_color_step_is_refused() {
+        // view() changes by one step per row, so a neighbouring shift fits too.
+        let shaded = |y| {
+            let mut frame = view(y);
+            frame.pixels_mut().for_each(|p| p.0[2] = 1);
+            frame
+        };
+        let mut strip = Strip::new(view(0)).unwrap();
+        assert!(strip.append(&shaded(9)).is_err());
+        // Looks unchanged within one step, but may have moved.
+        assert!(!strip.append(&shaded(0)).unwrap());
+        assert!(strip.append(&view(9)).is_err());
     }
 
     #[test]

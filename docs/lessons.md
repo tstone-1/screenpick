@@ -299,6 +299,24 @@ included; a display with another color profile may shift them.
   another window covers the region; a person has to answer.
 - The app is started with `open`, so its own permission counts and not the shell's.
 
+**MacBook Pro, Retina 2x (3024 x 1964)**: before the fix every capture was refused at
+the first scroll step, while the same cases passed on the 1x display.
+
+- **The whole window changes by one color step when scrolling starts**, and back about
+  a second after it ends. In 65 recorded frames every other pair matched exactly and no
+  value was off by more than one. Still captures at two scroll positions are identical,
+  so a test without movement cannot find this. Only Chromium was measured.
+- The stitcher tries the exact overlap first and allows one step only when that fails.
+  The fit must be unique within that step too: a gradient of one step per row fits its
+  neighbour, so it is refused.
+- 13 of the 14 cases passed then (the Region shortcut was held by the installed app).
+  The captures are up to 7 steps from the browser's picture because of the display's
+  color profile, hence `--color-tolerance 8`; a shift by one row gives 243.
+- Refusals prove nothing while the plain cases fail: before the fix all refusal cases
+  but the time limit passed, for the wrong reason.
+- Once, in the first run after the permission was given, the overlay did not take the
+  selection. Five tries with the same steps and all later runs worked; cause unknown.
+
 ## Verifying capture-backend changes
 
 A synthetic Chromium page scrolled through nine frames produced a 640 by 1440

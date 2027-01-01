@@ -92,7 +92,9 @@ class MacProbe(base.Probe):
         self.page = self.browser.new_context(no_viewport=True).new_page()
         session = self.page.context.new_cdp_session(self.page)
         window = session.send("Browser.getWindowForTarget")["windowId"]
-        bounds = {"left": 0, "top": 30, "width": 1300, "height": 980}
+        screen = Quartz.CGDisplayBounds(Quartz.CGMainDisplayID()).size
+        height = min(980, int(screen.height) - 50)  # a MacBook has 982 points
+        bounds = {"left": 0, "top": 30, "width": 1300, "height": height}
         session.send("Browser.setWindowBounds", {"windowId": window, "bounds": bounds})
         # Through LaunchServices, or the permission of the shell would count.
         subprocess.run(["open", args.app], check=True)
