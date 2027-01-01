@@ -45,9 +45,9 @@ as soon as the picture changes again.
 Keep the pointer beside the region when the rows under it change color: in the
 Windows Explorer list every capture with the pointer inside is refused.
 
-`tools/scroll-capture-probe.py` checks all this on Windows with the real picker,
-wheel and shortcut, pixel for pixel. Its header has the commands; the results
-are in docs/lessons.md, "Scrolling capture on a real Windows screen".
+`tools/scroll-capture-probe.py` (Windows) and `tools/scroll-capture-probe-mac.py`
+check all this with the real picker, wheel and shortcut, pixel for pixel. Their
+headers have the commands; the results are in docs/lessons.md, "Scrolling capture on a real screen".
 
 ## Prerequisites
 

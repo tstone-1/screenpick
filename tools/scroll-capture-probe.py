@@ -1,8 +1,8 @@
 """Scroll a known page under a real ScreenPick window and compare the PNG.
 
-Windows only. It moves the mouse, covers the primary display and replaces the
-clipboard, so run it on a machine nobody is using, in the signed-in desktop
-session. Build a demo copy with its own identifier first (PowerShell):
+This file is for Windows; scroll-capture-probe-mac.py runs the same cases on
+macOS. It moves the mouse, covers the primary display and replaces the clipboard,
+so run it on a machine nobody is using, in the signed-in desktop session. Build a demo copy with its own identifier first (PowerShell):
 
   $env:VITE_SCROLL_CAPTURE = "1"; $env:CARGO_PROFILE_DEV_OPT_LEVEL = "3"
   npx tauri build --debug --no-bundle --features checks --config demo.json
@@ -28,6 +28,7 @@ import io
 import json
 import os
 import subprocess
+import sys
 import time
 from ctypes import wintypes
 from pathlib import Path
@@ -35,7 +36,8 @@ from pathlib import Path
 from PIL import Image, ImageChops, ImageGrab
 from playwright.sync_api import sync_playwright
 
-user32 = ctypes.windll.user32
+WINDOWS = sys.platform == "win32"
+user32 = ctypes.windll.user32 if WINDOWS else None
 PORT = 9333
 # CSS pixels inside the page. Multiples of 20 stay whole at 125 and 150 %.
 REGION = (100, 200, 900, 500)  # x, y, width, height
@@ -275,24 +277,7 @@ CASES = {
 
 class Probe:
     def __init__(self, args, playwright):
-        self.out = Path(args.out).resolve()
-        self.saves = self.out / "saved"
-        self.saves.mkdir(parents=True, exist_ok=True)
-        config = Path(os.environ["APPDATA"]) / args.identifier
-        config.mkdir(exist_ok=True)
-        (config / "capture-settings.json").write_text(
-            json.dumps(
-                {
-                    "version": 1,
-                    "saveDirectory": str(self.saves),
-                    "checkForUpdatesOnStartup": False,
-                }
-            ),
-            encoding="utf-8",
-        )
-        fixture = self.out / "fixture.html"
-        fixture.write_text(FIXTURE, encoding="utf-8")
-        self.url = fixture.as_uri()
+        self.write_fixture(args, Path(os.environ["APPDATA"]) / args.identifier)
         self.browser = playwright.chromium.launch(headless=False, chromium_sandbox=True)
         self.page = self.browser.new_context(no_viewport=True).new_page()
         # Full screen puts page pixel (0, 0) at screen pixel (0, 0).
@@ -312,6 +297,25 @@ class Probe:
         )
         self.app = subprocess.Popen([args.app], env=environment)
         self.main = self.connect(playwright)
+
+    def write_fixture(self, args, config):
+        self.out = Path(args.out).resolve()
+        self.saves = self.out / "saved"
+        self.saves.mkdir(parents=True, exist_ok=True)
+        config.mkdir(exist_ok=True)
+        (config / "capture-settings.json").write_text(
+            json.dumps(
+                {
+                    "version": 1,
+                    "saveDirectory": str(self.saves),
+                    "checkForUpdatesOnStartup": False,
+                }
+            ),
+            encoding="utf-8",
+        )
+        fixture = self.out / "fixture.html"
+        fixture.write_text(FIXTURE, encoding="utf-8")
+        self.url = fixture.as_uri()
 
     def connect(self, playwright):
         deadline = time.monotonic() + 30
@@ -458,7 +462,8 @@ def main():
     names = ["flag-off"] if args.flag_off else args.only or list(CASES)
     if args.identifier == "com.tstone1.screenpick":
         parser.error("use a demo identifier; this probe replaces the settings file")
-    user32.SetProcessDpiAwarenessContext(ctypes.c_void_p(-4))
+    if WINDOWS:
+        user32.SetProcessDpiAwarenessContext(ctypes.c_void_p(-4))
     restore = None
     if args.scale:
         restore = functools.partial(set_scale, set_scale(args.scale))

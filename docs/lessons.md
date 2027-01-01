@@ -261,7 +261,7 @@ on SDR export; this is not a perceptual tone mapper for HDR video.
 and generates a known-color chart; its header has the commands. Keep captured
 desktop images outside the repository.
 
-## Scrolling capture on a real Windows screen
+## Scrolling capture on a real screen
 
 Measured 2027-01-01 on Windows 11 x64, one 1920 x 1080 SDR display, with
 `tools/scroll-capture-probe.py`: real mouse drag in the region overlay, real wheel
@@ -287,6 +287,17 @@ reference.
   was required (a wrong save folder passed); `scrollY` read before the browser's
   easing ended was 11 px short; a pause of two seconds ends the capture, so a test
   that waits longer measures the idle end and nothing else.
+
+**macOS, the same day**: all 14 cases passed on macOS 27.3.1, Apple Silicon, one
+1920 x 1080 display at 1x, with `tools/scroll-capture-probe-mac.py` and a release
+build signed with the Developer ID. The pixels equal the browser's picture, colors
+included; a display with another color profile may shift them.
+
+- **The Screen Recording switch is not the whole permission.** At the first capture
+  macOS asked a second question ("bypass the system private window picker"), and its
+  dialog stays above every window, also inside the region. The probe stops when
+  another window covers the region; a person has to answer.
+- The app is started with `open`, so its own permission counts and not the shell's.
 
 ## Verifying capture-backend changes
 

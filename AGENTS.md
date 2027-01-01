@@ -231,7 +231,7 @@ ScreenPick is an open-source cross-platform screenshot, annotation, and screen u
 
 ## Scrolling capture
 
-- *Scrolling capture on a real Windows screen* - what passed and what is refused, why an unchanged frame is not always a pause, and the pointer in lists; rerun `tools/scroll-capture-probe.py` on an unused machine after a change.
+- *Scrolling capture on a real screen* - what passed and what is refused, why an unchanged frame is not always a pause, and the pointer in lists; rerun `tools/scroll-capture-probe.py` and its `-mac` twin on an unused machine after a change.
 
 ## Tray menu
 
