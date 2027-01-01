@@ -305,10 +305,22 @@ the first scroll step, while the same cases passed on the 1x display.
 - **The whole window changes by one color step when scrolling starts**, and back about
   a second after it ends. In 65 recorded frames every other pair matched exactly and no
   value was off by more than one. Still captures at two scroll positions are identical,
-  so a test without movement cannot find this. Only Chromium was measured.
-- The stitcher tries the exact overlap first and allows one step only when that fails.
-  The fit must be unique within that step too: a gradient of one step per row fits its
-  neighbour, so it is refused.
+  so a test without movement cannot find this. That was Chromium.
+- **Finder redraws the edges of its text differently at every scroll step.** In 74
+  recorded frames of a list the backgrounds were equal and the text edges up to three
+  steps off, and the picture still changed by two at rest. A limit of one step refused
+  the first scroll.
+- The stitcher tries the exact overlap first and allows four steps only when that fails.
+  Replaying those 74 frames gave all 14 joins, and of the 5,476 ordered pairs none was
+  placed wrongly and all 2,417 that overlap far enough were found.
+- Safari (two cases) and a Finder list (60 rows, pointer inside and beside the region)
+  passed on this display and at 1x.
+- The fit must be unique, and **that check needs twice the limit**: two shifts that both
+  fit the previous frame within four steps can be eight apart from each other. With the
+  same limit in both places a gradient was joined one row off.
+- The row whose sums differ most is compared first. Without that, one frame of a mostly
+  blank 3000 x 1700 view with little text took three seconds, long enough to scroll past
+  the next overlap; with it, 20 ms.
 - 13 of the 14 cases passed then (the Region shortcut was held by the installed app).
   The captures are up to 7 steps from the browser's picture because of the display's
   color profile, hence `--color-tolerance 8`; a shift by one row gives 243.

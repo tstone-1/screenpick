@@ -30,9 +30,13 @@ fn longest_match(previous: &[u8], next: &[u8], stride: usize) -> (usize, usize) 
     (matched, matched.checked_sub(1).map_or(0, |i| prefix[i]))
 }
 
-// The same fit when a color may be off by one step: on a wide-gamut Mac display
-// the whole window changes by that much when scrolling starts and again after it
-// ends. Returns the rows and whether they also fit onto themselves.
+// Steps of 255 a color may differ while it still counts as the same. On a
+// wide-gamut Mac display a browser window changes by one step when scrolling
+// starts and ends, and the edges of Finder's text by up to three at every scroll.
+const COLOR_STEPS: u8 = 4;
+
+// The same fit for colors that may be that far off. Returns the rows and whether
+// they also fit onto themselves.
 fn near_match(previous: &[u8], next: &[u8], stride: usize) -> Option<(usize, bool)> {
     let rows = next.len() / stride;
     let sums = |pixels: &[u8]| -> Vec<usize> {
@@ -40,23 +44,38 @@ fn near_match(previous: &[u8], next: &[u8], stride: usize) -> Option<(usize, boo
         pixels.chunks_exact(stride).map(sum).collect()
     };
     let (before, after) = (sums(previous), sums(next));
-    // The row sums rule out nearly every shift without reading the pixels.
-    let near = |a: &[u8], a_sums: &[usize], b: &[u8], b_sums: &[usize]| {
-        a_sums
-            .iter()
-            .zip(b_sums)
-            .all(|(x, y)| x.abs_diff(*y) <= stride)
-            && a.iter().zip(b).all(|(x, y)| x.abs_diff(*y) <= 1)
+    // The row sums rule out most shifts without reading the pixels. Of the rest, the
+    // row whose sums differ most is read first: in a mostly blank view, reading from
+    // the top took seconds.
+    let near = |a: &[u8], a_sums: &[usize], b: &[u8], b_sums: &[usize], steps: u8| {
+        let same = |x: &[u8], y: &[u8]| x.iter().zip(y).all(|(x, y)| x.abs_diff(*y) <= steps);
+        let differences = a_sums.iter().zip(b_sums).map(|(x, y)| x.abs_diff(*y));
+        let (most, row) = differences.zip(0..).max().unwrap_or((0, 0));
+        let worst = row * stride..(row + 1) * stride;
+        most <= stride * usize::from(steps) && same(&a[worst.clone()], &b[worst]) && same(a, b)
     };
     let shift = (0..=rows / 2).find(|&shift| {
         let from = shift * stride;
-        near(&previous[from..], &before[shift..], next, &after)
+        near(
+            &previous[from..],
+            &before[shift..],
+            next,
+            &after,
+            COLOR_STEPS,
+        )
     })?;
     let matched = rows - shift;
     let strip = &next[..matched * stride];
+    // Two shifts that both fit the previous frame can be twice as far apart.
     let repeats = (1..=matched / 2).any(|period| {
         let from = period * stride;
-        near(&strip[from..], &after[period..matched], strip, &after)
+        near(
+            &strip[from..],
+            &after[period..matched],
+            strip,
+            &after,
+            2 * COLOR_STEPS,
+        )
     });
     Some((matched, repeats))
 }
@@ -196,7 +215,7 @@ mod tests {
         let mut strip = Strip::new(view(10)).unwrap();
         let mut changed = view(12);
         changed.put_pixel(9, 23, Rgba([88; 4]));
-        for frame in [view(43), view(8), RgbaImage::new(12, 64), changed] {
+        for frame in [view(43), view(5), RgbaImage::new(12, 64), changed] {
             assert!(strip.append(&frame).is_err());
         }
         // One row back in this gradient is one color step: not joined, and
@@ -271,8 +290,8 @@ mod tests {
         assert_eq!(strip.finish().unwrap().height(), 134);
     }
 
-    // Rows that differ clearly, as text does. `shade` is the color step a wide
-    // gamut Mac display adds to the whole window while it scrolls.
+    // Rows that differ clearly, as text does. `shade` is a color change of the
+    // kind a wide-gamut Mac display adds while a window scrolls.
     fn lines(y: u32, shade: u8) -> RgbaImage {
         RgbaImage::from_fn(11, 64, |x, row| {
             let row = y + row;
@@ -282,9 +301,9 @@ mod tests {
     }
 
     #[test]
-    fn one_color_step_is_the_same_content() {
+    fn a_small_color_change_is_the_same_content() {
         let mut strip = Strip::new(lines(0, 0)).unwrap();
-        for (y, shade, moved) in [(9, 1, true), (30, 1, true), (30, 0, false), (45, 0, true)] {
+        for (y, shade, moved) in [(9, 4, true), (30, 1, true), (30, 0, false), (45, 0, true)] {
             assert_eq!(strip.append(&lines(y, shade)).unwrap(), moved, "{y}");
         }
         let result = strip.finish().unwrap();
@@ -297,15 +316,15 @@ mod tests {
                 .zip(want.iter())
                 .map(|(a, b)| a.abs_diff(*b))
                 .max();
-            assert!(worst <= Some(1), "{y}");
+            assert!(worst <= Some(4), "{y}");
         }
     }
 
     #[test]
-    fn two_color_steps_are_not_the_same_content() {
+    fn a_larger_color_change_is_not_the_same_content() {
         let mut strip = Strip::new(lines(0, 0)).unwrap();
-        assert!(strip.append(&lines(9, 2)).is_err());
-        assert!(strip.append(&lines(0, 2)).is_err());
+        assert!(strip.append(&lines(9, 5)).is_err());
+        assert!(strip.append(&lines(0, 5)).is_err());
     }
 
     #[test]
@@ -321,6 +340,21 @@ mod tests {
         // Looks unchanged within one step, but may have moved.
         assert!(!strip.append(&shaded(0)).unwrap());
         assert!(strip.append(&view(9)).is_err());
+    }
+
+    #[test]
+    fn a_color_change_cannot_make_the_neighbouring_row_win() {
+        // Each row is 6 steps from the next, in one channel after the other. A
+        // change of 3 puts the true row and its neighbour both 3 steps away.
+        let ramp = |y: u32, shade: u8| {
+            RgbaImage::from_fn(11, 64, |_, row| {
+                let at = |start: u32| ((y + row).saturating_sub(start).min(40) * 6) as u8;
+                Rgba([at(0) + shade, at(40) + shade, at(80) + shade, 255])
+            })
+        };
+        let mut strip = Strip::new(ramp(0, 3)).unwrap();
+        assert!(strip.append(&ramp(9, 3)).unwrap());
+        assert!(strip.append(&ramp(18, 0)).is_err());
     }
 
     #[test]

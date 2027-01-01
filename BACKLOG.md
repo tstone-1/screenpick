@@ -35,7 +35,6 @@ Silicon at 1x and on a Retina display (2027-01-01, see docs/lessons.md, "Scrolli
 while these checks are open:
 
 - The Region shortcut as the end of a capture on a Retina display; it passed at 1x.
-- Safari and Finder as the source; on macOS only Chromium was scrolled.
 - Two Windows displays with different scaling, and an HDR display, whose frames
   come from another capture path.
 - A touchpad, Excel, and a PDF viewer with continuous pages.
