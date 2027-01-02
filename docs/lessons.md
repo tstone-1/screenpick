@@ -359,6 +359,32 @@ and tpdf 26.12.8 there and at 1x, passed 3 of 3 captures each.
   now refuses to start when any other window lies over the region. Look at the recorded
   frames before blaming the source or the stitcher.
 
+**Page shadow experiment (2027-01-02)**. Only tests compile
+`src-tauri/src/scroll_capture/shadow.rs`. From `src-tauri`, run
+`SCROLL_FRAMES=/path cargo test replay_recording -- --ignored --nocapture`
+with contiguous `frame0.png` through `frameN.png` and an independent `full.png`.
+Nine WKWebView frames matched all 640 x 1440 pixels. Replacing rows 355 through
+360 with gray 160 in the reference and first view and alternating 152/168
+by column in later views required two fallback matches and reproduced the
+modified reference exactly. This is simulated noise. The 12-row band, 16-row
+anchors and noise in each quarter of the width are uncalibrated.
+
+- The previous view is the tail of the assembled strip. The first rendering
+  of the gap stays there across later joins, even during a pause.
+- A gap within 16 rows of either overlap edge lacks an anchor. Test a complete
+  traversal with different step sizes in Preview at 1x before considering
+  adoption. Two unique anchors alone still allow a changed digit between them.
+
+**PNG size experiment (2027-01-02)**. With oxipng 10.2.1, parallel, preset 0,
+the 640 x 1440 WKWebView reference went from 136030 to 51272 bytes in 8 ms
+and the same pixels encoded by image 0.25.10 from 198878 to 51179 in 11 ms.
+Preset 2 took about 70 ms for another 3 KB. A synthetic 1280 x 7200 tiled
+version took 103 ms at preset 0 and 664 ms at preset 2. Times are additional
+in-memory work, medians of seven interleaved release runs on Apple Silicon.
+Decoded RGBA matched, as did the WebKit sRGB and eXIf chunks. The repeated
+tiles favor compression. Evaluate on ordinary exports before putting this
+work in the save path. Keep it outside the 100 ms scroll sampling loop.
+
 ## Verifying capture-backend changes
 
 A synthetic Chromium page scrolled through nine frames produced a 640 by 1440

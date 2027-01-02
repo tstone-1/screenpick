@@ -134,12 +134,20 @@ impl Strip {
     }
 
     fn append(&mut self, frame: &RgbaImage) -> Result<bool, String> {
+        self.append_with(frame, overlap)
+    }
+
+    fn append_with(
+        &mut self,
+        frame: &RgbaImage,
+        compare: impl FnOnce(&[u8], &[u8], usize) -> Result<(usize, bool), String>,
+    ) -> Result<bool, String> {
         if frame.dimensions() != (self.width, self.viewport) {
             return Err("Display size changed during scrolling capture.".into());
         }
         let stride = self.width as usize * 4;
         let previous = &self.pixels[self.pixels.len() - frame.len()..];
-        let (shared, repeats) = overlap(previous, frame.as_raw(), stride)?;
+        let (shared, repeats) = compare(previous, frame.as_raw(), stride)?;
         if shared == self.viewport as usize {
             self.unsure |= repeats;
             return Ok(false);
@@ -186,6 +194,9 @@ pub(crate) fn record(
     }
     strip.finish()
 }
+
+#[cfg(test)]
+mod shadow;
 
 #[cfg(test)]
 mod tests {
