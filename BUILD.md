@@ -844,6 +844,10 @@ copy on an ARM PC remain unverified.
 **Update toolchains and dependencies:**
 - [ ] `rustup update stable`
 - [ ] `cargo update --manifest-path src-tauri/Cargo.toml` — review major bumps against changelogs.
+      Check for downgrades as well. A minimum publish age can undo a recent
+      security update. For 27.1.0 this reverted both patched zbus versions
+      (RUSTSEC-2026-0752). Restore affected packages with a targeted update
+      allowing the patched versions, then repeat the audit.
       Confirm the update landed in the file, not only in cargo's output: `git diff --stat -- src-tauri/Cargo.lock` must list the lockfile whenever cargo printed `Updating` lines. On 2026-09-30 `cargo update` printed 55 updates and exited 0 three times in a row without writing the lockfile.
 - [ ] `npm update && npm outdated` — review remaining majors individually.
 - [ ] **Majors are a decision to put to the maintainer, not one to make silently.**
@@ -886,6 +890,8 @@ entirely, and its clippy line lacked `--all-targets -- -D warnings`).
       — note `--all-targets` (covers test code) and `-D warnings` (a warning is a
       failure). Plain `cargo clippy` is *not* equivalent and will let a CI
       failure through.
+- [ ] `python3 tools/png-licenses.py` checks the bundled PNG licenses.
+      Review changes and regenerate with `--write` after dependency updates.
 - [ ] `npm run check` passes (svelte-check, ESLint `--max-warnings 0`, Prettier `--check`, knip).
 - [ ] `npm run test:unit` passes (frontend unit tests and Git hook tests).
 - [ ] `cargo test --manifest-path src-tauri/Cargo.toml --locked` — `--locked` fails
@@ -1208,11 +1214,16 @@ method used only there, and the Windows checks passed.
 `npm update` once installed it with a nested `@tauri-apps/api` one minor ahead of
 the Rust `tauri-plugin-dialog` (2026-12-05). Move both sides together.
 
+- **`@lucide/svelte` 1.96.0** is pinned because 1.97.0 shipped
+  `dist/src` and `dist/types` but its package entry points still name
+  `dist/lucide-svelte.js`. The editor served HTTP 500. Unpin when the entry
+  resolves and a fresh dev start loads the editor.
+
 One major is held back on purpose, and `npm outdated` lists it:
 
 - **`typescript` 6** — TypeScript 7 is installed as `@typescript/native` for the
-  tsgo pass. SvelteKit 3.5.2 and svelte-check 4.8.1 accept 7.1; typescript-eslint
-  8.77.0 requires `<6.1.0` and is what holds 6. Recheck its peer range. Verify
+  tsgo pass. SvelteKit 3.7.0 and svelte-check 4.8.2 accept 7.1; typescript-eslint
+  8.79.0 requires `<6.1.0` and is what holds 6. Recheck its peer range. Verify
   the build, lint and both type checks before removing the separate 6.x installation.
 
 `@types/node` follows the Node major in `.nvmrc` and the workflows (26 since

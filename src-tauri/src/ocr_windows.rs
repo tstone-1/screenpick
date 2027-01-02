@@ -79,7 +79,7 @@ impl Engine {
             for word in line.Words()? {
                 let rect = word.BoundingRect()?;
                 let mut word = Word {
-                    text: word.Text()?.to_string(),
+                    text: word.Text()?.to_string_lossy(),
                     left: rect.X,
                     top: rect.Y,
                     right: rect.X + rect.Width,

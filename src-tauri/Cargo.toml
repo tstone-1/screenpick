@@ -1,6 +1,6 @@
 [package]
 name = "screenpick"
-version = "26.12.9"
+version = "27.1.0"
 description = "Cross-platform screenshot and annotation tool for macOS and Windows."
 authors = ["tstone-1"]
 license = "MIT"
@@ -51,10 +51,9 @@ tauri-plugin-process = "2"
 tempfile = "3"
 log = "0.4"
 arboard = "3"
-# Pinned: capture_window_at_point depends on Window::all() returning front-to-back order on macOS,
-# which is xcap 0.9.8's behavior. Re-verify before bumping.
-# 0.9.8's macOS/Windows implementations and public Window API are byte-identical
-# to 0.9.6; the update changes Linux dependencies and capture code.
+# Pinned: capture_window_at_point depends on Window::all() returning front-to-back order on macOS.
+# 0.11.0 still iterates the CoreGraphics window list in order. Check that
+# ordering again before changing the pin.
 # `wgc` (Windows only) routes capture through Windows.Graphics.Capture instead of the
 # default GDI BitBlt/PrintWindow path. GDI returns a blank (white) client area for
 # GPU/DirectComposition-composited windows — Task Manager, Settings, and other WinUI3
@@ -62,7 +61,7 @@ arboard = "3"
 # and also corrects per-window DPI. The yellow capture border is suppressed via
 # SetIsBorderRequired(false) on Windows 11 (best-effort, non-fatal on older builds).
 # No-op off Windows (only enables `windows/*` feature flags), so the macOS pin is unaffected.
-xcap = { version = "=0.9.8", features = ["image", "wgc"] }
+xcap = { version = "=0.11.0", features = ["image", "wgc"] }
 # Typed IPC contract: specta + tauri-specta auto-generate src/lib/bindings.ts so Rust
 # is the source of truth for command/event shapes. Pinned to the rc release line that's
 # compatible with Tauri 2. tauri-specta pins its specta and specta-typescript
@@ -89,14 +88,14 @@ oxipng = { version = "10.2.1", default-features = false, features = ["parallel"]
 # Mock runtime for checking captures against the editor's actual asset scope.
 tauri = { version = "2", features = ["test"] }
 # Generates the QR images the decoder tests read; no rendering features needed.
-qrcode = { version = "0.14", default-features = false }
+qrcode = { version = "0.15", default-features = false }
 
 [target.'cfg(target_os = "windows")'.dependencies]
 # WGC's 8-bit HDR output can clip before xcap receives it. Capture scRGB float
 # on advanced-color displays and normalize using their live SDR white level.
 half = "2"
 scopeguard = "1"
-windows = { version = "0.62", features = [
+windows = { version = "0.101", features = [
     "Foundation", "Foundation_Collections", "Graphics_Capture", "Graphics_DirectX",
     "Graphics_DirectX_Direct3D11", "Win32_Foundation",
     # Reading text (ocr_windows.rs).

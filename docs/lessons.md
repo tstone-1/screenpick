@@ -1107,6 +1107,11 @@ shown. Measured on synthetic pictures, 2026-12-29.
 - **Windows reads one language**, the first of the user's list that has a language pack;
   no pack gives a message that says where to add one. German umlauts and the sharp s
   were read right with the German and with the English pack.
+  This varies by system. On Windows with only en-GB and en-US installed,
+  both 26.12.9 and 27.1.0 read `Änderung` as `Anderung` in the light sample
+  (2027-01-02). Compare against the previous tag on the same system before
+  attributing a native OCR failure to a dependency change. Keep the exact
+  assertion so the difference stays visible.
 - **One pass is not enough on Windows.** At its own size the engine misses most
   one-word menu lines; at three times the size it finds them but reads code worse. So
   the first pass decides and the second adds what it did not see: 75 wrong characters

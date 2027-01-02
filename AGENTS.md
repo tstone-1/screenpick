@@ -28,8 +28,8 @@ ScreenPick is an open-source cross-platform screenshot, annotation, and screen u
 - Vite build tooling; Vitest for frontend unit tests, `cargo test` for Rust.
 - npm is the JavaScript package manager for this repo.
 - TypeScript 7 is installed as `@typescript/native` (npm alias); TypeScript 6
-  remains installed because typescript-eslint 8.77 requires `<6.1.0`
-  (typescript-eslint#10940). SvelteKit 3.5.2 and svelte-check 4.8.1 accept 7.1.
+  remains installed because typescript-eslint 8.79 requires `<6.1.0`
+  (typescript-eslint#10940). SvelteKit 3.7.0 and svelte-check 4.8.2 accept 7.1.
   TypeScript 7.1 reads `.svelte` files through `@sveltejs/ts-content-mapper`
   (`contentMappers` in `tsconfig.json`). `npm run check` runs both `--tsgo`
   and the classic checker. The gap that kept the classic pass, a missing
@@ -65,10 +65,11 @@ ScreenPick is an open-source cross-platform screenshot, annotation, and screen u
 
 ### Key Rust crates
 
-- `xcap` (pinned `=0.9.8`) — screen/window/region capture. Pin is load-bearing:
+- `xcap` (pinned `=0.11.0`) — screen/window/region capture. Pin is load-bearing:
   `capture_window_at_point` relies on `Window::all()` front-to-back order on macOS.
-  The 0.9.8 update retains byte-identical macOS/Windows implementations and the
-  public Window API from 0.9.6; recheck ordering before changing the pin again.
+  0.11.0 still iterates the CoreGraphics window list in order. Check that again
+  before changing the pin. Tauri 2.13 returns a windows 0.62 HWND, so pass the
+  underlying handle to the windows 0.101 bindings in `main_window.rs`.
 - `arboard` — clipboard image read/write.
 - `tauri-plugin-global-shortcut`, `tauri-plugin-dialog` — capture shortcuts and file dialogs.
 - macOS-only: `objc2-core-graphics` for Screen Recording permission preflight.

@@ -49,7 +49,10 @@ pub(crate) fn set_background_window_visible(
         SetWindowPos, SWP_HIDEWINDOW, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE, SWP_NOZORDER,
         SWP_SHOWWINDOW,
     };
-    let hwnd = window.hwnd().map_err(crate::errors::error_message)?;
+    // Tauri 2.13 exposes windows 0.62's HWND. Pass the same native handle
+    // to the newer bindings without mixing their wrapper types.
+    let hwnd =
+        windows::Win32::Foundation::HWND(window.hwnd().map_err(crate::errors::error_message)?.0);
     let visibility = if visible {
         SWP_SHOWWINDOW
     } else {
