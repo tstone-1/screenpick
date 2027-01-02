@@ -795,6 +795,11 @@ only read the pointer.
   draws the cursor on black and on white, and the two results give color, alpha or
   "invert" for each pixel. The tests compare the result with GDI drawing the same
   system cursors directly on five grays.
+- **GDI supplies the pixel pointer.** [CreateDIBSection](https://learn.microsoft.com/en-us/windows/win32/api/wingdi/nf-wingdi-createdibsection)
+  initializes its output on success. CodeQL traced an initial null pointer to
+  the write even after an explicit null check (0d1f1e7). Use `MaybeUninit`
+  for the output and read it only after the handle check succeeds. Keep the
+  bitmap guard alive through both accesses to the `NonNull` buffer.
 - **Size on a display of another scaling (Windows).** The cursor handle keeps the
   bitmap for the primary display. A cursor of the standard size is scaled by the
   ratio of `SM_CXCURSOR` for the two displays, any other is used as it is. This is

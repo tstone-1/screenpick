@@ -162,27 +162,34 @@ fn render(icon: HICON, width: i32, height: i32, below: u8) -> windows::core::Res
         let dc = guard(dc, |dc| {
             let _ = DeleteDC(dc);
         });
-        let mut bits = std::ptr::null_mut();
-        let bitmap = CreateDIBSection(Some(*dc), &header, DIB_RGB_COLORS, &mut bits, None, 0)?;
+        let mut pixels = std::mem::MaybeUninit::uninit();
+        let bitmap = CreateDIBSection(
+            Some(*dc),
+            &header,
+            DIB_RGB_COLORS,
+            pixels.as_mut_ptr(),
+            None,
+            0,
+        )?;
         let bitmap = guard(bitmap, |bitmap| {
             let _ = DeleteObject(bitmap.into());
         });
-        // Check the output pointer itself before either raw memory access.
-        // The binding checks only the bitmap handle returned by GDI.
-        if bits.is_null() {
-            return Err(windows::core::Error::new(
+        // CreateDIBSection initializes ppvBits on success. The binding checks
+        // the handle above. Require a non-null pixel buffer for both accesses.
+        let bits = std::ptr::NonNull::new(pixels.assume_init().cast::<u8>()).ok_or_else(|| {
+            windows::core::Error::new(
                 windows::Win32::Foundation::E_POINTER,
                 "missing cursor bitmap pixels",
-            ));
-        }
+            )
+        })?;
         let previous = SelectObject(*dc, (*bitmap).into());
         let _selected = guard((), |()| {
             SelectObject(*dc, previous);
         });
-        std::ptr::write_bytes(bits.cast::<u8>(), below, size);
+        bits.write_bytes(below, size);
         DrawIconEx(*dc, 0, 0, icon, width, height, 0, None, DI_NORMAL)?;
         let _ = GdiFlush();
-        Ok(std::slice::from_raw_parts(bits.cast::<u8>(), size).to_vec())
+        Ok(std::slice::from_raw_parts(bits.as_ptr(), size).to_vec())
     }
 }
 
