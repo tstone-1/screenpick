@@ -48,6 +48,7 @@ mod ocr_macos;
 #[cfg_attr(test, allow(dead_code))]
 mod ocr_windows;
 mod path_utils;
+mod png_export;
 mod qr;
 mod shortcut_config;
 #[cfg_attr(all(test, target_os = "windows"), allow(dead_code))]
@@ -678,6 +679,7 @@ pub fn run() {
                 // that fails in a loop must not rotate away its own first
                 // occurrence, so allow 1 MB per file and keep a few old ones.
                 .max_file_size(1_000_000)
+                .level_for("oxipng", log::LevelFilter::Warn)
                 .rotation_strategy(tauri_plugin_log::RotationStrategy::KeepSome(3))
                 .level(if cfg!(debug_assertions) {
                     log::LevelFilter::Debug

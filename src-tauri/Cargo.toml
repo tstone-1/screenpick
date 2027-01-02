@@ -83,6 +83,7 @@ rqrr = { version = "0.11", default-features = false }
 # entries are stored without compression.
 zip = { version = "9", default-features = false }
 base64 = "0.23"
+oxipng = { version = "10.2.1", default-features = false, features = ["parallel"] }
 
 [dev-dependencies]
 # Mock runtime for checking captures against the editor's actual asset scope.

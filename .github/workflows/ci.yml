@@ -53,6 +53,9 @@ jobs:
       - name: Rust clippy (deny warnings)
         run: cargo clippy --manifest-path src-tauri/Cargo.toml --locked --all-targets -- -D warnings
 
+      - name: Check packaged PNG licenses
+        run: python3 tools/png-licenses.py
+
       - name: Install JS deps
         run: npm ci
 
@@ -116,6 +119,9 @@ jobs:
         uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
           workspaces: src-tauri
+
+      - name: Check packaged PNG licenses
+        run: python tools/png-licenses.py
 
       - name: Install JS deps
         run: npm ci

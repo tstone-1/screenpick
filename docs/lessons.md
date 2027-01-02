@@ -382,8 +382,19 @@ Preset 2 took about 70 ms for another 3 KB. A synthetic 1280 x 7200 tiled
 version took 103 ms at preset 0 and 664 ms at preset 2. Times are additional
 in-memory work, medians of seven interleaved release runs on Apple Silicon.
 Decoded RGBA matched, as did the WebKit sRGB and eXIf chunks. The repeated
-tiles favor compression. Evaluate on ordinary exports before putting this
-work in the save path. Keep it outside the 100 ms scroll sampling loop.
+tiles favor compression.
+
+Only explicit PNG saves and CLI `--output` go through `png_export.rs`. Keep
+this work outside the 100 ms scroll sampling loop, clipboard and document
+autosaves. The batch name check avoids recompression on a retry. It cannot
+replace `create_new`, since another writer can take the name during compression.
+Check the destination again after compression for the same reason. Keep the
+original bytes on optimizer error or no size benefit.
+
+After a PNG dependency update, review the licenses and regenerate the bundled
+notices with `python3 tools/png-licenses.py --write`. Without the flag it checks
+the committed file and Tauri resource mappings. The native libdeflate sources
+have their own MIT notice in addition to the Apache license of the Rust wrappers.
 
 ## Verifying capture-backend changes
 

@@ -46,24 +46,15 @@ pub(crate) fn run_headless(request: &HeadlessCapture) -> Result<String, String> 
             crate::capture_backend::region_image(&monitor, x, y, width, height)?
         }
     };
-    let mut encoded = Vec::new();
-    image
-        .write_to(
-            &mut std::io::Cursor::new(&mut encoded),
-            xcap::image::ImageFormat::Png,
+    let (width, height) = image.dimensions();
+    crate::png_export::save_capture(&request.output, image).map_err(|err| {
+        format!(
+            "Could not write {}: {err}",
+            request.output.to_string_lossy()
         )
-        .map_err(error_message)
-        .and_then(|()| crate::atomic_write::write_atomic(&request.output, &encoded))
-        .map_err(|err| {
-            format!(
-                "Could not write {}: {err}",
-                request.output.to_string_lossy()
-            )
-        })?;
+    })?;
     Ok(format!(
-        "Saved {} x {} to {}",
-        image.width(),
-        image.height(),
+        "Saved {width} x {height} to {}",
         request.output.to_string_lossy()
     ))
 }

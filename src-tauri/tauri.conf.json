@@ -46,6 +46,10 @@
     "active": true,
     "targets": ["app", "dmg", "nsis"],
     "createUpdaterArtifacts": true,
+    "resources": {
+      "../LICENSE": "LICENSE.txt",
+      "PNG-LICENSES.txt": "PNG-LICENSES.txt"
+    },
     "fileAssociations": [
       {
         "ext": ["screenpick"],

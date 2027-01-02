@@ -18,8 +18,8 @@ use crate::capture_modes::{capture_modes, CaptureMode};
 use crate::capture_trust_roots::verify_capture_source;
 use crate::cursor::{belongs_in_capture, draw_cursor, CaptureArea, CursorSnapshot};
 use crate::errors::error_message;
-use crate::export_validation::{validate_png_export, verify_export_destination};
 use crate::main_window::restore_main_window;
+use crate::png_export::{self, Destination};
 
 #[cfg(target_os = "macos")]
 use objc2_core_graphics::{CGPreflightScreenCaptureAccess, CGRequestScreenCaptureAccess};
@@ -76,38 +76,36 @@ pub(crate) fn list_capture_modes() -> Vec<CaptureMode> {
 
 #[tauri::command]
 #[specta::specta]
-pub(crate) fn save_png_bytes(
+pub(crate) async fn save_png_bytes(
     app: AppHandle,
     dest_path: String,
     bytes: Vec<u8>,
 ) -> Result<(), String> {
-    // Keep the webview-exposed export command narrow: the frontend picks a PNG
-    // destination via the save dialog, Rust verifies the suffix, payload, and
-    // that the destination resolves to one of the user-data roots we accept.
-    validate_png_export(&dest_path, &bytes)?;
+    export_png(app, dest_path, bytes, Destination::Replace)
+        .await
+        .map(|_| ())
+}
+
+// Compression and file I/O can take longer than a frame on large exports.
+async fn export_png(
+    app: AppHandle,
+    path: String,
+    bytes: Vec<u8>,
+    destination: Destination,
+) -> Result<bool, String> {
     let roots = allowed_export_roots(&app);
-    verify_export_destination(&dest_path, &roots)?;
-    // TOCTOU note: there is a small window between verify_export_destination
-    // (which rejects a symlinked final component and confines the parent to the
-    // user-data roots) and this write, in which the final path component could
-    // be swapped. Accepted: the destination always comes from the user's own
-    // native save dialog and resolves inside their own profile dirs, so abusing
-    // it needs write access the attacker would already have. Revisit with
-    // create_new / O_NOFOLLOW semantics if exports ever take a non-dialog path.
-    // The write goes through a temp file and a rename, so a failed write leaves
-    // an existing image at the destination as it was; the rename replaces the
-    // final path component itself, so the swap window above is unchanged.
-    crate::atomic_write::write_atomic(Path::new(&dest_path), &bytes).map_err(|err| {
-        log::error!("failed to write export to {dest_path}: {err}");
-        "Failed to write export file.".to_string()
+    tauri::async_runtime::spawn_blocking(move || {
+        png_export::save(&path, &roots, bytes, destination)
     })
+    .await
+    .map_err(|_| "PNG export task failed.".to_string())?
 }
 
 // Never ask the shell to interpret a webview path or resolve its file association.
 // Open only the flattened PNG we just wrote through the normal export checks.
 #[tauri::command]
 #[specta::specta]
-pub(crate) fn save_png_for_editor(
+pub(crate) async fn save_png_for_editor(
     app: AppHandle,
     dest_path: String,
     bytes: Vec<u8>,
@@ -150,7 +148,7 @@ pub(crate) fn save_png_for_editor(
             command.args(["-b", "com.apple.Preview"]);
             command
         };
-        save_png_bytes(app, dest_path, bytes)?;
+        save_png_bytes(app, dest_path, bytes).await?;
         let failed = "PNG saved, but the external editor could not open it.";
         editor.arg(path);
         #[cfg(target_os = "windows")]
@@ -165,49 +163,12 @@ pub(crate) fn save_png_for_editor(
 
 #[tauri::command]
 #[specta::specta]
-pub(crate) fn save_png_bytes_new(
+pub(crate) async fn save_png_bytes_new(
     app: AppHandle,
     dest_path: String,
     bytes: Vec<u8>,
 ) -> Result<bool, String> {
-    // Non-clobbering sibling of `save_png_bytes` for the dialog-less batch export
-    // path (Recent multi-selection "Save N images as..."). The single-image save
-    // dialog supplies its own overwrite prompt; batch save writes directly, so it
-    // must never silently replace a file the user didn't mean to touch. `create_new`
-    // also closes the TOCTOU window `save_png_bytes` documents: the existence check
-    // and the create are one atomic syscall, and a symlinked dest is already
-    // rejected by verify_export_destination above. Returns Ok(true) when a fresh
-    // file was written, or Ok(false) when the name is already taken (the frontend
-    // bumps the suffix and retries).
-    validate_png_export(&dest_path, &bytes)?;
-    let roots = allowed_export_roots(&app);
-    verify_export_destination(&dest_path, &roots)?;
-    match fs::OpenOptions::new()
-        .write(true)
-        .create_new(true)
-        .open(&dest_path)
-    {
-        Ok(mut file) => {
-            use std::io::Write;
-            if let Err(err) = file.write_all(&bytes) {
-                log::error!("failed to write export to {dest_path}: {err}");
-                // This call created the file, so a partial write is only ours
-                // to clean up. Close the handle first: Windows refuses to
-                // remove a file that is still open.
-                drop(file);
-                if let Err(remove_err) = fs::remove_file(&dest_path) {
-                    log::warn!("could not remove partial export {dest_path}: {remove_err}");
-                }
-                return Err("Failed to write export file.".to_string());
-            }
-            Ok(true)
-        }
-        Err(err) if err.kind() == std::io::ErrorKind::AlreadyExists => Ok(false),
-        Err(err) => {
-            log::error!("failed to create export file {dest_path}: {err}");
-            Err("Failed to write export file.".to_string())
-        }
-    }
+    export_png(app, dest_path, bytes, Destination::New).await
 }
 
 /// User-data directories that the export command is allowed to write into.
