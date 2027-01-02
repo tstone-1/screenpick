@@ -167,6 +167,14 @@ fn render(icon: HICON, width: i32, height: i32, below: u8) -> windows::core::Res
         let bitmap = guard(bitmap, |bitmap| {
             let _ = DeleteObject(bitmap.into());
         });
+        // Check the output pointer itself before either raw memory access.
+        // The binding checks only the bitmap handle returned by GDI.
+        if bits.is_null() {
+            return Err(windows::core::Error::new(
+                windows::Win32::Foundation::E_POINTER,
+                "missing cursor bitmap pixels",
+            ));
+        }
         let previous = SelectObject(*dc, (*bitmap).into());
         let _selected = guard((), |()| {
             SelectObject(*dc, previous);

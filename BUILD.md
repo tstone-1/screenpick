@@ -841,6 +841,20 @@ copy on an ARM PC remain unverified.
 
 ### 1. Pre-release Checklist
 
+**Check GitHub before preparing the release.**
+Run `python3 tools/release-ready.py` from the repository root on an up-to-date
+`main`. Resolve every open pull request (including drafts and Dependabot) and
+every open CodeQL alert on main before release. Review each finding and PR on
+its merits. After merging changes, fast-forward and test the resulting commit.
+The same check is required before tagging and again before publishing.
+It requires authenticated GitHub CLI access to code scanning.
+
+The four CodeQL analyses (Actions, JavaScript/TypeScript, Python and Rust)
+must cover the exact commit. A successful analysis can still report an open
+alert. For example, the Windows cursor bitmap warning appeared alongside
+successful checks. A failed API call or a missing analysis also blocks release.
+Wait for pending scans and rerun the check.
+
 **Update toolchains and dependencies:**
 - [ ] `rustup update stable`
 - [ ] `cargo update --manifest-path src-tauri/Cargo.toml` — review major bumps against changelogs.
@@ -1017,8 +1031,7 @@ git push origin main
 # A tag pushed after that run is green skips the release workflow's own tests
 # (its "CI already passed this commit?" job says so); a tag pushed earlier
 # runs them again, which is slower and not wrong.
-git tag vYY.M.MICRO
-git push origin vYY.M.MICRO
+python3 tools/release-ready.py && git tag vYY.M.MICRO && git push origin vYY.M.MICRO
 ```
 
 > Push the release tag **by name** — never `git push --tags` (or `--all`/`--mirror`).
@@ -1049,6 +1062,10 @@ git push origin vYY.M.MICRO
       way to start it.
 
 ### 5. Publish
+
+Before publishing the draft, run `python3 tools/release-ready.py vYY.M.MICRO`.
+Keep it in draft if the check fails. If main moved, review the intervening
+changes and build the release from the checked commit.
 
 **Channel: GitHub Releases, built by CI on a pushed tag.** Pushing a CalVer tag
 (`vYY.M.MICRO`) triggers [`.github/workflows/release.yml`](.github/workflows/release.yml),
